@@ -3,7 +3,7 @@
 **Document Type:** Formal Pre-Registration Protocol (Registered Prior to Batch Collection)  
 **Author:** Agent B (Research Agent / Descriptive Analysis and Barriers Specialist)  
 **Target Batch:** `batch-100-01` (First 100 Detailed-History Attempts of Gate 3)  
-**Target Population:** 100 Consecutive Eligible Finalized Solana Token Launches on Pump.fun  
+**Target Population:** Up to 100 Consecutive Eligible Finalized Solana Token Launches on Pump.fun (within 200 candidate cap)  
 **Date:** 2026-11-05  
 **Status:** Pre-Registered Protocol  
 **Repository Working Directory:** `solana-token-research`  
@@ -25,9 +25,9 @@ In accordance with scale execution recommendations ([`docs/research/research-nex
 ### Pre-Registration Commitments
 To eliminate retrospective selection bias, post-hoc metric alteration, or selective survivor reporting:
 1. **Immutable Feature Definitions:** All checkpoints ($t=30\text{s}$, $t=60\text{s}$), observation windows ($[0, 30\text{s})$, $[30\text{s}, 60\text{s})$), and mathematical formulas for participation, flow persistence, concentration, and selling behavior are frozen in advance.
-2. **Fixed Cohort Denominator ($N = 100$):** Exactly 100 consecutive eligible launches will be assigned to history collection. Failed, partial, or capped launches will remain in the cohort with explicit missingness codes and will **never be discarded, filtered out, or silently replaced**.
+2. **Fixed Intake Cap and Cohort Accounting:** The batch operates under a strict, immutable cap of evaluating at most 200 prefix candidates (`candidates = 200`) across at most 6 segments of 1,200s to attempt up to 100 eligible launches (`target = 100`). **Evaluating 200 candidates does not guarantee yielding 100 eligible launches.** If candidate eligibility yield (historically 41.7%–66.7%) results in fewer than 100 eligible launches, the cohort will proceed with the resulting actual eligible attempts ($N_{\text{attempted}} \le 100$). Any shortfall in attempted histories will be reported explicitly and honestly. Under no circumstances will candidate caps be expanded, discovery segments extended automatically, or difficult/failed cases replaced.
 3. **Formal Barrier & Missingness Taxonomy:** Every coverage gap across attempted, behavior-covered, and outcome-covered populations will be attributed to specific instruction barriers, page exhaustion, or on-chain events.
-4. **Epistemological Separation:** Reconstructed retrospective constant-product price paths are strictly labeled as descriptive curve diagnostics and explicitly disqualified from establishing predictive edges or executable returns.
+4. **Epistemological Separation & Frozen Definitions:** Reconstructed retrospective constant-product price paths are strictly labeled as descriptive curve diagnostics and explicitly disqualified from establishing predictive edges or executable returns. Collection and outcome definitions for this batch remain strictly frozen; execution modeling is developed independently on an isolated integration branch.
 
 ---
 
@@ -40,7 +40,7 @@ flowchart TD
     D["1. Discovered Population (N_disc)<br/>All creation socket events"] --> C["2. Candidate Population (N_cand)<br/>Prefix candidates evaluated in receipt order"]
     C -->|Unsupported Quote / Extension / Mode| DR["Discovery-Rejected Population<br/>(Recorded with rejection reason)"]
     C -->|Verified Pump create_v2 + SOL Quote| E["3. Eligible Population<br/>Verified on-chain creation"]
-    E -->|Assigned to History Collection| H["4. Detailed-History Attempts (N = 100)<br/>Fixed Cohort for batch-100-01"]
+    E -->|Assigned to History Collection| H["4. Detailed-History Attempts (N_attempted <= 100)<br/>Intake bounded by 200 candidates"]
     E -->|Observed After Target Reached| NE["Non-Enrolled Eligible Baseline<br/>Concurrent comparative control"]
     H -->|Scopes reach t=60s; No barriers < 60s| B["5. Behavior-Covered Population (N_beh)<br/>Verified age-30 & age-60 behavior"]
     H -->|Barrier < 60s or Truncation < 60s| BP["Behavior Partial / Incomplete"]
@@ -49,31 +49,41 @@ flowchart TD
     O -->|Requires historical execution inputs| X["7. Execution-Supported Population (N = 0)<br/>Currently unmodeled on-chain"]
 ```
 
-### 2.1 Formal Population Definitions
+### 2.1 Formal Population Definitions & Evidence Boundaries
 
-1. **Discovered Population ($N_{\text{disc}}$):** All token mint creation frames received across the raw creation WebSocket feed during the operational segment.
-2. **Candidate Population ($N_{\text{cand}}$):** The ordered sequence of candidate mints whose finalized creation transactions are queried for eligibility.
-3. **Discovery-Rejected Population:** Candidates failing eligibility criteria:
-   - Non-Pump program deployment or unknown instruction variants.
+1. **Discovered Population ($N_{\text{disc}}$):** All token mint creation frames received across the raw creation WebSocket feed during the operational segment. **These records are unverified external notifications; they contain zero on-chain proof and must NEVER be called "eligible".**
+2. **Outside-Cap Discovery Population:** Frames received after the registered intake cap is reached (`dispatch = 'outside_registered_candidate_cap'`) or after discovery stops. These are recorded into `knowledge.sqlite` as unverified creation frames and are never queried via RPC.
+3. **Candidate Population ($N_{\text{cand}} \le 200$):** The ordered sequence of candidate mints whose finalized creation transactions are queried for eligibility on-chain.
+4. **Discovery-Rejected Population:** Evaluated candidates failing eligibility criteria, permanently logged with explicit terminal reasons (`unsupported` or `partial`):
+   - Non-Pump program deployment or unknown instruction variants (`Expected one Pump create_v2 for exact mint`).
    - Pump "Mayhem" mode tokens.
    - Non-SOL quote mints (e.g., USDC or custom token quotes).
    - SPL Token-2022 mints with non-standard extensions (e.g., transfer fees, confidential transfers, cashback, holder reward hooks).
    - Creation transaction unconfirmed after maximum retry bound ($REQUEST\_ATTEMPTS = 2$).
-4. **Eligible Population:** Discovered mints whose finalized on-chain creation transaction affirmatively verifies as a standard Pump `create_v2` launch quoting native SOL with standard SPL parameters.
-5. **Detailed-History Attempted Cohort ($N = 100$, `batch-100-01`):** Exactly the first 100 eligible mints in strict chronological receipt order assigned to durable 3-scope historical pagination (`curve`, `curve_ata`, `mint`) with finality watermark anchoring.
-6. **Behavior-Covered Population ($N_{\text{beh}}$):** Attempted launches where all three scopes achieve terminal status spanning through launch age 60s, reserve reconstruction anchors without conflicts, and no transition barriers occur prior to age 60s.
-7. **Outcome-Covered Population ($N_{\text{out}}$):** Attempted launches where all three scopes achieve terminal status spanning through the entire 246-second scan window (`END_AGE = 246s`), and no transition barriers occur prior to age 240s, verifying all four marginal-price outcome horizons.
-8. **Execution-Supported Population:** Historical launches possessing verified execution inputs (mempool queue position, priority fee telemetry, compute unit limits, validator tip requirements, and usable bilateral reserves). **Pre-registered value: exactly 0.**
+5. **Eligible Population:** Discovered mints whose finalized on-chain creation transaction affirmatively verifies via RPC as a standard Pump `create_v2` launch quoting native SOL with standard SPL parameters (`info is not None`).
+6. **Detailed-History Attempted Cohort ($N_{\text{attempted}} \le 100$, `batch-100-01`):** Up to the first 100 eligible mints in strict chronological receipt order assigned to durable 3-scope historical pagination (`curve`, `curve_ata`, `mint`) with finality watermark anchoring. If the 200 evaluated candidates yield fewer than 100 eligible launches, $N_{\text{attempted}} < 100$ is reported as a shortfall without automatic extension or replacement.
+7. **Evaluated Non-Enrolled Candidates:** Candidates evaluated in `verify_candidate` whose creation is verified, but where `assigned >= target` (`state = 'unselected'`, `reason = 'history_assignment_target_reached'`). **Evidence limitation: These records contain ONLY creation transaction evidence (`identity`). They contain ZERO detailed history (`getTransactionsForAddress`), NO trade decodes, NO 30s/60s behavioral bins, and NO price outcomes.**
+8. **Behavior-Covered Population ($N_{\text{beh}}$):** Attempted launches where all three scopes achieve terminal status spanning through launch age 60s, reserve reconstruction anchors without conflicts, and no transition barriers occur prior to age 60s.
+9. **Outcome-Covered Population ($N_{\text{out}}$):** Attempted launches where all three scopes achieve terminal status spanning through the entire 246-second scan window (`END_AGE = 246s`), and no transition barriers occur prior to age 240s, verifying all four marginal-price outcome horizons.
+10. **Execution-Supported Population:** Historical launches possessing verified execution inputs (mempool queue position, priority fee telemetry, compute unit limits, validator tip requirements, and usable bilateral reserves). **Pre-registered value: exactly 0.**
 
-### 2.2 Comparison Baseline Population
-To evaluate whether the 100 attempted launches are representative of broader network launch activity or subject to intake selection effects:
-- **Eligible Enrolled ($N = 100$):** The 100 attempted launches in `batch-100-01`.
-- **Concurrent Non-Enrolled Eligible Baseline:** Discovered and verified eligible mints that occurred during the same operational segment but were marked `unselected` (`reason = 'history_assignment_target_reached'`).
-- **Baseline Comparative Metrics:**
-  - Distribution of creation slots and block times (testing for temporal clustering).
-  - Creator address re-occurrence rate (creator multiplicity).
-  - Initial creation buy size (SOL lamports committed in creation transaction).
-  - Time elapsed between discovery event receipt and finalized block confirmation.
+### 2.2 Comparison Baseline Architecture
+
+> [!IMPORTANT]
+> **Strict Separation of Baselines:**  
+> Non-enrolled candidates contain only creation metadata ($t=0$); they do not possess transaction histories or behavioral features. Calling unverified candidates "eligible" is strictly prohibited.
+
+To ensure rigorous comparisons without conflating creation-time discovery with post-creation behavior:
+
+1. **Within-Cohort, Same-Checkpoint Comparisons (Behavioral Patterns & Outcomes):**
+   - All descriptive evaluations of trading participation, flow persistence, concentration, selling behavior, and marginal price outcomes are evaluated **strictly within-cohort at identical checkpoints** (e.g., comparing accelerating vs decelerating flow cohorts within the attempted launches ($N_{\text{attempted}} \le 100$) at age 30s/60s, or comparing high vs low buyer concentration at age 60s).
+   - Outcomes (+60s and +180s from age 30s and age 60s) are analyzed against within-cohort behavioral states measured at the exact corresponding checkpoint.
+2. **Creation-Time Intake Baseline (Macro Intake Only):**
+   - Evaluated non-enrolled candidates that possess verified on-chain creation `identity` (and only those with confirmed creation transactions) may be compared against the enrolled cohort **exclusively on creation-time characteristics**:
+     - Distribution of creation slots and block times (temporal clustering).
+     - Initial creation buy size (SOL lamports committed in creation transaction at $t=0$).
+     - Creator address re-occurrence rate (creator multiplicity at launch).
+   - This comparison tests whether the enrolled cohort exhibits intake selection bias relative to concurrent verified launches, without pretending that non-enrolled candidates have behavioral or outcome evidence.
 
 ---
 
@@ -157,7 +167,7 @@ Evaluates immediate exit pressure and dumping by early participants.
 
 ### 3.6 Summary Statistics & Reporting Format
 
-All metrics across the 100 attempts will be published in `docs/research/batch-100-01-descriptive-report.md` reporting:
+All metrics across the attempted cohort ($N_{\text{attempted}} \le 100$) will be published in `docs/research/batch-100-01-descriptive-report.md` reporting:
 - Mean, standard deviation, median, 25th percentile, 75th percentile, and interquartile range (IQR).
 - Distribution histograms of `distinct_buyers`, `net_lamports`, `top_buyer_fraction`, and `prior_buyer_sell` lamports.
 - Contingency table: Trajectory Type vs Outcome-Covered Gain/Loss status at $+60\text{s}$ and $+180\text{s}$.
@@ -191,8 +201,10 @@ Reconstructed marginal price trajectories ($P = R_{\text{quote}} / R_{\text{toke
    - The presence of rapid flippers (`prior_buyer_sell`) means that a live buy order placed at $t=30\text{s}$ faces adverse selection: the trader is routinely front-run by snipers or back-run by dumping creators.
 5. **Holder Concentration and Illiquid Exit Collapses:**
    - High paper price gains frequently coincide with extreme concentration (`top_buyer_fraction` $> 0.50$). If the top buyer or creator sells, the bonding curve price collapses immediately, rendering retrospective "peak gains" entirely unexecutable.
-6. **Round-Trip Fee Drag:**
-   - Pump bonding curves charge a 1.0% protocol fee and a 1.0% creator fee on both buys and sells, plus standard transaction network fees and Associated Token Account (ATA) rent initialization (~0.00204 SOL). A retrospective price gain of $+2\%$ to $+4\%$ is mathematically net-negative after accounting for round-trip friction.
+6. **Evidence-Dependent Execution & Fee Friction:**
+   - Fee structures on Solana are dynamic and contract-specific: protocol fees, creator fees, referral/buyback shares, priority fees, and token account rent exemptions vary across curve versions, deployment epochs, creator settings, and cluster congestion states.
+   - Universal fee percentages (such as assuming static 1.0% protocol + 1.0% creator fees) or blanket static thresholds (e.g. claiming all gains below 4% are net-negative) are excluded from outcome interpretation.
+   - Retrospective marginal curve reconstruction evaluates theoretical constant-product state ($P = R_{\text{quote}} / R_{\text{token}}$). Achievable net returns require separate, empirical execution evidence (such as exact fee config snapshots, priority fee bidding data, compute unit consumption, and account setup costs) that remains unmodeled in this retrospective batch. Execution costs remain evidence-dependent and separate.
 
 ---
 
@@ -203,17 +215,17 @@ Missing coverage in token launch research is rarely missing at random. High trad
 ### 5.1 Strict Preservation Principle
 
 > [!CAUTION]
-> **Zero Replacement Policy:** Under no circumstances will a failed, partial, or capped launch be dropped, omitted, or replaced with a 101st launch. The 100 attempted launches in `batch-100-01` form an immutable, chronological research cohort. Every partial case must be accounted for with complete on-chain evidence.
+> **Zero Replacement Policy:** Under no circumstances will a failed, partial, or capped launch be dropped, omitted, or replaced with an additional launch. The attempted launches in `batch-100-01` ($N_{\text{attempted}} \le 100$) form an immutable, chronological research cohort. Every partial case must be accounted for with complete on-chain evidence.
 
 ### 5.2 Three-Tier Coverage Classification
 
-Coverage across the 100 attempted launches will be classified into three formal tiers:
+Coverage across the attempted launches ($N_{\text{attempted}} \le 100$) will be classified into three formal tiers:
 
-| Population Tier | Membership Criteria | Minimum Target in `batch-100-01` |
+| Population Tier | Membership Criteria | Target / Baseline in `batch-100-01` |
 |---|---|---|
-| **Tier 1: Detailed-History Attempts** | $N = 100$ eligible launches assigned to durable 3-scope pagination | Exactly 100 (Hard Requirement) |
-| **Tier 2: Behavior-Covered Launches** | Terminal pagination through $t \ge 60\text{s}$; valid creation anchor; zero barriers before $t = 60\text{s}$ | Sensitivity baseline (est. 85–95) |
-| **Tier 3: Outcome-Covered Launches** | Terminal pagination through $t \ge 246\text{s}$; zero barriers before $t = 240\text{s}$; all 4 horizons reconstructed | Sensitivity baseline (est. 65–80) |
+| **Tier 1: Detailed-History Attempts** | Up to 100 eligible launches ($N_{\text{attempted}} \le 100$) assigned to durable 3-scope pagination | Target of up to 100 ($N_{\text{attempted}} \le 100$; intake capped at 200 candidates; shortfalls reported without replacement) |
+| **Tier 2: Behavior-Covered Launches** | Terminal pagination through $t \ge 60\text{s}$; valid creation anchor; zero barriers before $t = 60\text{s}$ | Sensitivity baseline (est. 85–95% of attempted) |
+| **Tier 3: Outcome-Covered Launches** | Terminal pagination through $t \ge 246\text{s}$; zero barriers before $t = 240\text{s}$; all 4 horizons reconstructed | Sensitivity baseline (est. 65–80% of attempted) |
 
 ### 5.3 Transition Barrier Taxonomy
 
@@ -261,22 +273,32 @@ flowchart LR
 
 ### 5.4 Formal Evaluation of Activity vs Missingness Associations
 
-To determine whether missingness introduces structural survival bias (e.g., systematically censoring high-volume, successful tokens while over-representing quiet, abandoned tokens), the descriptive report will execute the following formal statistical evaluations:
+To determine whether missingness introduces structural survival bias (e.g., systematically censoring high-volume, liquid tokens while over-representing quiet, abandoned tokens), the descriptive report will execute formal statistical evaluations governed by strict comparative comparability rules.
 
-1. **Volume and Transaction Intensity vs Missingness:**
-   - Group A: Fully Covered Launches ($N_{\text{out}}$).
-   - Group B: Partial / Barrier Launches ($100 - N_{\text{out}}$).
-   - Test: Non-parametric Mann-Whitney U test and Kolmogorov-Smirnov test comparing:
-     - Gross lamport volume in $[0, 60\text{s})$.
-     - Total transaction count in $[0, 60\text{s})$.
-     - Number of distinct buyers.
-   - Hypothesis $H_0$: Trading activity distribution is identical between fully covered and partial cohorts.
-   - Hypothesis $H_1$: Missingness is positively correlated with trading volume and transaction intensity.
-2. **Barrier Age Distribution Analysis:**
+> [!CAUTION]
+> **Prohibition of Truncated Totals:**  
+> A launch truncated early by `page_cap = 8` or severed by a barrier at $t_{\text{barrier}}$ has an incomplete transaction ledger. Comparing raw unadjusted transaction totals or cumulative lamports across unequal or truncated intervals is mathematically invalid: an active launch truncated at $t=40\text{s}$ might show fewer cumulative transactions than a quiet launch observed through $t=246\text{s}$, falsely masking its true volume. Truncated totals will **never** be treated as complete lifecycle activity measures.
+
+#### Comparable Window & Rate Metrics:
+1. **Standardized Pre-Barrier Windows:**
+   - Group A: Fully Outcome-Covered Launches ($N_{\text{out}}$).
+   - Group B: Partial / Barrier Launches ($N_{\text{attempted}} - N_{\text{out}}$).
+   - Metrics are computed **exclusively over standardized windows where both groups possess complete, verified coverage**:
+     - *Window $[0, 30\text{s})$*: Evaluated across all launches whose coverage extends through at least age 30s.
+     - *Window $[0, 60\text{s})$*: Evaluated across all behavior-covered launches (comparing outcome-complete vs outcome-partial launches where $t_{\text{barrier}} \ge 60\text{s}$).
+2. **Normalized Activity Intensity Rates:**
+   - For launches truncated or terminated at heterogeneous times $t_{\text{verified}}$:
+     $$\text{rate}_{\text{tx}} = \frac{\text{transactions}_{[0, t_{\text{verified}}]}}{t_{\text{verified}}}, \quad \text{rate}_{\text{lamports}} = \frac{\text{lamports}_{[0, t_{\text{verified}}]}}{t_{\text{verified}}}$$
+   - These rate metrics normalize for observation duration, measuring true instantaneous transaction intensity and capital velocity prior to truncation.
+3. **Statistical Hypothesis Testing:**
+   - Non-parametric Mann-Whitney U test and Kolmogorov-Smirnov two-sample test comparing normalized intensity rates ($\text{rate}_{\text{tx}}$, $\text{rate}_{\text{lamports}}$) and standardized Window $[0, 30\text{s})$ volumes between fully covered and partial cohorts.
+   - Hypothesis $H_0$: Activity rate distribution is identical between fully covered and partial cohorts.
+   - Hypothesis $H_1$: Missingness is positively correlated with trading activity rate and transaction intensity.
+4. **Barrier Age Distribution Analysis:**
    - Plot the empirical cumulative distribution function (ECDF) of barrier occurrence times $t_{\text{barrier}} \in [0, 246\text{s}]$.
-   - Quantify the proportion of barriers occurring in:
-     - Interval 1: $[0, 30\text{s})$ (destroys all behavior and outcome metrics)
-     - Interval 2: $[30\text{s}, 60\text{s})$ (destroys age-60 behavior and all outcomes)
+   - Itemize barriers occurring in:
+     - Interval 1: $[0, 30\text{s})$ (destroys behavior coverage at age 30 and all outcomes)
+     - Interval 2: $[30\text{s}, 60\text{s})$ (preserves age-30 behavior; destroys age-60 behavior and outcomes)
      - Interval 3: $[60\text{s}, 240\text{s})$ (preserves behavior coverage; destroys outcome coverage)
      - Interval 4: $[240\text{s}, 246\text{s})$ (preserves behavior and $+180\text{s}$ outcomes; buffers finality)
 
@@ -287,13 +309,14 @@ To determine whether missingness introduces structural survival bias (e.g., syst
 Execution of `batch-100-01` adheres to the strict resource ceilings established in [`docs/research/research-next-live-and-scale-proposal.md`](research-next-live-and-scale-proposal.md):
 
 ### 6.1 Configuration Parameters
-- **Target Attempt Count:** Exactly 100 eligible enrolled launches (`target = 100`).
-- **Max Candidate Scans:** Up to 200 prefix candidates examined in receipt order (`candidates = 200`).
-- **Discovery Segments:** 6 segments of 1,200 seconds each (`segments = 6`, `seconds = 1200`), up to 2 hours of discovery capture, automatically stopping when `history_assigned >= target`.
+- **Target Attempt Count:** Target of up to 100 eligible enrolled launches (`target = 100`). If evaluating the 200 candidate limit yields fewer than 100 eligible launches, the actual count ($N_{\text{attempted}} < 100$) will be retained and reported as a shortfall without automatic extension or launch replacement.
+- **Max Candidate Scans:** Fixed cap of evaluating at most 200 prefix candidates in receipt order (`candidates = 200`). This is an immutable intake bound, not a guarantee of 100 eligible launches.
+- **Discovery Segments:** 6 segments of 1,200 seconds each (`segments = 6`, `seconds = 1200`), up to 2.0 hours of discovery capture, automatically stopping when `history_assigned >= target`.
 - **Pagination Depth:** `page_cap = 8` (configurable capacity: up to 800 txs/scope, 2,400 txs/launch across 3 scopes).
 - **Scan Horizon:** `END_AGE = 246s` (providing verified coverage through age 60s + 180s = 240s, plus 6s buffer).
 - **Retry Bound:** `REQUEST_ATTEMPTS = 2` (strict deterministic 1:1 request/operation matching; no unbudgeted buffer).
 - **Supervisor Wall Deadline:** 14,400 seconds (4.0 hours) from start.
+- **Frozen Collection & Outcome Definitions:** Collection mechanisms, verification criteria, and outcome definitions are frozen during execution. Modeling of net executable returns and priority fee auctions is developed on an isolated integration branch.
 
 ### 6.2 Hard Resource Ceilings (Derived from Actual Configuration)
 

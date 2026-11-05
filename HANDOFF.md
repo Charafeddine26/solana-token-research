@@ -80,11 +80,15 @@ Gate 2 live operational checkout is formally **PASSED**:
   - Gate 2 acceptance criteria are fully met and independently verified.
 
 The next action is to obtain authorization for and execute **`batch-100-01` (Gate 3 First 100-Attempt Batch)**:
-- **Scope & Objective**: Collect the first 100 detailed-history attempts of the 1,000-attempt Gate 3 population with verified coverage.
-- **Pre-Registered Protocol**: Complete descriptive analysis protocol and transition barrier framework pre-registered in [`docs/research/research-batch-100-descriptive-protocol.md`](docs/research/research-batch-100-descriptive-protocol.md), covering participation, flow persistence, concentration, selling behavior, baseline comparisons, and retrospective epistemological qualifications.
+- **Scope & Objective**: Collect up to the first 100 detailed-history attempts of the 1,000-attempt Gate 3 population with verified coverage (intake bounded by 200 candidates).
+- **Pre-Registered Descriptive Protocol**: Complete descriptive analysis protocol and transition barrier framework pre-registered in [`docs/research/research-batch-100-descriptive-protocol.md`](docs/research/research-batch-100-descriptive-protocol.md). All corrections independently verified:
+  - Fixed candidate cap of 200 is an intake bound, not a yield guarantee; any shortfall in eligible launches is reported without replacement or extension.
+  - Non-enrolled candidates possess only creation metadata ($t=0$); unverified discovery frames are never called eligible. All behavioral patterns and outcomes are evaluated strictly within-cohort at identical checkpoints.
+  - Missingness analyses are defined exclusively over comparable verified observation windows and normalized intensity rates ($\text{tx}/s$, $\text{lamports}/s$); truncated totals are prohibited from being treated as complete activity measures.
+  - Universal fee assumptions are excluded; execution costs remain evidence-dependent, empirical, and separate from retrospective curve reconstruction.
 - **Reconciled Configuration Parameters**:
-  - `target = 100`: Exactly 100 detailed-history attempts.
-  - `candidates = 200`: Prefix queue limit based on empirical eligibility yields (66.7% in checkout-01, 41.7% in checkout-02).
+  - `target = 100`: Target of up to 100 detailed-history attempts.
+  - `candidates = 200`: Immutable prefix queue limit. Any shortfall in eligible yield is reported honestly without substitution.
   - `segments = 6` (or `8`), `seconds = 1200`: Discovery capture up to 2.0 hours (or 2.67 hours), automatically stopping once 100 eligible mints are assigned.
   - `page_cap = 8`: Configurable history capacity (800 txs/scope, 2,400 txs/launch).
   - `wall_seconds = 14400`: 4.0-hour hard supervisor deadline.
@@ -98,9 +102,12 @@ The next action is to obtain authorization for and execute **`batch-100-01` (Gat
   - **Total Credits Hard Ceiling**: **50,000 estimated Helius credits**.
   - Strict 1:1 request/operation matching, zero unbudgeted buffers.
 - **Population Separation & Case Preservation**:
-  - All 6 populations tracked separately: Discovered, Eligible, Attempted (100), Behavior-covered, Outcome-covered, Execution-supported (0).
+  - All 6 populations tracked separately: Discovered, Eligible, Attempted ($N \le 100$), Behavior-covered, Outcome-covered, Execution-supported (0).
   - Quiet, active, unsupported, and partial cases are strictly preserved without substitution. Failed launches are never replaced.
-- **Authorization Boundary**: No provider spending or network calls are initiated until explicit user authorization is received. No live trading, token creation, or wallet funding.
+- **Execution-Model Team Coordination**:
+  - Maintained on an isolated integration branch (`research/execution-model`, worktree `solana-token-research-execution`).
+  - Collection, verification, and outcome definitions for `batch-100-01` remain strictly frozen during execution.
+- **Authorization Boundary**: Existing allocation request remains pending. No provider spending or network calls are initiated until explicit user authorization is received. No live trading, token creation, or wallet funding.
 
 ## Main modules
 
