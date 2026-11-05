@@ -56,7 +56,7 @@ def queue(mint, supplied_token, confirmed, *, root=None, index_path=None):
     with _LOCK:
         if index_path.is_file():
             with closing(knowledge.connect(index_path, readonly=True)) as db:
-                rows = knowledge.records(db, "WHERE mint=? AND kind IN ('identity','features','coverage')", (mint,))
+                rows = knowledge.records(db, "WHERE mint=? AND kind IN ('identity','discovery','features','coverage')", (mint,))
         else:
             rows = []
         if sufficient(rows):
@@ -112,9 +112,13 @@ async def drain(pipeline, stop_file):
                 continue
             state = pipeline.status()
             due = state.get('next_due')
-            now = time.time()
-            if state.get('halt') or due is None or due<=now:
+            now = pipeline.clock()
+            if state.get('halt') or due is None:
                 return 'drained_or_waiting'
+            if due <= now:
+                if not await pipeline.step():
+                    return 'drained_or_waiting'
+                continue
             try:
                 await asyncio.wait_for(stop.wait(), min(1, due-now))
             except TimeoutError:

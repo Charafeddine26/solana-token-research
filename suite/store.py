@@ -3,8 +3,9 @@ import json, sqlite3, time, os
 from contextlib import contextmanager
 
 ROOT = Path(__file__).resolve().parents[1]
-# Optional portable location; preserve the original workspace default.
-WORK = Path(os.environ.get('SOLANA_RESEARCH_WORK', str(ROOT.parents[1] / 'work'))).expanduser().resolve()
+# Optional portable location; prefer local repo work/ when present while preserving the original workspace default.
+DEFAULT_WORK = ROOT / 'work' if (ROOT / 'work').exists() or not (ROOT.parents[1] / 'work').exists() else ROOT.parents[1] / 'work'
+WORK = Path(os.environ.get('SOLANA_RESEARCH_WORK', str(DEFAULT_WORK))).expanduser().resolve()
 STATE = WORK / 'token-research-suite'
 DB = STATE / 'pilot.sqlite'
 KEY_FILE = WORK / 'helius.env'

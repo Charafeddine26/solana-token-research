@@ -143,7 +143,11 @@ async def capture(db, stop, websocket=connect, *, duration=SECONDS):
                 return 'storage_cap'
             raise
         finally:
-            open_gap(db,last,'discovery coverage ended')
+            try:
+                open_gap(db,last,'discovery coverage ended')
+            except sqlite3.OperationalError as error:
+                if getattr(error,'sqlite_errorcode',None)!=sqlite3.SQLITE_FULL:
+                    raise
     return 'operator_stop'
 
 

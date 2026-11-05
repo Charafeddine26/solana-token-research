@@ -7,13 +7,14 @@ from pathlib import Path
 from .audit import write_report
 from .indicator import DEFINITION, WINDOWS, assess, behavior, comparison
 from .indicator_store import ROOT
+from .knowledge import resolve_evidence_path
 
 
 def replay(result_path):
     original = json.loads(result_path.read_text())
     close = None
     ready = defaultdict(list)
-    for line in Path(original['raw_evidence']).open():
+    for line in resolve_evidence_path(original['raw_evidence']).open():
         row = json.loads(line)
         if row['kind']=='capture_ended':
             close = row['received']

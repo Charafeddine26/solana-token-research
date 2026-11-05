@@ -114,10 +114,21 @@ class Pipeline:
                     supplied['version'] = VERSION
                     setting(self.db, 'research_config', dumps(supplied))
                     current = supplied
-                elif any(value is not None and value != current.get(field) for field,value in supplied.items()):
+                elif any(value is not None and value != current.get(field)
+                         for field,value in supplied.items() if field != 'index_path'):
+                    raise ValueError('Existing pipeline allocation and sampling configuration are immutable')
+                elif (supplied_index is not None and supplied_index != current.get('index_path')
+                      and not (Path(supplied_index) == knowledge.DB.resolve()
+                               and Path(current.get('index_path', '')).name == knowledge.DB.name)):
                     raise ValueError('Existing pipeline allocation and sampling configuration are immutable')
             self.config = current
-            self.index_path = Path(current.get('index_path',self.index_path))
+            saved_index = Path(current.get('index_path',self.index_path))
+            if supplied_index is not None:
+                self.index_path = Path(supplied_index)
+            elif not saved_index.exists() and saved_index.name == knowledge.DB.name:
+                self.index_path = knowledge.DB.resolve()
+            else:
+                self.index_path = saved_index
             if self.path == self.index_path.resolve():
                 raise ValueError('Pipeline ledger and knowledge index must use different files')
             page_size = self.db.execute('PRAGMA page_size').fetchone()[0]
@@ -226,7 +237,8 @@ class Pipeline:
                    coalesce(sum(json_extract(result,'$.coverage.outcomes_complete')),0) outcome_covered,
                    coalesce(sum(json_extract(result,'$.coverage.execution_supported')),0) execution_supported,
                    count(CASE WHEN identity IS NOT NULL AND state!='unselected' THEN 1 END) history_assigned,
-                   count(CASE WHEN identity IS NOT NULL AND stage!='done' AND state!='unselected' THEN 1 END) assigned_pending
+                   count(CASE WHEN identity IS NOT NULL AND stage!='done' AND state!='unselected' THEN 1 END) assigned_pending,
+                   count(CASE WHEN stage='verify' THEN 1 END) verify_pending
             FROM research_jobs
         """).fetchone()
         return dict(config=self.config,**self.usage(),**dict(counts),halt=self.halt_reason(),
@@ -286,8 +298,13 @@ class Pipeline:
                 return True
             cooldown = float(setting(self.db,'retry_until') or 0)
             if cooldown > self.clock():
-                self.db.execute('UPDATE research_jobs SET due=?,reason=? WHERE mint=?',
-                                (cooldown,str(error),job['mint']))
+                with atomic(self.db):
+                    self.db.execute(
+                        "UPDATE research_jobs SET state=CASE WHEN stage='verify' THEN 'queued' ELSE state END,reason=? WHERE mint=?",
+                        (str(error),job['mint']))
+                    self.db.execute(
+                        "UPDATE research_jobs SET due=? WHERE stage IN ('verify','watermark','history') AND due<?",
+                        (cooldown,cooldown))
                 return False
             raise
         except (sqlite3.OperationalError,knowledge.IndexStorageCap) as error:
@@ -383,7 +400,7 @@ class Pipeline:
                                     (reason,self.clock(),key,hint['id']))
                     if self.db.execute('SELECT 1 FROM research_hints WHERE mint=? AND checked_at IS NULL',
                                        (mint,)).fetchone():
-                        self.stage(mint,'verify',reason=reason)
+                        self.stage(mint,'verify',state='queued',reason=reason)
                         return
                 self.stage(mint,'publish',reason=reason,state=terminal)
                 return

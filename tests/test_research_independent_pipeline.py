@@ -287,3 +287,57 @@ class IndependentPipelineChecks(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(pipeline.status()['halt'],'budget_exhausted')
             self.assertFalse(await pipeline.step())
             self.assertEqual(pipeline.usage(),{'operations':0,'estimated_credits':0})
+
+    async def test_cooldown_and_inter_segment_grace_do_not_exit_early_or_open_extra_segment(self):
+        second_mint = b58e(bytes([9])*32)
+        second_sig = b58e(bytes([9])*64)
+        cooldown_seen = False
+
+        async def transport(method, params):
+            nonlocal cooldown_seen
+            if method == 'getTransaction':
+                if not cooldown_seen:
+                    cooldown_seen = True
+                    return 429, '70', {'error': {'code': 429}}
+                if params[0] == SIGNATURE:
+                    return 200, None, {'result': TRANSACTIONS[0]}
+                return 200, None, {'result': None}
+            if method == 'getSlot':
+                return 200, None, {'result': TRANSACTIONS[0]['slot']+1000}
+            if method == 'getBlockTime':
+                return 200, None, {'result': BIRTH+300}
+            return 200, None, {'result': {'data': TRANSACTIONS}}
+
+        self.clock.now = BIRTH + 10
+        config = dict(candidates=2, target=1, segments=2, seconds=60)
+        stop = asyncio.Event()
+
+        async def fake_capture(db, *args, **kwargs):
+            discovery_cohort.ingest(db, BIRTH, hint(MINT, CURVE, SIGNATURE))
+            return 'session_deadline'
+
+        async def advance_on_wait(fut, timeout):
+            fut.close()
+            self.clock.now += max(0, timeout) + 0.001
+            raise TimeoutError
+
+        old_index = self.path/'old'/'knowledge.sqlite'
+        with closing(Pipeline(self.db_path, index_path=old_index, transport=transport,
+                              clock=self.clock, sleep=self.clock.sleep, cohort='grace-cooldown',
+                              credits=270, operations=36, target=1, storage_bytes=16_000_000)) as pipeline:
+            with patch('suite.research_run.asyncio.wait_for', side_effect=advance_on_wait):
+                reason = await research_run.run_batch(
+                    self.path, 'grace-cooldown', config, pipeline, stop,
+                    index_path=old_index, capture=fake_capture, wait_for_due=True)
+            self.assertEqual(reason, 'drained_or_waiting')
+            self.assertEqual(pipeline.status(MINT)['state'], 'completed')
+            self.assertEqual(pipeline.status()['history_assigned'], 1)
+            self.assertFalse((self.path/'discovery-02.sqlite').exists())
+        with self.assertRaises(ValueError):
+            with closing(Pipeline(self.db_path, index_path=self.path/'other.sqlite', transport=transport)):
+                pass
+        relocated = self.path/'token-research-suite'/'knowledge.sqlite'
+        relocated.parent.mkdir(parents=True, exist_ok=True)
+        with patch.object(knowledge, 'DB', relocated):
+            with closing(Pipeline(self.db_path, index_path=relocated, transport=transport)) as pipeline:
+                self.assertEqual(pipeline.index_path, relocated.resolve())

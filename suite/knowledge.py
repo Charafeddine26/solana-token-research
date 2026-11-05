@@ -50,8 +50,24 @@ def limit_storage(db, maximum):
 def insert(db, cohort, mint, kind, payload, source, *, age=-1, horizon=-1, mode='evidence', version='1'):
     raw = dumps(payload)
     digest = hashlib.sha256(raw.encode()).hexdigest()
+    if db.execute('''SELECT 1 FROM records WHERE cohort=? AND mint=? AND kind=?
+                     AND age=? AND horizon=? AND mode=? AND version=? AND digest=? LIMIT 1''',
+                  (cohort,mint,kind,age,horizon,mode,version,digest)).fetchone():
+        return
     db.execute('INSERT OR IGNORE INTO records VALUES(?,?,?,?,?,?,?,?,?,?)',
                (cohort,mint,kind,age,horizon,mode,version,source,digest,raw))
+
+
+def resolve_evidence_path(raw_path):
+    path = Path(raw_path)
+    if path.is_file():
+        return path
+    for candidate in (STATE.parent / path.parent.name / path.name,
+                      STATE / path.parent.name / path.name,
+                      STATE / path.name):
+        if candidate.is_file():
+            return candidate
+    return path
 
 
 def archived(db, directory):
@@ -76,7 +92,7 @@ def archived(db, directory):
                    mode='marginal_curve',version='pilot-reconstructed-v1')
     report,source = read('integrated-prospective-result.json')
     cohort = 'integrated-'+report['run_id']
-    journal = Path(report['raw_evidence'])
+    journal = resolve_evidence_path(report['raw_evidence'])
     if journal.is_file():
         with journal.open('rb') as handle:
             for line_number,line in enumerate(handle,1):
@@ -364,7 +380,13 @@ def retrospective_comparisons(db, mint):
 def contract(db,mint):
     if not valid(mint,32):
         raise ValueError('Invalid contract address')
-    found = records(db,"WHERE mint=? AND kind!='event'",(mint,))
+    seen = set()
+    found = []
+    for row in records(db,"WHERE mint=? AND kind!='event'",(mint,)):
+        key = (row['cohort'],row['mint'],row['kind'],row['age'],row['horizon'],row['mode'],row['version'],row['digest'])
+        if key not in seen:
+            seen.add(key)
+            found.append(row)
     event_summary = dict(db.execute(
         "SELECT count(*) count,max(json_extract(payload,'$.received')) last_receipt,"
         "max(json_extract(payload,'$.processed')) last_processing FROM records WHERE mint=? AND kind='event'",

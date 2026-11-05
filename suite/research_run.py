@@ -177,6 +177,28 @@ async def run_batch(path, cohort, config, pipeline, stop, *, index_path=knowledg
         while not stop.is_set() and await pipeline.step():
             pass
 
+    async def wait_until_idle(verify_only=False):
+        while not stop.is_set():
+            await drain_ready()
+            if not wait_for_due:
+                return
+            status = pipeline.status()
+            due = status['next_due']
+            if status['halt'] or due is None:
+                return
+            if verify_only and (status['history_assigned'] >= config['target']
+                                or not status.get('verify_pending', 0)):
+                return
+            now = pipeline.clock() if hasattr(pipeline, 'clock') else time.time()
+            if due <= now:
+                if not await pipeline.step():
+                    return
+                continue
+            try:
+                await asyncio.wait_for(stop.wait(), due - now)
+            except TimeoutError:
+                pass
+
     for number in range(1, config['segments'] + 1):
         if stop.is_set():
             return 'operator_stop'
@@ -191,22 +213,18 @@ async def run_batch(path, cohort, config, pipeline, stop, *, index_path=knowledg
             status = journal.execute('SELECT status FROM config').fetchone()[0]
             if can_capture and status not in SEGMENT_ENDS:
                 status = await capture(journal, stop, duration=config['seconds'])
-                journal.execute('UPDATE config SET status=?', (status,))
+                try:
+                    journal.execute('UPDATE config SET status=?', (status,))
+                except sqlite3.OperationalError as error:
+                    if getattr(error, 'sqlite_errorcode', None) != sqlite3.SQLITE_FULL:
+                        raise
             import_segment(journal, pipeline, index_path, cohort, candidates, limit,
                            config.get('index_storage_bytes'))
-        await drain_ready()
-    while not stop.is_set():
-        await drain_ready()
-        if not wait_for_due:
-            break
-        status = pipeline.status()
-        due = status['next_due']
-        if status['halt'] or due is None or due <= time.time():
-            break
-        try:
-            await asyncio.wait_for(stop.wait(), due - time.time())
-        except TimeoutError:
-            pass
+        if number < config['segments'] and capture_new and len(candidates) < limit:
+            await wait_until_idle(verify_only=True)
+        else:
+            await drain_ready()
+    await wait_until_idle()
     return 'operator_stop' if stop.is_set() else 'drained_or_waiting'
 
 

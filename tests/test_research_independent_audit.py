@@ -74,3 +74,27 @@ class IndependentAuditChecks(unittest.TestCase):
                          (1, 0, 1))
         self.assertIsNone(short['similar']['median_bps'])
         self.assertEqual(long['similar']['total'], 0)
+
+    def test_relocated_sync_deduplicates_sources_and_audit_queue_reuses_discovery_hint(self):
+        from contextlib import closing
+        from suite import audit_jobs
+        from suite.decode import b58e
+        from suite.research_pipeline import Pipeline
+        signature = b58e(b'\x07'*64)
+        curve = b58e(b'\x08'*32)
+        payload = dict(mint=TARGET, signature=signature, curve=curve, received_at=100)
+        with self.db:
+            knowledge.insert(self.db, 'batch-1', TARGET, 'discovery', payload, '/old/path/discovery.sqlite')
+            knowledge.insert(self.db, 'batch-1', TARGET, 'discovery', payload, '/new/path/discovery.sqlite')
+        rows = knowledge.records(self.db, 'WHERE mint=?', (TARGET,))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['source'], '/old/path/discovery.sqlite')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)/'audits'
+            index_path = Path(self.db.execute('PRAGMA database_list').fetchone()['file'])
+            self.assertEqual(audit_jobs.queue(TARGET, audit_jobs.token(), True,
+                                              root=root, index_path=index_path), 303)
+            with closing(Pipeline(audit_jobs.path(TARGET, root), readonly=True)) as pipeline:
+                job = pipeline.status(TARGET)
+                self.assertEqual(len(job['hints']), 1)
+                self.assertEqual((job['hints'][0]['signature'], job['hints'][0]['curve']), (signature, curve))
