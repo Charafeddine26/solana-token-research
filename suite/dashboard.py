@@ -5,7 +5,7 @@ from decimal import Decimal
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlsplit
-import json,time
+import hmac,json,secrets,sqlite3,subprocess,sys,time
 from .decode import VERSION,valid,launch_info
 from .records import source_url
 from .replay import replay
@@ -17,8 +17,8 @@ def e(x):
 def utc(x):
     return datetime.fromtimestamp(x,timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC') if x is not None else '—'
 
-def iso_age(x):
-    s=max(0,int(time.time()-x))
+def iso_age(x, *, now=None):
+    s=max(0,int((time.time() if now is None else now)-x))
     return f'{s//3600}h {(s//60)%60}m' if s>=3600 else f'{s//60}m {s%60}s'
 
 def sol(v):
@@ -28,13 +28,22 @@ def table(headers,rows,empty='No records yet.'):
     body=''.join('<tr>'+''.join(f'<td>{v}</td>' for v in r)+'</tr>' for r in rows)
     if not body:
         body=f'<tr><td colspan="{len(headers)}">{e(empty)}</td></tr>'
-    return '<div class="table"><table><thead><tr>'+''.join(f'<th scope="col">{e(h)}</th>' for h in headers)+'</tr></thead><tbody>'+body+'</tbody></table></div>'
+    label = ', '.join(headers[:3])
+    return (f'<div class="table" tabindex="0" role="region" aria-label="{e(label)} table">'
+            '<table><thead><tr>'+''.join(f'<th scope="col">{e(h)}</th>' for h in headers)
+            +'</tr></thead><tbody>'+body+'</tbody></table></div>')
 
-def page(title,body):
+def page(title,body,*,current=None):
+    links=(('/', 'Home'),('/research-batches', 'Collection'),('/results', 'Results'),
+           ('/contract-audit', 'Coin audit'),('/indicator', 'Experimental signals'),('/start-here', 'Start here'))
+    navigation=''.join(f'<a href="{url}"'+(' aria-current="page"' if url==current else '')+f'>{label}</a>'
+                       for url,label in links)
     return ('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         f'<title>{e(title)} · Solana research</title><link rel="stylesheet" href="/style.css">'
-        '<header><a href="/">Solana Research / Collection</a><span class="muted">Local evidence browser</span></header>'
-        f'<main>{body}</main></html>')
+        '<a href="#main" class="skip">Skip to content</a><header><a class="brand" href="/">Solana Research</a>'
+        f'<nav aria-label="Main navigation">{navigation}</nav></header>'
+        f'<main id="main" tabindex="-1">{body}</main><footer><a href="/research">Original evidence browser</a> · '
+        '<a href="/start-here#data">Data and backups</a></footer></html>')
 
 def evidence(signature,external=False):
     if not valid(signature,64): return '—'
@@ -289,10 +298,28 @@ def reference_view(r):
     body+=f'<p class="actions"><a href="/api/reference/pump10">Decoded reference JSON</a><a href="/api/context/{r["mint"]}">Archived context record</a></p>'
     return page('PUMP10 reference',body)
 
+_BATCH_STOP_TOKEN = secrets.token_urlsafe(32)
+
+
 class Handler(BaseHTTPRequestHandler):
+    @property
+    def fixture(self):
+        return getattr(self.server, 'fixture', None)
+
+    @property
+    def controls(self):
+        return self.fixture is None and getattr(self.server, 'controls_enabled', True)
+
     def log_message(self,*args):
         pass
     def respond(self,body,content_type,status=200):
+        if self.fixture is not None and content_type == 'text/html':
+            scenario, captured = self.fixture
+            main = '<main id="main" tabindex="-1">'
+            banner = (f'<aside class="fixture-banner"><strong>Practice workspace · {e(scenario)}</strong> '
+                      f'Batch values are simulated and frozen at {utc(captured)}. '
+                      'There is no live worker here. <a href="/walkthrough">Walkthrough and practice controls</a></aside>')
+            body = body.replace(main, main + banner, 1)
         raw=body.encode('utf-8')
         self.send_response(status)
         self.send_header('Content-Type',content_type+'; charset=utf-8')
@@ -307,18 +334,25 @@ class Handler(BaseHTTPRequestHandler):
             self.respond('Loopback host required','text/plain',400)
             return
         try:
-            with closing(connect()) as db:
-                value,ctype=self.route(db)
+            value,ctype=self.route()
             self.respond(value,ctype)
         except LookupError:
             self.respond('Evidence or route not found','text/plain',404)
         except (ValueError,OverflowError):
             self.respond('Invalid replay parameters','text/plain',400)
+        except (OSError, sqlite3.Error):
+            self.respond(page('Saved evidence unavailable', '<h1>Saved evidence could not be opened</h1>'
+                              '<p>The local file may be busy or unreadable. Refresh once. If the problem '
+                              'continues, check the workspace and its permissions before taking action.</p>'),
+                         'text/html',503)
         except (BrokenPipeError,ConnectionResetError):
             pass
     def do_POST(self):
-        if self.path not in ('/indicator/start', '/indicator/stop', '/contract-audit/queue'):
+        if self.path not in ('/indicator/start', '/indicator/stop', '/contract-audit/queue', '/research-batches/stop'):
             self.respond('Route not found', 'text/plain', 404)
+            return
+        if not self.controls:
+            self.respond('Collection controls are disabled on this dashboard.', 'text/plain', 403)
             return
         host = self.headers.get('Host')
         if (host not in (f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}')
@@ -333,6 +367,9 @@ class Handler(BaseHTTPRequestHandler):
             form = parse_qs(self.rfile.read(length).decode('ascii'), max_num_fields=3)
         except (ValueError, TimeoutError):
             self.respond('Invalid run request', 'text/plain', 400)
+            return
+        if self.path == '/research-batches/stop':
+            self.batch_stop(form)
             return
         if self.path == '/contract-audit/queue':
             from .audit_jobs import queue
@@ -361,43 +398,106 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.respond('Request declined. Refresh the dashboard to see the current run controls.', 'text/plain', status)
 
+    def batch_stop(self, form):
+        from .operator_status import stop_eligible
+        from . import research_run
+
+        if not hmac.compare_digest(form.get('token',[''])[0].encode(), _BATCH_STOP_TOKEN.encode()):
+            self.respond('Refresh the batch page before requesting a stop.', 'text/plain', 403)
+            return
+        batch = form.get('batch',[''])[0]
+        try:
+            path = research_run.batch_path(batch, root=research_run.ROOT)
+        except ValueError:
+            self.respond('Invalid batch identifier.', 'text/plain', 400)
+            return
+        if form.get('confirm') != ['yes']:
+            self.respond('Confirm the named batch to request a stop.', 'text/plain', 400)
+            return
+        if not stop_eligible(path):
+            self.respond('No eligible supervisor was confirmed. Refresh the batch page. '
+                         'For a direct Terminal run use the documented named stop command.', 'text/plain', 409)
+            return
+        try:
+            subprocess.run([sys.executable, '-m', 'suite.research_run', 'stop', batch], cwd=ROOT,
+                           check=True, timeout=5, capture_output=True)
+        except (OSError, subprocess.SubprocessError):
+            self.respond('The stop could not be confirmed. Refresh the batch page and check its stop status.',
+                         'text/plain', 503)
+            return
+        self.redirect('/research-batches?' + urlencode({'batch':batch}))
+
     def redirect(self, location):
         self.send_response(303)
         self.send_header('Location',location)
         self.send_header('Cache-Control','no-store')
         self.end_headers()
 
-    def route(self,db):
-        import math
+    def route(self):
         u=urlsplit(self.path)
         query={k:v[-1] for k,v in parse_qs(u.query).items()}
         path=u.path.strip('/').split('/')
         json_response=lambda obj:(dumps(obj),'application/json')
-        if path==['research']: return dashboard(db),'text/html'
-        if path in (['research-batches'], ['api','research-batches']):
-            from .research_run import dashboard as batch_dashboard, list_batch_status
-            rows = list_batch_status()
-            return json_response(rows) if path[0]=='api' else (batch_dashboard(rows),'text/html')
+        if path in ([''], ['research-batches']):
+            from . import operator_dashboard, operator_status
+            payload = operator_status.snapshot(now=self.fixture[1] if self.fixture else None)
+            view = (operator_dashboard.home(payload, controls=self.controls) if path == ['']
+                    else operator_dashboard.batches(payload, query, controls=self.controls,
+                                                    token=_BATCH_STOP_TOKEN))
+            return view,'text/html'
+        if path==['walkthrough'] and self.fixture is not None:
+            from .operator_dashboard import walkthrough
+            return walkthrough(),'text/html'
+        if path==['api','research-batches']:
+            from .research_run import list_batch_status
+            return json_response(list_batch_status())
+        if path==['start-here']:
+            from .operator_dashboard import guide
+            return guide(controls=self.controls),'text/html'
+        if path==['results']:
+            from .operator_results import view
+            return view(query),'text/html'
         if path in (['contract-audit'],['api','contract-audit']):
             from .audit_jobs import token
             from .knowledge_dashboard import data, view
-            payload=data(query.get('mint',''))
-            return json_response(payload) if path[0]=='api' else (view(payload, queue_token=token()),'text/html')
+            payload=data(query.get('mint',''), bundled_pilot=query.get('archive') == 'pilot')
+            return json_response(payload) if path[0]=='api' else (
+                view(payload, queue_token=token() if self.controls else None, controls=self.controls,
+                     batch=query.get('batch', '')[:48]),'text/html')
         if path==['style.css']: return (ROOT/'web/style.css').read_text(),'text/css'
         if path in (['reference','pump10'],['api','reference','pump10']):
             from .reference import opening
             r=opening()
             return json_response(r) if path[0]=='api' else (reference_view(r),'text/html')
-        if path==['api','status']: return json_response(overview(db))
-        if path in ([''],['indicator'],['api','indicator']):
+        if path in (['indicator'],['api','indicator']):
             from .indicator_dashboard import data,view
             payload=data()
-            return json_response(payload) if path[0]=='api' else (view(payload),'text/html')
+            return json_response(payload) if path[0]=='api' else (view(payload, controls=self.controls),'text/html')
         if path==['provisional']: return provisional_view(provisional_summary()),'text/html'
         if path==['api','prospective']:
             return json_response(prospective_summary())
         if path==['api','provisional']:
             return json_response(provisional_summary())
+        with closing(self.evidence_connection()) as db:
+            return self.evidence_route(db,path,query,json_response)
+
+    def evidence_connection(self):
+        if self.controls:
+            return connect()
+        from .store import DB
+        if DB.is_file():
+            db = sqlite3.connect(DB.as_uri()+'?mode=ro',uri=True)
+        else:
+            db = sqlite3.connect(':memory:')
+            db.executescript((ROOT/'migrations/001.sql').read_text())
+        db.row_factory = sqlite3.Row
+        db.execute('PRAGMA query_only=ON')
+        return db
+
+    def evidence_route(self,db,path,query,json_response):
+        import math
+        if path==['research']: return dashboard(db),'text/html'
+        if path==['api','status']: return json_response(overview(db))
         if len(path)==3 and path[:2]==['api','audit'] and path[2] in ('smoke','pilot'):
             from .audit import report
             return json_response(report(db,path[2]))
@@ -439,11 +539,17 @@ class Handler(BaseHTTPRequestHandler):
             return token_view(db,t,result,query),'text/html'
         raise LookupError()
 
-def serve(port,seconds):
+def serve(port,seconds,*,controls=True,open_browser=False,fixture=None):
     with ThreadingHTTPServer(('127.0.0.1',port),Handler) as server:
+        server.controls_enabled = controls
+        server.fixture = fixture
         server.timeout=.5
         stop=time.monotonic()+seconds
-        print(f'http://127.0.0.1:{server.server_port}/ (stops automatically after {seconds} seconds; Ctrl-C to stop)',flush=True)
+        url=f'http://127.0.0.1:{server.server_port}/'
+        print(f'{url} (dashboard closes after {seconds} seconds; Ctrl-C closes it now)',flush=True)
+        if open_browser:
+            import webbrowser
+            webbrowser.open(url)
         try:
             while time.monotonic()<stop: server.handle_request()
         except KeyboardInterrupt:

@@ -3,13 +3,21 @@ from contextlib import closing
 import json
 
 from .indicator_service import RUN_ID, registration, summary
-from .indicator_store import ROOT, Registry
+from .indicator_store import DB_LIMIT, RAW_LIMIT, ROOT, STREAM_BYTES, Registry
+from .store import ROOT as REPO
 
 
 def data():
     pointer = ROOT/'current.json'
     demo = ROOT/'offline-demo.json'
-    result = dict(registration=registration(),live=None,offline=json.loads(demo.read_text()) if demo.is_file() else None)
+    if not demo.is_file():
+        demo = REPO/'docs/research/indicator-offline-demonstration.json'
+    try:
+        registered = registration()
+    except FileNotFoundError:
+        # A portable archive can be viewed without the original reconstruction input.
+        registered = None
+    result = dict(registration=registered,live=None,offline=json.loads(demo.read_text()) if demo.is_file() else None)
     if pointer.is_file():
         run_id = json.loads(pointer.read_text()).get('run_id','')
         if RUN_ID.fullmatch(run_id):
@@ -20,50 +28,66 @@ def data():
     return result
 
 
-def view(payload):
+def view(payload, *, controls=True):
     from .dashboard import e,page,table,utc
     from .indicator_controls import CONTROLS
+    from .operator_status import lock_state
+    from .store import STATE
     control = CONTROLS.status()
     live = payload['live']
     registration = payload['registration']
     active = bool(live and live['state']=='running')
     starting = control['starting'] and not active
     enrolled = live['enrolled'] if live else 0
-    target = registration['target']
+    target = ((live or {}).get('registration') or registration or {}).get('target')
     quota = live['quota'] if live else {}
     verified_prices = sum(
         outcome is not None and outcome['price']['status'].startswith('verified')
         for decision in (live['decisions'] if live else [])
         for outcome in decision['outcomes'].values())
-    status = 'Collecting or checking outcomes' if active else 'Starting' if starting else 'Run ended' if live else 'Ready'
-    body = ('<div class="indicator-home"><nav aria-label="Dashboard sections">'
-            '<a href="/indicator">Overview</a><a href="/contract-audit">Audit a contract</a><a href="/research-batches">Research batches</a><a href="/research">Research archive</a>'
-            '<a href="/provisional">Connection history</a></nav>'
-            '<section class="indicator-hero"><div class="eyebrow">Solana launch research</div>'
-            '<h1>Launch Watch</h1><p>Track new tokens, see what the collector observed in the first minute, '
-            'and check how prices moved afterward.</p></section>'
-            f'<section class="run-card" aria-labelledby="run-title"><h2 id="run-title">Run the indicator</h2>'
-            f'<p class="run-status">{e(status)}</p>'
-            f'<p>Each run lasts up to <strong>{registration["elapsed_seconds"]//60} minutes</strong> '
-            f'and collects up to <strong>{target} qualifying launches</strong>. It uses up to '
-            f'<strong>{registration["credits"]:,} estimated provider credits</strong> '
-            f'and <strong>{registration["operations"]:,} provider operations</strong>. '
-            'The run collects data and evaluates hypothetical signals. It places no trades.</p>')
+    interrupted = bool(live and live['state']=='interrupted')
+    status = ('Collecting or checking outcomes' if active else 'Starting' if starting else
+              'Needs attention · Last heartbeat expired' if interrupted else 'Stopped' if live else 'Idle')
+    body = ('<div class="indicator-home"><div class="eyebrow">Prospective research</div>'
+            '<h1>Experimental signals</h1><p class="lede">Review research rules and their evaluation. '
+            'The experimental rule has no established predictive usefulness or achievable return.</p>'
+            f'<section class="run-card" aria-labelledby="run-title"><h2 id="run-title">Indicator experiment</h2>'
+            f'<p class="run-status">{e(status)}</p>')
+    if live:
+        body += (f'<p>Saved run <code>{e(live["run_id"])}</code>. Last heartbeat {utc(live["heartbeat"])}. '
+                 f'Deadline {utc(live["deadline"])}.</p>')
+    if interrupted:
+        body += ('<p class="notice">The collector stopped reporting. Decisions or outcomes around the interruption '
+                 'may be missing. Review the original run record before starting a new allocation.</p>')
+    if registration:
+        body += (f'<p>A new experiment uses up to <strong>{registration["credits"]:,} estimated credits</strong>, '
+                 f'<strong>{registration["operations"]:,} operations</strong> and '
+                 f'<strong>{registration["elapsed_seconds"]//60} minutes</strong> for up to '
+                 f'{registration["target"]} qualifying launches. The collector stops at its registered limits or after a stop request. '
+                 'A new experiment creates a separate allocation. Previous reservations stay with the saved run.</p>')
+        body += (f'<p>Current experiment storage caps are {DB_LIMIT // 1_000_000} MB for its database and '
+                 f'{RAW_LIMIT // 1_000_000} MB for its raw journal. '
+                 f'The stream traffic cap is {STREAM_BYTES // 1_000_000} MB.</p>')
     if control['notice']:
         body += f'<p role="status">{e(control["notice"])}</p>'
     token = f'<input type="hidden" name="token" value="{e(control["token"])}">'
-    if active or starting:
+    if not controls:
+        body += '<p>View only. Experiment controls are disabled on this dashboard.</p>'
+    elif active or starting:
         body += (f'<form method="post" action="/indicator/stop">{token}'
                  '<button type="submit">Stop run</button></form>')
-    else:
+    elif lock_state(STATE / 'collector.lock') != 'free':
+        body += '<p>A free collector lock could not be confirmed. Review collection status before starting a run.</p>'
+    elif registration and not interrupted:
         body += (f'<form method="post" action="/indicator/start">{token}'
                  '<label class="run-confirm"><input type="checkbox" name="confirm" value="yes" required>'
-                 ' I approve the provider limits shown above for one run.</label>'
-                 '<button type="submit">Start research run</button></form>')
+                 ' I approve the limits shown above for one new indicator experiment. Its run ID is assigned at start.</label>'
+                 '<button type="submit">Start indicator experiment</button></form>')
+    elif not registration:
+        body += '<p>The local registration inputs are missing. Ask the coordinator to restore the original runtime evidence before starting an experiment.</p>'
     body += ('</section><section aria-labelledby="progress-title"><h2 id="progress-title">Run progress</h2>'
              '<div class="indicator-metrics">'
-             f'<div><span>Launches enrolled</span><strong>{enrolled} / {target}</strong>'
-             f'<progress value="{enrolled}" max="{target}" aria-label="Launches enrolled"></progress></div>'
+             f'<div><span>Launches enrolled</span><strong>{enrolled} / {e(target) if target else "Unavailable"}</strong></div>'
              f'<div><span>Verified price outcomes</span><strong>{verified_prices}</strong></div>'
              f'<div><span>Estimated credits reserved</span><strong>{quota.get("reserved_credits",0):,}</strong></div>'
              '</div></section>')
@@ -135,7 +159,5 @@ def view(payload):
         ('Post-migration execution','Verified pool identity, ordered swap/vault history and historical fees and permissions')])
     body += ('</details><p><a href="/api/indicator">Download data as JSON</a> · '
              '<a href="/reference/pump10">PUMP10 case study</a></p></div>')
-    result = page('Launch Watch',body)
-    if active or starting:
-        result = result.replace('<title>', '<meta http-equiv="refresh" content="5"><title>',1)
-    return result
+    return page('Experimental signals',body + '<p><a href="/indicator">Refresh saved status</a> · '
+                '<a href="/provisional">Connection history</a></p>', current='/indicator')
