@@ -9,6 +9,7 @@ Build a large evidence-backed Solana launch knowledge base, study favorable purc
 - [Acceptance matrix](docs/research/research-acceptance-matrix.md)
 - [Independent offline acceptance](docs/research/research-independent-acceptance.md)
 - [Defects and resolutions](docs/research/research-defect-log.md)
+- [Gate 3 batch-100-01 descriptive report](docs/research/batch-100-01-descriptive-report.md)
 - [Gate 3 batch-100-01 pre-registration protocol](docs/research/research-batch-100-descriptive-protocol.md)
 - [Gate 2 live checkout addendum & formal correction](docs/research/research-checkout-addendum.md)
 - [Pagination diagnosis & selection bias analysis](docs/research/research-pagination-diagnosis-and-improvements.md)
@@ -27,9 +28,18 @@ Gate 2 live operational checkout was formally **PASSED** following the execution
 - **Operational Checkout 02 (`operational-checkout-02`)**: Registered and executed under supervision with `page_cap = 8` and affirmative Sealevel read-only curve reference bypass. Completed within hard ceilings: exactly 79 operations consumed (ceiling 486), 457 estimated credits reserved (ceiling 3,072), 0 supervisor restarts, 0 errors. All 6 enrolled launches were attempted: **6 of 6 achieved verified behavior coverage** (exceeding $\ge 4$ threshold), and **4 of 6 achieved verified outcome coverage across all 4 horizons** (Ordinals 6, 8, 9, 16; meeting $\ge 4$ threshold). Two launches remained partial due to on-chain barriers: Ordinal 1 (`fee_instruction` at age 88s) and Ordinal 2 (`unsupported_curve_account_reference` with mutating external reference at age 66s). No scopes were page-capped.
 - Live restart/reconnect recovery was unobserved (0 interruptions). Predictive usefulness and executable returns remain unverified.
 
-Gates 3 and 4 remain open: establishing the 1,000-launch detailed research population and prospective indicator evaluation. Full holder distributions, wallet relationship analysis and social enrichment remain incomplete. Historical execution fees, permissions and both legs' usable reserves are insufficient for executable net returns.
+Gate 3 (Research Population Established) is **IN PROGRESS (100 / 1,000 attempts completed)**:
+- **First 100-Attempt Batch (`batch-100-01`)**: Authorized, registered under commit `4983654`, and executed under supervision within registered hard ceilings:
+  - Consumed **7,482 estimated credits** (ceiling 50,000) and **1,092 operations** (ceiling 6,836) across 1 discovery segment (20 min capture). 0 errors, 0 supervisor restarts.
+  - Population accounting: 182 candidates discovered/evaluated, 110 eligible (60.44% yield), 72 discovery rejections, 100 attempted (Ordinals 1 to 100), 10 unselected baseline.
+  - Zero replacement: 0 launches dropped, omitted, or substituted.
+  - Coverage verified: **75 behavior-covered**, **72 outcome-covered with zero barriers** (78 evaluated), **72 complete**, **28 partial**, **0 execution-supported**.
+  - Non-random missingness demonstrated: partial launches exhibit ~245-fold higher transaction intensity ($p = 6.00 \times 10^{-14}$) and ~1,850-fold higher capital velocity ($p = 6.00 \times 10^{-14}$), confirming that filtering partial launches induces severe survivor bias.
+  - Complete descriptive analysis published in [`docs/research/batch-100-01-descriptive-report.md`](docs/research/batch-100-01-descriptive-report.md).
 
-The knowledge archive now contains 3,325 rows in `knowledge.sqlite` across 4 cohorts (size 10.66 MB): 101 known contracts in `finalized-checkout-01` (16 enrolled, 6 history attempted), 24 candidates in `operational-checkout-02` (16 enrolled, 6 history attempted), alongside the 100 frozen pilot launches (95 complete scoped windows, five partial) and the earlier three-enrolled-launch integrated experiment. Additional discovery records are not studied launches. Reconstructed pilot price outcomes cover 78 at +60 seconds and 74 at +180 seconds after age120. The earlier delivery study remains inconclusive. Positive buying persistence had four gains, four unchanged and three declines after reconstruction; do not describe the original four-for-four subset as an established edge.
+Gate 4 remains open: prospective indicator evaluation on untouched decision-time evidence. Full holder distributions, wallet relationship analysis, social enrichment, and execution net returns remain separate and unmodeled.
+
+The knowledge archive now contains **23,352 rows in `knowledge.sqlite` across 5 cohorts and 580 distinct mints** (size 56.4 MB, growth 45.2 MB well within 100 MB ceiling): 20,027 rows in `batch-100-01` (100 attempted, 10 unselected, 72 rejections), 1,914 rows in `finalized-checkout-01`, 881 rows in `operational-checkout-02`, 500 rows in frozen pilot, and 30 rows in earlier integrated experiment. Reconstructed pilot price outcomes cover 78 at +60s and 74 at +180s after age120. Positive buying persistence in batch-100-01 yielded negative average returns (-11.58% at +60s, -15.53% at +180s); no profitable edge is established.
 
 ## Portable setup and relocated runtime state (macOS/Linux)
 
@@ -79,35 +89,25 @@ Gate 2 live operational checkout is formally **PASSED**:
   - Storage: `discovery-01.sqlite` 172 KB (ceiling 32 MB); `pipeline.sqlite` 14.39 MB (ceiling 200 MB); `knowledge.sqlite` expanded by 1.93 MB to 10.66 MB (ceiling 64 MB growth).
   - Gate 2 acceptance criteria are fully met and independently verified.
 
-The next action is to obtain authorization for and execute **`batch-100-01` (Gate 3 First 100-Attempt Batch)**:
-- **Scope & Objective**: Collect up to the first 100 detailed-history attempts of the 1,000-attempt Gate 3 population with verified coverage (intake bounded by 200 candidates).
-- **Pre-Registered Descriptive Protocol**: Complete descriptive analysis protocol and transition barrier framework pre-registered in [`docs/research/research-batch-100-descriptive-protocol.md`](docs/research/research-batch-100-descriptive-protocol.md). All corrections independently verified:
-  - Fixed candidate cap of 200 is an intake bound, not a yield guarantee; any shortfall in eligible launches is reported without replacement or extension.
-  - Non-enrolled candidates possess only creation metadata ($t=0$); unverified discovery frames are never called eligible. All behavioral patterns and outcomes are evaluated strictly within-cohort at identical checkpoints.
-  - Missingness analyses are defined exclusively over comparable verified observation windows and normalized intensity rates ($\text{tx}/s$, $\text{lamports}/s$); truncated totals are prohibited from being treated as complete activity measures.
-  - Universal fee assumptions are excluded; execution costs remain evidence-dependent, empirical, and separate from retrospective curve reconstruction.
-- **Reconciled Configuration Parameters**:
-  - `target = 100`: Target of up to 100 detailed-history attempts.
-  - `candidates = 200`: Immutable prefix queue limit. Any shortfall in eligible yield is reported honestly without substitution.
-  - `segments = 6` (or `8`), `seconds = 1200`: Discovery capture up to 2.0 hours (or 2.67 hours), automatically stopping once 100 eligible mints are assigned.
-  - `page_cap = 8`: Configurable history capacity (800 txs/scope, 2,400 txs/launch).
-  - `wall_seconds = 14400`: 4.0-hour hard supervisor deadline.
-  - Storage limits: `pipeline.sqlite` ceiling of 1,000,000,000 bytes (1.0 GB); `discovery-*.sqlite` ceiling of 32 MB/segment; `knowledge.sqlite` growth ceiling of 100,000,000 bytes (100 MB).
-- **Exact Hard Ceilings (Derived from Actual Configuration with REQUEST_ATTEMPTS = 2)**:
-  - Candidate Verification: 200 candidates × 3 hints × 2 attempts = 1,200 operations, 1,200 credits.
-  - Finality Watermark: 100 launches × 2 observations × 2 checkpoints × 2 attempts = 800 operations, 800 credits.
-  - Detailed History: 100 launches × 3 scopes × 8 pages × 2 attempts = 4,800 operations, 48,000 credits.
-  - Discovery Operations: 36 operations (6 segments) or 48 operations (8 segments), 0 credits.
-  - **Total Operations Hard Ceiling**: **6,836 operations** (6 segments) or **6,848 operations** (8 segments).
-  - **Total Credits Hard Ceiling**: **50,000 estimated Helius credits**.
-  - Strict 1:1 request/operation matching, zero unbudgeted buffers.
-- **Population Separation & Case Preservation**:
-  - All 6 populations tracked separately: Discovered, Eligible, Attempted ($N \le 100$), Behavior-covered, Outcome-covered, Execution-supported (0).
-  - Quiet, active, unsupported, and partial cases are strictly preserved without substitution. Failed launches are never replaced.
-- **Execution-Model Team Coordination**:
-  - Maintained on an isolated integration branch (`research/execution-model`, worktree `solana-token-research-execution`).
-  - Collection, verification, and outcome definitions for `batch-100-01` remain strictly frozen during execution.
-- **Authorization Boundary**: Existing allocation request remains pending. No provider spending or network calls are initiated until explicit user authorization is received. No live trading, token creation, or wallet funding.
+## Next action
+
+Gate 3 initial cohort (`batch-100-01`) is **COMPLETED, ACCEPTED, AND DESCRIPTIVELY REPORTED**:
+- **Execution Actuals**: 1 discovery segment (1,200s), 182 candidates evaluated, 110 eligible (60.44% yield), 72 discovery rejections, exactly 100 attempted launches (Ordinals 1 to 100), 10 unselected baseline candidates.
+- **Consumption vs Ceiling**: 7,482 credits consumed (14.96% of 50,000 ceiling), 1,092 operations consumed (15.97% of 6,836 ceiling), 0 errors, 0 restarts, 275.5 MB pipeline database (ceiling 1.0 GB).
+- **Verified Coverage**: 75 behavior-covered, 72 outcome-covered with zero barriers (78 evaluated), 72 complete, 28 partial, 0 execution-supported. Zero replacements.
+- **Descriptive Report Findings**: Over half of launches (54.67%) have zero post-creation trades. Sustained buying persistence was rare (6.67%) and exhibited severe negative post-checkpoint price drops (-11.58% at +60s, -15.53% at +180s) due to sniper/flipper extraction (up to 8.96 SOL dumped per launch).
+- **Survival Bias Proof**: Partial cases had ~245-fold higher transaction rates ($p = 6.00 \times 10^{-14}$) and ~1,850-fold higher capital rates ($p = 6.00 \times 10^{-14}$). Capped or barrier launches represent active liquid tokens, proving that filtering partial cases severely biases cohorts toward abandoned tokens.
+
+The next action is to prepare and calibrate the **remaining 900 detailed-history attempts of Gate 3**:
+- **Sizing & Batched Architecture**:
+  - Based on empirical actuals from `batch-100-01` (~7,482 credits / ~1,092 ops per 100 attempts), 100-attempt cohorts consistently cost ~7,500–10,000 credits.
+  - Sizing for the remaining 900 attempts should proceed in **9 discrete, independently audited batches of 100 attempts each** (`batch-100-02` through `batch-100-10`).
+  - Recommended allocation per 100-attempt batch: **15,000 estimated Helius credits / 2,000 operations** (or up to 25,000 credits / 3,500 ops conservative headroom), 500 MB storage, 2.5-hour deadline.
+  - Total remaining Gate 3 projection across 900 attempts: ~70,000–90,000 credits / ~10,000–13,500 operations.
+- **Execution-Model Coordination**:
+  - Continue developing the evidence-gated execution model on isolated branch `research/execution-model`.
+  - Maintain frozen collection and outcome definitions across all Gate 3 batches.
+- **Authorization Boundary**: No second batch or provider spending may be initiated without explicit user authorization and predefined ceilings. No live trading, token creation, or wallet funding.
 
 ## Main modules
 
