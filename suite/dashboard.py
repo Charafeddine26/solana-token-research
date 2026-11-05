@@ -465,7 +465,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif selected:
                     batch = next((row for row in snapshot()['rows'] if row['batch'] == selected), None)
                 else:
-                    rows = [row for row in snapshot()['rows'] if row['reason'] in ('target_drained', 'candidate_cap_drained')]
+                    rows = [row for row in snapshot()['rows'] if row['reason'] in ('target_drained', 'candidate_cap_drained', 'segments_drained')]
                     if rows:
                         batch = rows[0]
             return view(query, batch),'text/html'
@@ -477,6 +477,8 @@ class Handler(BaseHTTPRequestHandler):
                 'batch-100-01-reconciliation': 'batch-100-01-operator-reconciliation.md',
                 'batch-100-02': 'batch-100-02-descriptive-report.md',
                 'batch-100-02-reconciliation': 'batch-100-02-operator-reconciliation.md',
+                'batch-100-03': 'batch-100-03-descriptive-report.md',
+                'batch-100-03-reconciliation': 'batch-100-03-operator-reconciliation.md',
                 'cross-batch-validation': 'research-cross-batch-validation.md',
                 'batch-100-03-proposal': 'research-batch-100-03-proposal.md',
             }

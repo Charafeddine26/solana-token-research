@@ -90,9 +90,9 @@ class OperatorResultsTests(unittest.TestCase):
         from suite import operator_results
         html = operator_results.view({'batch': 'cumulative'}, 'cumulative')
         self.assertIn('Cumulative &amp; Comparable', html)
-        self.assertIn('N = 96', html)
+        self.assertIn('N = 103', html)
         self.assertIn('No Stable Predictive Pattern', html)
         self.assertIn('Directional conflict', html)
 
         filtered = operator_results.view({'batch': 'cumulative', 'batch_filter': 'batch-100-01', 'pattern': 'persistent'}, 'cumulative')
-        self.assertIn('Showing 4 of 96 launches', filtered)
+        self.assertIn('Showing 4 of 103 launches', filtered)

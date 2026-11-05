@@ -122,11 +122,21 @@ def state_for(row, workspace, now):
         if workspace != 'held':
             return 'Waiting', 'supervisor_only'
         return 'Collector lock held', 'processing'
+    discovery = row.get('discovery') or []
+    segments_done = (bool(discovery) and len(discovery) == row['config'].get('segments', 0) and
+                     all(s and s.get('status') in ('session_deadline', 'connection_cap', 'frame_cap', 'storage_cap')
+                         for s in discovery))
     if (deadline and (pipeline.get('history_attempted', 0) >= row['config'].get('target', float('inf'))
-                      or pipeline.get('discovered', 0) >= row['config'].get('candidates', float('inf')))
+                      or pipeline.get('discovered', 0) >= row['config'].get('candidates', float('inf'))
+                      or segments_done)
             and row['coverage'].get('terminal_attempts') == pipeline.get('history_attempted')
             and not pipeline.get('verify_pending') and pipeline.get('next_due') is None):
-        reason = 'target_drained' if pipeline.get('history_attempted', 0) >= row['config'].get('target', float('inf')) else 'candidate_cap_drained'
+        if pipeline.get('history_attempted', 0) >= row['config'].get('target', float('inf')):
+            reason = 'target_drained'
+        elif pipeline.get('discovered', 0) >= row['config'].get('candidates', float('inf')):
+            reason = 'candidate_cap_drained'
+        else:
+            reason = 'segments_drained'
         return 'Completed · saved batch', reason
     if workspace == 'held':
         return 'Needs attention', 'other_collector'
@@ -144,7 +154,7 @@ def resume_for(row, workspace, now):
         return 'The collector code differs from the registration. The original definitions need to be restored or reviewed.'
     if row['deadline'] is None:
         return 'This batch has no saved start. A first start needs explicit approval.'
-    if row['reason'] in ('target_drained', 'candidate_cap_drained'):
+    if row['reason'] in ('target_drained', 'candidate_cap_drained', 'segments_drained'):
         return 'This completed batch has no queued work to resume.'
     if row['halt'] or (row['pipeline'] or {}).get('halt'):
         return 'The registered batch has a recorded hard halt. Keep its evidence and ask the coordinator to review it.'

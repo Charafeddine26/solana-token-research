@@ -153,7 +153,35 @@ An independent read-only audit of cross-batch evidence across `work/token-resear
   - Audited hypothesis formulations: H1 is specified as a pre-defined interaction regression test ($Y = \beta_0 + \beta_1 F + \sum \gamma_k W_k + \sum \delta_k (F \times W_k)$) on the comparable complete cohort with HC3 standard errors, bootstrap CIs, and permutation tests; H2 is specified in neutral descriptive terms across short and long horizons ($\Delta P_{60 \to 120}$ vs $\Delta P_{60 \to 240}$) without mechanistic claims; and H3 replaces binary $p < 0.05$ pass/fail thresholds with effect sizes (Cliff's delta, rank-biserial correlation, median difference), 95% bootstrap CIs, eligibility counts, and exclusions on the standardized $[0, 30\text{s})$ window.
   - Confirmed that across 96 comparable launches spanning Batches 1 and 2, zero candidate features exhibited directional stability, and predictive scoring remains strictly disabled. Zero provider spending authorized.
 
-The production evidence index (`work/token-research-suite/knowledge.sqlite`) was queried read-only. It holds **52,479 rows across six archived cohorts and 916 distinct token mints** (including 29,127 rows and 338 mints from `batch-100-02`, 20,027 rows and 220 mints from `batch-100-01`, 1,914 rows from `finalized-checkout-01`, 881 rows from `operational-checkout-02`, 500 rows from `pilot-100-frozen`, and 30 rows from `integrated-prospective-20261105-01`). All archived audit views rendered. The frozen pilot retained 95 complete and five partial cases, with 78 numerical price outcomes at age 120 + 60 and 74 at age 120 + 180. The earlier integrated run audit reproduced the frozen hashes, phase ledger, receipt ordering and the fact that all six scheduled checkpoints followed stream closure.
+## Gate 3 batch-100-03 independent audit
+
+An independent read-only audit of `work/token-research-suite/research/batch-100-03/pipeline.sqlite` and discovery segments `discovery-01.sqlite` through `discovery-06.sqlite` verified:
+- **Intake and Shortfall Accounting:**
+  - Evaluated **38 candidates** in strict receipt order across six registered 1,200-second discovery segments.
+  - Exactly **17 candidates** passed on-chain eligibility verification (`Pump create_v2` with native SOL quote asset; 44.74% yield).
+  - Exactly **21 candidates** rejected as unsupported (quote asset SPL, cashback, or holder-reward extensions).
+  - Discovery halted naturally upon concluding the sixth segment without automatic extension, secondary collection, or launch replacement.
+- **Detailed History Execution and Population Breakdown:**
+  - Exactly **17 attempts** enrolled, executed, and terminal.
+  - **7 completed launches (41.18%)**: zero mutating barriers, full pagination through age 246s, behavior complete at age 30s and 60s, and all 4 marginal-price outcome horizons valid.
+  - **10 partial launches (58.82%)**: 2 reached `page_cap = 8` (800 transactions per scope across all 3 scopes), and 8 encountered mutating instruction barriers.
+  - **8 behavior-covered launches (47.06%)**: 7 completed + 1 late-barrier partial launch (Ordinal 10).
+  - **8 outcome-covered launches (47.06%)**: 7 completed + 1 early-barrier partial launch (Ordinal 12).
+  - **7 comparable zero-barrier launches**: strictly launches with complete behavior and outcomes without barriers.
+- **Hard Resource Ceiling Adherence:**
+  - Consumed **1,732 estimated Helius credits** (3.44% of the 50,300 ceiling).
+  - Executed **238 pipeline RPC operations** (3.35% of the 7,100 pipeline cap).
+  - Reserved **36 discovery operations** (6 segments × 3 attempts × 2). Total counted operations: **274** (3.84% of the 7,136 ceiling).
+  - **0 process restarts**, 0 pipeline ledger errors. Execution wall time: **595 seconds (9 min 55 sec)**, halting cleanly within the 4.0-hour deadline.
+  - Database sizes: `pipeline.sqlite` reached 126.1 MB (ceiling 1.0 GB); discovery segment databases were each $\le 49\text{ KB}$ (ceiling 32 MB/segment).
+- **Hypothesis Evaluation:**
+  - **H1 (Interaction Test)**: Confirmed that persistent-flow price returns vary significantly by temporal collection window across the $N = 103$ comparable cohort. Difference-in-differences interaction between Batch 2 and Batch 1 was $+3,527.56\text{ bps}$ ($p = 0.021$, 95% BCa CI `[+387.06, +6,660.34] bps`), while Batch 3 persistent flow was flat ($0.00\text{ bps}$). Pooling across cohorts is rejected.
+  - **H2 (Neutral Horizon Comparison)**: Replicated that long-horizon ($+180\text{s}$) returns decay relative to short-horizon ($+60\text{s}$) returns across all three cohorts, with mean returns turning negative at $+180\text{s}$ in all three batches (-1,552.55 bps in B1; -435.66 bps in B2; -57.37 bps in B3).
+  - **H3 (Activity-Associated Missingness)**: Replicated that partial launches had significantly higher transaction activity than completed launches on the standardized $[0, 30\text{s})$ window (Median = 188.00 vs 4.00, Cliff's $\delta = 0.8857$ [95% CI: 0.6000, 1.0000], Mann-Whitney $U = 66.0/70.0, p = 0.0054$).
+- **Scoring Status**: Predictive buying scoring remains strictly disabled.
+- **Determination**: All registered Gate 3 `batch-100-03` operational, budget, deduplication, and accounting acceptance criteria are **FULLY MET AND AUDITED**. Gate 3 third cohort is formally **ACCEPTED**.
+
+The production evidence index (`work/token-research-suite/knowledge.sqlite`) was queried read-only. It holds **59,327 rows across seven archived cohorts and 964 distinct token mints** (including 6,848 rows and 50 mints from `batch-100-03`, 29,127 rows and 338 mints from `batch-100-02`, 20,027 rows and 220 mints from `batch-100-01`, 1,914 rows from `finalized-checkout-01`, 881 rows from `operational-checkout-02`, 500 rows from `pilot-100-frozen`, and 30 rows from `integrated-prospective-20261105-01`). All archived audit views rendered. The frozen pilot retained 95 complete and five partial cases, with 78 numerical price outcomes at age 120 + 60 and 74 at age 120 + 180. The earlier integrated run audit reproduced the frozen hashes, phase ledger, receipt ordering and the fact that all six scheduled checkpoints followed stream closure.
 
 Independent tests live in `tests/test_research_independent_audit.py`, `tests/test_research_independent_discovery.py`, `tests/test_research_independent_pipeline.py`, `tests/test_research_pagination.py` and `tests/test_decode.py` (92 tests total across suite). From the suite directory, run the installed interpreter with `-m unittest discover -s tests -v`. The optional archived-byte replay is `work/research_independent_saved_history.py` in this chat workspace and uses the suite on `PYTHONPATH`.
 

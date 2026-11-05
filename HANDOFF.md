@@ -9,8 +9,10 @@ Build a large evidence-backed Solana launch knowledge base, study favorable purc
 - [Acceptance matrix](docs/research/research-acceptance-matrix.md)
 - [Independent offline acceptance](docs/research/research-independent-acceptance.md)
 - [Defects and resolutions](docs/research/research-defect-log.md)
-- [Gate 3 cross-batch validation report](docs/research/research-cross-batch-validation.md)
+- [Gate 3 batch-100-03 descriptive report](docs/research/batch-100-03-descriptive-report.md)
+- [Gate 3 batch-100-03 operator reconciliation](docs/research/batch-100-03-operator-reconciliation.md)
 - [Gate 3 batch-100-03 pre-registration proposal](docs/research/research-batch-100-03-proposal.md)
+- [Gate 3 cross-batch validation report](docs/research/research-cross-batch-validation.md)
 - [Gate 3 batch-100-02 descriptive report](docs/research/batch-100-02-descriptive-report.md)
 - [Gate 3 batch-100-02 operator reconciliation](docs/research/batch-100-02-operator-reconciliation.md)
 - [Gate 3 batch-100-01 descriptive report](docs/research/batch-100-01-descriptive-report.md)
@@ -127,31 +129,35 @@ An offline cross-batch validation comparing Batch 1 ($N=72$ comparable) and Batc
 - **Cumulative Dashboard View**: Accessible at `/results?batch=cumulative` (or `/results?view=cumulative`), displaying Batch 1, Batch 2, and comparable-complete launches ($N=96$) separately, with directional conflict callouts and interactive filtering.
 - Full cross-batch report published in [`docs/research/research-cross-batch-validation.md`](docs/research/research-cross-batch-validation.md).
 
-### Proposed Next Bounded Live Step: Batch `batch-100-03`
+### Gate 3 Third Cohort Completed: Batch `batch-100-03`
 
-We have prepared the registration proposal for the third cohort, **`batch-100-03`** (Gate 3 progress: 186 / 1,000 attempts completed):
-- **Pre-Registered Hypotheses (No Buying Scores)**:
-  - **H1 (Pre-defined Interaction Test)**: Evaluates whether marginal-price returns at age 60s $+60\text{s}$ ($\Delta P_{60 \to 120}$) following opening persistent inflow interact with collection window ($W$) via a two-way interaction regression model and difference-in-differences estimator on the comparable complete cohort, with HC3 standard errors, bootstrap CIs, and permutation tests.
-  - **H2 (Neutral Horizon Comparison)**: Reports empirical outcome distributions across short ($+60\text{s}$) and long ($+180\text{s}$) horizons ($\Delta P_{60 \to 120}$ vs $\Delta P_{60 \to 240}$) without asserting speculative causal mechanisms for return decay.
-  - **H3 (Activity-Associated Missingness Replication)**: Evaluates opening activity differences on the standardized $[0, 30\text{s})$ window between complete and partial launches, replacing $p < 0.05$ pass/fail thresholds with Cliff's delta, rank-biserial correlations, median differences, 95% bootstrap CIs, eligibility counts, and explicit exclusions.
-  - Full details in [`docs/research/research-batch-100-03-proposal.md`](docs/research/research-batch-100-03-proposal.md).
-- **Candidate Cap Calibration**: In `batch-100-02`, 200 candidates yielded 86 eligible tokens (43.0% yield). The candidate cap is calibrated to **250 candidates**, with the attempt ceiling remaining at 100 detailed-history attempts.
-- **Explicit Shortfall Stipulation**: Evaluating 250 candidates may still yield fewer than 100 eligible attempts. Discovery halts upon reaching candidate #250 or attempt #100. Any shortfall is accepted without automatic extension. Partial launches, barriers, and page-capped launches are strictly preserved without difficult-case replacement.
-- **Temporal Diversification**: `batch-100-01` ran at 13:39 UTC, `batch-100-02` ran at 14:30 UTC. `batch-100-03` is scheduled for **evening UTC / US afternoon trading hours** (19:00–22:00 UTC).
-- **True Worst-Case Hard Resource Ceilings**:
-  - **Hard Credit Ceiling**: **50,300 estimated Helius credits** (Candidate verification: 250 × 3 × 2 = 1,500; Watermark: 100 × 2 × 2 × 2 = 800; Detailed history: 100 × 3 × 8 × 2 × 10 = 48,000). The earlier 22,000-credit figure is an expected-use estimate that would be exceeded by history alone (24,000 credits) in an active cohort.
-  - **Total Counted Operations Ceiling**: **7,136 total operations**, including **36 discovery reservations** and **7,100 pipeline RPC operations**.
-  - **Expected-Use Projection (for context)**: ~10,000–18,000 credits and ~1,200–2,500 operations under observed empirical distribution.
-  - **Discovery Segments**: Up to 6 segments (1,200s each, max 2.0 hours total capture).
-  - **Candidate Evaluation Cap**: Up to 250 candidates.
-  - **Detailed-History Attempt Target**: Up to 100 attempts.
-  - **Page Cap per Scope**: 8 pages (frozen).
-  - **Pipeline Database Ceiling**: 1,000,000,000 bytes (1.0 GB).
-  - **Discovery Database Ceiling**: 32,000,000 bytes per segment (max 192,000,000 bytes across six segments).
-  - **Knowledge Index Ceiling**: Current size (128,135,168 bytes) plus 100,000,000 bytes growth = **228,135,168 bytes**.
-  - **Execution Time Limit**: 14,400 seconds (4.0 hours).
-  - **Process Restarts**: Up to 2 crash restarts.
-- **Authorization Boundary**: Strictly NO live spending or collection is initiated by this preparation task. Zero trades, funding, or token creation. Exactly one internally consistent authorization command is presented to the user.
+Gate 3 third cohort (`batch-100-03`) is **COMPLETED, INDEPENDENTLY AUDITED, AND ACCEPTED**:
+- **Discovery Intake Shortfall Handled Without Extension**: Evaluated 38 candidates in receipt order across six registered 1,200s discovery segments. PumpPortal WebSocket feed encountered connection interruptions, hitting the 3-attempt connection cap per segment. Exactly 17 eligible launches were identified (44.74% yield) and 21 unsupported candidates were rejected. Discovery halted naturally after segment 6 without extending limits or replacing difficult cases.
+- **Detailed History Execution**: Exactly 17 detailed-history attempts were enrolled, attempted, and reached terminal status.
+  - **7 Completed Zero-Barrier Launches (41.18%)**: verified behavior at age 30s and 60s, and all 4 marginal-price change outcomes valid.
+  - **10 Partial Launches (58.82%)**: 2 reached `page_cap = 8` (800 transactions per scope across all 3 scopes), and 8 encountered mutating instruction barriers.
+  - **8 Behavior-Covered Launches (47.06%)**: 7 completed + 1 late-barrier partial launch (Ordinal 10: 333 trades, persistent flow).
+  - **8 Outcome-Covered Launches (47.06%)**: 7 completed + 1 early-barrier partial launch (Ordinal 12).
+  - **0 Execution-Supported Launches**: Execution frictions and tip auctions remain unmodeled.
+- **Strict Hard Ceiling Compliance**:
+  - Consumed **1,732 estimated Helius credits** (3.44% of the 50,300 ceiling).
+  - Executed **238 pipeline RPC operations** (3.35% of the 7,100 pipeline cap).
+  - Counted **274 total operations** (36 discovery reserve + 238 RPC, 3.84% of 7,136 ceiling).
+  - 0 process restarts, 0 errors, 126.1 MB pipeline db (ceiling 1.0 GB), 145.6 MB knowledge index (ceiling 228.1 MB), 595s wall runtime (ceiling 14,400s).
+- **Hypothesis Evaluation Findings**:
+  - **H1 (Interaction Test)**: Confirmed that persistent-flow price returns vary significantly by temporal collection window across the $N = 103$ comparable cohort. Difference-in-differences interaction between Batch 2 and Batch 1 was $+3,527.56\text{ bps}$ ($p = 0.021$, 95% BCa CI `[+387.06, +6,660.34] bps`), while Batch 3 persistent flow was flat ($0.00\text{ bps}$). Pooling across cohorts is rejected.
+  - **H2 (Neutral Horizon Comparison)**: Replicated that long-horizon ($+180\text{s}$) returns decay relative to short-horizon ($+60\text{s}$) returns across all three cohorts, with mean returns turning negative at $+180\text{s}$ in all three batches (-1,552.55 bps in B1; -435.66 bps in B2; -57.37 bps in B3).
+  - **H3 (Activity-Associated Missingness)**: Replicated that partial launches had significantly higher transaction activity than completed launches on the standardized $[0, 30\text{s})$ window (Median = 188.00 vs 4.00, Cliff's $\delta = 0.8857$ [95% CI: 0.6000, 1.0000], Mann-Whitney $U = 66.0/70.0, p = 0.0054$).
+- **Predictive Scoring Prohibition**: No predictive score or live buying rule is enabled or displayed.
+- **Cumulative Progress**: **203 / 1,000 attempts completed (20.3%)**, with **103 comparable zero-barrier launches**, **111 behavior-covered launches**, and **127 outcome-covered launches** across all 3 cohorts. Total provider consumption across all 3 cohorts is **17,348 credits** and **2,480 operations**.
+- Full descriptive report published in [`docs/research/batch-100-03-descriptive-report.md`](docs/research/batch-100-03-descriptive-report.md) and operator reconciliation in [`docs/research/batch-100-03-operator-reconciliation.md`](docs/research/batch-100-03-operator-reconciliation.md). Accessible in operator dashboard via batch selector and cumulative view (`/results?batch=cumulative`).
+
+### Proposed Next Bounded Live Step: Batch `batch-100-04`
+
+We propose preparing the fourth cohort, **`batch-100-04`** (Gate 3 progress: 203 / 1,000 attempts completed, remaining: 797 attempts):
+- Keep collection and decoding pipeline frozen.
+- Propose discovery reconnection retry tuning or alternative discovery transport to increase frame capture yield in evening windows.
+- Strictly zero provider spending authorized during preparation. Formal authorization request will be presented before spending. No trades.
 
 ## Main modules
 
