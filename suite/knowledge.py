@@ -70,19 +70,22 @@ def resolve_evidence_path(raw_path):
     return path
 
 
-def archived(db, directory):
-    def read(name):
-        path = directory/name
-        return json.loads(path.read_bytes()),str(path.resolve())
-    audit,source = read('pilot-audit.json')
+def read_archive(directory, name):
+    path = directory/name
+    return json.loads(path.read_bytes()),str(path.resolve())
+
+
+def archived_pilot(db, directory):
+    """Index the frozen pilot exports without resolving any external receipt paths."""
+    audit,source = read_archive(directory, 'pilot-audit.json')
     cohort = 'pilot-100-frozen'
     for row in audit['tokens']:
         insert(db,cohort,row['mint'],'identity',row,source)
-    metrics,source = read('pilot-exploratory-metrics.json')
+    metrics,source = read_archive(directory, 'pilot-exploratory-metrics.json')
     for row in metrics['tokens']:
         mint = row['mint']
         insert(db,cohort,mint,'features',row,source,age=120,mode='retrospective',version='pilot-opening-v1')
-    reconstructed,source = read('pilot-reconstructed-outcomes.json')
+    reconstructed,source = read_archive(directory, 'pilot-reconstructed-outcomes.json')
     for row in reconstructed['tokens']:
         mint = row['mint']
         insert(db,cohort,mint,'coverage',dict(coverage=row['coverage'],reason=row['coverage_reason'],
@@ -90,7 +93,11 @@ def archived(db, directory):
         for horizon,outcome in row['new_outcomes'].items():
             insert(db,cohort,mint,'outcome',outcome,source,age=120,horizon=int(horizon),
                    mode='marginal_curve',version='pilot-reconstructed-v1')
-    report,source = read('integrated-prospective-result.json')
+
+
+def archived(db, directory):
+    archived_pilot(db, directory)
+    report,source = read_archive(directory, 'integrated-prospective-result.json')
     cohort = 'integrated-'+report['run_id']
     journal = resolve_evidence_path(report['raw_evidence'])
     if journal.is_file():

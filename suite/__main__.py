@@ -24,6 +24,8 @@ def main():
     a=sub.add_parser('serve')
     a.add_argument('--port',type=int,default=8767)
     a.add_argument('--seconds',type=int,default=7200)
+    a.add_argument('--read-only',action='store_true',help='Display saved evidence and reject all operator POST requests')
+    a.add_argument('--open-browser',action='store_true',help='Open the local address after binding')
     a=sub.add_parser('context',help='Store manually sourced context')
     a.add_argument('mint'); a.add_argument('kind'); a.add_argument('url'); a.add_argument('claim')
     a.add_argument('--published',type=float,help='UTC Unix seconds')
@@ -71,7 +73,7 @@ def main():
         elif args.command=='serve':
             from .dashboard import serve
             if not 1<=args.seconds<=86400: p.error('Dashboard duration must be 1–86400 seconds')
-            serve(args.port,args.seconds)
+            serve(args.port,args.seconds,controls=not args.read_only,open_browser=args.open_browser)
         else:
             from .records import add_context,add_label,add_paper
             db=connect()
