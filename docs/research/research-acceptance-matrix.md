@@ -18,6 +18,6 @@
 | Gate | Status | Scope |
 |---|---|---|
 | 1 · Software for bounded research | Offline verified | Narrow supported Pump SOL finalized pipeline, on-demand contract audit and offline indicator safeguards |
-| 2 · Live operation | Blocked by a named dependency | Proposed checkout needs authorization and live provider acceptance |
+| 2 · Live operation | Operational checkout completed | Live 6-launch checkout (`finalized-checkout-01`) verified end-to-end within registered caps (516 of 1,632 credits, 84 of 342 ops, 0 restarts). 6 history attempts completed (3 complete, 3 partial due to 4-page cap and fee barriers). |
 | 3 · Research population established | Blocked by a named dependency | 1,000 detailed history attempts require authorized scale collection |
 | 4 · Indicator evaluated | Blocked by a named dependency | Prior result stays inconclusive. New untouched on-time decisions and execution inputs are still missing. |

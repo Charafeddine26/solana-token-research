@@ -18,9 +18,11 @@ These reports are historical snapshots. Preserve them; write new evidence separa
 
 Gate 1 is reported offline-verified for the bounded supported Pump SOL pipeline. Saved discovery can proceed through finalized eligibility, paginated history, behavior, marginal curve outcomes and indexed contract audit. Persistent jobs retain original budgets and progress. Contract acquisition is capped, reuses saved discovery hints and is explicitly queued. Pre-checkout offline fixes for provider cooldown propagation, inter-segment verification grace waiting, segment storage-cap cleanup and relocated workspace path/source handling have been implemented and independently verified across 74 unit tests (`docs/github-verification.txt`) plus the archived-byte replay and prospective/budget audit scripts.
 
-Gates 2–4 remain open: live operational validation, a 1,000-launch detailed research population, and prospective indicator evaluation. Full holder distributions, wallet relationship analysis and social enrichment remain incomplete. Historical execution fees, permissions and both legs' usable reserves are insufficient for executable net returns.
+Gate 2 live operational validation is demonstrated. Batch `finalized-checkout-01` was registered and run under supervision with the authorized bounds (1,632 credits / 342 operations ceiling), completing 6 actual detailed-history attempts with 84 operations and 516 estimated credits reserved (0 supervisor restarts, 0 errors). All 6 assigned launches completed: 3 completed with verified behavior and all 4 marginal curve outcomes, 2 reached the fixed 4-page cap (400 transactions) on active curves, and 1 encountered supported-population transition barriers (`fee_instruction` and `unsupported_curve_account_reference`).
 
-The knowledge archive contains the 100 frozen pilot launches (95 complete scoped windows, five partial) and the earlier three-enrolled-launch integrated experiment. Additional discovery records are not studied launches. Reconstructed pilot price outcomes cover 78 at +60 seconds and 74 at +180 seconds after age120. The earlier delivery study remains inconclusive. Positive buying persistence had four gains, four unchanged and three declines after reconstruction; do not describe the original four-for-four subset as an established edge.
+Gates 3 and 4 remain open: establishing the 1,000-launch detailed research population and prospective indicator evaluation. Full holder distributions, wallet relationship analysis and social enrichment remain incomplete. Historical execution fees, permissions and both legs' usable reserves are insufficient for executable net returns.
+
+The knowledge archive now contains 101 known contracts in `finalized-checkout-01` (16 enrolled, 6 history attempted), alongside the 100 frozen pilot launches (95 complete scoped windows, five partial) and the earlier three-enrolled-launch integrated experiment. Additional discovery records are not studied launches. Reconstructed pilot price outcomes cover 78 at +60 seconds and 74 at +180 seconds after age120. The earlier delivery study remains inconclusive. Positive buying persistence had four gains, four unchanged and three declines after reconstruction; do not describe the original four-for-four subset as an established edge.
 
 ## Portable setup and relocated runtime state (macOS/Linux)
 
@@ -58,29 +60,21 @@ The raw state is about 840 MB (including `prospective-20261105-01`) and is inten
 
 ## Next action
 
-Review and authorize the pending six-launch finalized-pipeline checkout (`finalized-checkout-01`). It is a 20-minute discovery segment (`1200` seconds) and up to 90 minutes (`5400` seconds) overall, capped at **1,632 estimated credits** and **342 counted operations** (`160,000,000` bytes batch DB cap, `64,000,000` bytes index growth cap). It has NOT been authorized by this GitHub upload. Read [the live proposal](docs/research/research-bounded-live-proposal.md) for exact scope and acceptance criteria. This checkout does not validate fast live signals or profitability.
+Gate 2 live operational checkout (`finalized-checkout-01`) is complete and reconciled:
+- 1,200s PumpPortal creation segment captured 101 observed mints, 80 candidates, 21 exclusions, 1 control frame, and 2 gaps.
+- 24 queued prefix candidates evaluated: 16 eligible, 7 unsupported (SPL quote/mayhem/token program), 1 partial (create_v2 mismatch).
+- First 6 eligible distinct mints assigned detailed history: all 6 attempted; 3 completed with verified behavior and outcomes; 3 partial due to 4-page cap on active curves (2) and fee instruction barriers (1).
+- 516 estimated Helius credits and 84 counted operations consumed (well within the 1,632-credit / 342-operation authorization ceiling). 0 supervisor restarts needed.
+- `discovery-01.sqlite`: 120 KB (ceiling 32 MB); `pipeline.sqlite`: 39 MB (ceiling 160 MB); `knowledge.sqlite`: grew by 4.35 MB to 8.7 MB (ceiling 64 MB growth).
 
-After consolidated authorization, run from the repository root with `SOLANA_RESEARCH_WORK="$PWD/work"`:
-
-```sh
-export SOLANA_RESEARCH_WORK="$PWD/work"
-source .venv/bin/activate
-python -m suite.research_run register finalized-checkout-01 \
-  --candidates 24 \
-  --target 6 \
-  --segments 1 \
-  --seconds 1200 \
-  --wall-seconds 5400 \
-  --credits 1632 \
-  --operations 342 \
-  --storage-bytes 160000000 \
-  --index-growth-bytes 64000000
-python -m suite.research_run supervise finalized-checkout-01 --authorize-provider
-```
-
-Register/run/supervise are distinct operations; never infer a fresh allocation from an old ledger. Use `python -m suite.research_run status finalized-checkout-01` and `python -m suite.research_run stop finalized-checkout-01` for a registered batch. The indicator has its own status/stop commands and ledger; consult README.
-
-If checkout passes, calibrate costs and propose scale batches toward 1,000 detailed history attempts, not merely 1,000 mint identities. Current planning ceilings are 255,200 estimated credits / 39,344 operations for 1,000 detailed attempts, versus 32,000 / 10,544 for 100 detailed attempts. These are estimates, not verified billing or guarantees of complete outcomes.
+The next milestone is **Gate 3: establishing the 1,000-launch detailed research population**.
+Observed calibration from `finalized-checkout-01`:
+- Each candidate verification averages 1 credit / 1 operation.
+- Each detailed history attempt averaged 80.6 credits (8.0 RPC pages) and 2 watermark calls.
+- Scale proposals (pending separate authorization):
+  - **100 detailed history attempts**: ~10,000 estimated credits, ~1,200 operations, ~650 MB database storage across ~16 discovery segments.
+  - **1,000 detailed history attempts**: ~88,000–100,000 estimated credits (vs original 255,200 conservative ceiling), ~12,000 operations, ~6.5 GB database storage.
+  - Sizing can use batched segments of 50–100 attempts each with discrete stop/resume checkpoints.
 
 ## Main modules
 
