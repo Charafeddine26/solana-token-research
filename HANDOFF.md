@@ -130,22 +130,28 @@ An offline cross-batch validation comparing Batch 1 ($N=72$ comparable) and Batc
 ### Proposed Next Bounded Live Step: Batch `batch-100-03`
 
 We have prepared the registration proposal for the third cohort, **`batch-100-03`** (Gate 3 progress: 186 / 1,000 attempts completed):
-- **Pre-Registered Hypotheses**: Pre-registers three structural hypotheses (regime non-stationarity, long-horizon transience, and activity-associated missingness replication) without predictive buy rules. Full details in [`docs/research/research-batch-100-03-proposal.md`](docs/research/research-batch-100-03-proposal.md).
+- **Pre-Registered Hypotheses (No Buying Scores)**:
+  - **H1 (Pre-defined Interaction Test)**: Evaluates whether marginal-price returns at age 60s $+60\text{s}$ ($\Delta P_{60 \to 120}$) following opening persistent inflow interact with collection window ($W$) via a two-way interaction regression model and difference-in-differences estimator on the comparable complete cohort, with HC3 standard errors, bootstrap CIs, and permutation tests.
+  - **H2 (Neutral Horizon Comparison)**: Reports empirical outcome distributions across short ($+60\text{s}$) and long ($+180\text{s}$) horizons ($\Delta P_{60 \to 120}$ vs $\Delta P_{60 \to 240}$) without asserting speculative causal mechanisms for return decay.
+  - **H3 (Activity-Associated Missingness Replication)**: Evaluates opening activity differences on the standardized $[0, 30\text{s})$ window between complete and partial launches, replacing $p < 0.05$ pass/fail thresholds with Cliff's delta, rank-biserial correlations, median differences, 95% bootstrap CIs, eligibility counts, and explicit exclusions.
+  - Full details in [`docs/research/research-batch-100-03-proposal.md`](docs/research/research-batch-100-03-proposal.md).
 - **Candidate Cap Calibration**: In `batch-100-02`, 200 candidates yielded 86 eligible tokens (43.0% yield). The candidate cap is calibrated to **250 candidates**, with the attempt ceiling remaining at 100 detailed-history attempts.
 - **Explicit Shortfall Stipulation**: Evaluating 250 candidates may still yield fewer than 100 eligible attempts. Discovery halts upon reaching candidate #250 or attempt #100. Any shortfall is accepted without automatic extension. Partial launches, barriers, and page-capped launches are strictly preserved without difficult-case replacement.
-- **Temporal Diversification**: `batch-100-01` ran at 13:39 UTC, `batch-100-02` ran at 14:30 UTC. `batch-100-03` is scheduled for **evening UTC / US afternoon trading hours** (19:00–21:00 UTC).
-- **Hard Resource Ceilings for Approval**:
-  - **Estimated Helius Credits**: **22,000 credits**
-  - **Total Counted Operations**: **3,000 operations**, including **36 discovery reservations** and **2,964 pipeline RPC operations**.
-  - **Discovery Segments**: Up to 6 segments (1,200s each)
-  - **Candidate Evaluation Cap**: Up to 250 candidates
-  - **Detailed-History Attempt Target**: **Up to 100 attempts**
-  - **Page Cap per Scope**: 8 pages (frozen)
-  - **Pipeline Database Ceiling**: 700 MB
-  - **Discovery Database Ceiling**: 32,000,000 bytes per segment and 192,000,000 bytes across six segments
-  - **Knowledge Index Ceiling**: Current size (128,135,168 bytes) plus 100,000,000 bytes growth = **228,135,168 bytes**
-  - **Execution Time Limit**: 3.0 hours (10,800s)
-- **Authorization Boundary**: Strictly NO live spending or collection is initiated by this preparation task. Zero trades, funding, or token creation.
+- **Temporal Diversification**: `batch-100-01` ran at 13:39 UTC, `batch-100-02` ran at 14:30 UTC. `batch-100-03` is scheduled for **evening UTC / US afternoon trading hours** (19:00–22:00 UTC).
+- **True Worst-Case Hard Resource Ceilings**:
+  - **Hard Credit Ceiling**: **50,300 estimated Helius credits** (Candidate verification: 250 × 3 × 2 = 1,500; Watermark: 100 × 2 × 2 × 2 = 800; Detailed history: 100 × 3 × 8 × 2 × 10 = 48,000). The earlier 22,000-credit figure is an expected-use estimate that would be exceeded by history alone (24,000 credits) in an active cohort.
+  - **Total Counted Operations Ceiling**: **7,136 total operations**, including **36 discovery reservations** and **7,100 pipeline RPC operations**.
+  - **Expected-Use Projection (for context)**: ~10,000–18,000 credits and ~1,200–2,500 operations under observed empirical distribution.
+  - **Discovery Segments**: Up to 6 segments (1,200s each, max 2.0 hours total capture).
+  - **Candidate Evaluation Cap**: Up to 250 candidates.
+  - **Detailed-History Attempt Target**: Up to 100 attempts.
+  - **Page Cap per Scope**: 8 pages (frozen).
+  - **Pipeline Database Ceiling**: 1,000,000,000 bytes (1.0 GB).
+  - **Discovery Database Ceiling**: 32,000,000 bytes per segment (max 192,000,000 bytes across six segments).
+  - **Knowledge Index Ceiling**: Current size (128,135,168 bytes) plus 100,000,000 bytes growth = **228,135,168 bytes**.
+  - **Execution Time Limit**: 14,400 seconds (4.0 hours).
+  - **Process Restarts**: Up to 2 crash restarts.
+- **Authorization Boundary**: Strictly NO live spending or collection is initiated by this preparation task. Zero trades, funding, or token creation. Exactly one internally consistent authorization command is presented to the user.
 
 ## Main modules
 
