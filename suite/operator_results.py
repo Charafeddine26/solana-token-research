@@ -163,6 +163,9 @@ def cumulative_view(query):
             '<a href="#feature-outcomes">Feature versus outcome evaluation</a> · '
             '<a href="#comparable-launches">Browse Track 1 benchmark (N = 103)</a> · '
             '<a href="#track-2-recovery">Track 2 Recovered Cohort (N = 84)</a> · '
+            '<a href="#cross-track-comparison">Track 1 vs Track 2 empirical comparison</a> · '
+            '<a href="/reports/cross-track-comparison">Read cross-track comparison report</a> · '
+            '<a href="/reports/research-backlog">View research backlog</a> · '
             '<a href="/reports/cross-batch-validation">Read cross-batch report</a> · '
             '<a href="/reports/coverage-redesign">Read redesign proposal</a> · '
             '<a href="/reports/partial-inventory">Partial inventory</a> · '
@@ -294,6 +297,49 @@ def cumulative_view(query):
     body += ('<p><a href="/reports/partial-inventory">View comprehensive 100-launch inventory</a> · '
              '<a href="/reports/track-2-recovery">View Track 2 recovery report</a> · '
              '<a href="/reports/track-3-specification">View Track 3 specification</a></p>')
+
+    # Cross-Track Empirical Comparison Section
+    body += ('<h2 id="cross-track-comparison">Cross-Track Comparison: Selection Bias & Signal Reversal</h2>'
+             '<p class="notice"><strong>Decisive Finding — Falsification of Persistent Flow & Selection Bias Unveiled:</strong> '
+             'Restricting evaluation to standard single-curve launches (Track 1, N=103) created an artificial survivorship bias '
+             'toward dormant launches (39.81% zero trades, 1.0 median trades). In the recovered active market (Track 2, N=84), '
+             'persistent flow is accompanied by aggressive creator dumping (67.86%) and universal prior-buyer selling (98.81%), '
+             'resulting in severe subsequent price collapse (median <strong>-6,304.54 bps / -63.05%</strong> at +180s). '
+             'Across all three batches, persistent flow produces negative average returns at both +60s and +180s. '
+             'Live buying scores remain strictly prohibited.</p>')
+
+    comp_feat_headers = ['Microstructure Metric', 'Track 1 Benchmark (N=103)', 'Track 2 Recovered (N=84)', "Cliff's Delta / Test", 'Microstructure Finding']
+    comp_feat_rows = [
+        ('Trades at Age 30s', 'Median: 1.0 (mean: 3.57, max: 74)', 'Median: 67.0 (mean: 89.13, max: 355)', '+0.812 (p < 1e-20)', 'Track 2 volume 67x higher'),
+        ('Trades at Age 60s', 'Median: 1.0 (mean: 4.96, max: 108)', 'Median: 67.5 (mean: 142.36, max: 691)', '+0.796 (p < 1e-20)', 'Massive trade count disparity'),
+        ('Inactivity Rate (0 trades)', '39.81% (41 of 103)', '<strong>0.00% (0 of 84)</strong>', 'chi2 = 42.17 (p < 1e-10)', 'Track 1 selected dormant tokens'),
+        ('Non-Creator Buyers (60s)', 'Median: 0.0 (mean: 2.41, max: 67)', 'Median: 20.0 (mean: 68.45, max: 395)', '+0.691 (p < 1e-15)', 'Track 2 has broad retail participation'),
+        ('Top Buyer Fraction', 'Median: 0.897 (mean: 0.778)', 'Median: 0.269 (mean: 0.391)', '-0.598 (p < 1e-9)', 'Track 1 volume concentrated in single buyer'),
+        ('Creator Selling Rate', '9.71% (10 of 103)', '<strong>67.86% (57 of 84)</strong>', 'chi2 = 68.14 (p < 1e-15)', '7x higher creator dumping in Track 2'),
+        ('Creator Net Lamports', 'Mean: +0.117 SOL (median: 0.000)', 'Mean: -1.066 SOL (median: -0.402)', '-0.597 (p < 1e-11)', 'Heavy net extraction by creators'),
+        ('Prior-Buyer Selling (PBS)', '40.78% (42 of 103)', '<strong>98.81% (83 of 84)</strong>', 'chi2 = 72.88 (p < 1e-16)', 'Secondary dumping is nearly universal'),
+        ('Gross Sell Proceeds (SOL)', 'Median: 0.00 SOL (mean: 0.97 SOL)', 'Median: 21.32 SOL (mean: 24.27 SOL)', '+0.813 (p < 1e-20)', '21+ SOL extracted per active launch'),
+        ('Gross Buy Volume (SOL)', 'Median: 0.03 SOL (mean: 1.71 SOL)', 'Median: 21.41 SOL (mean: 31.86 SOL)', '+0.746 (p < 1e-18)', '18x higher buy volume in Track 2'),
+        ('Persistent Inflow Rate', '9.71% (10 of 103)', '<strong>22.62% (19 of 84)</strong>', 'OR = 2.72 (p = 0.018)', '2.3x higher persistent flow prevalence'),
+    ]
+    body += table(comp_feat_headers, comp_feat_rows, 'No feature comparison data available.')
+
+    comp_out_headers = ['Horizon / Subgroup', 'Track 1 Benchmark (N=103)', 'Track 2 Recovered (N=84)', 'Directional Contrast / Outcome Finding']
+    comp_out_rows = [
+        ('Age 30s +60s (All)', 'Mean: -5.14 bps (med: 0.00 bps)', 'Mean: -1,103.45 bps (med: 0.00 bps)', 'T1: 64.1% Flat vs T2: 46.4% Down (Cliff delta -0.202)'),
+        ('Age 30s +180s (All)', 'Mean: -184.94 bps (med: 0.00 bps)', 'Mean: -1,665.93 bps (med: -48.61 bps)', 'T1: 61.2% Flat vs T2: 61.9% Down (Cliff delta -0.385)'),
+        ('Age 60s +60s (All)', 'Mean: +18.06 bps (med: 0.00 bps)', 'Mean: -822.23 bps (med: 0.00 bps)', 'T1: 75.7% Flat vs T2: 39.3% Down (Cliff delta -0.196)'),
+        ('Age 60s +60s (Persistent)', 'Mean: +748.75 bps (med: +8.43 bps, N=10)', 'Mean: <strong>-2,768.81 bps</strong> (med: -65.40 bps, N=19)', 'Severe immediate negative return in active persistent tokens'),
+        ('Age 60s +60s (Baseline)', 'Mean: -60.50 bps (med: 0.00 bps, N=93)', 'Mean: -253.23 bps (med: 0.00 bps, N=65)', 'Baseline non-persistent tokens decay significantly less'),
+        ('Age 60s +180s (All)', 'Mean: -114.00 bps (med: 0.00 bps)', 'Mean: -1,101.94 bps (med: -12.52 bps)', 'T1: 71.8% Flat vs T2: 51.2% Down (Cliff delta -0.330)'),
+        ('Age 60s +180s (Persistent)', 'Mean: -844.59 bps (med: -130.12 bps, N=10)', 'Mean: <strong>-3,878.60 bps</strong> (med: <strong>-6,304.54 bps</strong>, N=19)', '<strong>Catastrophic median -63.05% collapse</strong> at +180s'),
+        ('Age 60s +180s (Baseline)', 'Mean: -35.44 bps (med: 0.00 bps, N=93)', 'Mean: -290.30 bps (med: 0.00 bps, N=65)', 'Active baseline tokens show modest negative drift'),
+    ]
+    body += table(comp_out_headers, comp_out_rows, 'No outcome comparison data available.')
+
+    body += ('<p class="actions"><a href="/reports/cross-track-comparison">Read full cross-track comparison report</a> · '
+             '<a href="/reports/research-backlog">View formal research backlog</a> · '
+             '<a href="/reports/track-2-recovery">Read Track 2 recovery report</a></p>')
 
     return page('Research results · Cumulative & Comparable', body, current='/results')
 

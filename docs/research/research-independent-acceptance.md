@@ -230,6 +230,38 @@ An independent audit of the Track 2 recovery pipeline, coverage inventory, and t
   - Confirmed that zero provider requests or credits were spent during Track 2 implementation.
   - Reaffirmed that live buying scores, indicators, and automated trading remain **STRICTLY PROHIBITED**.
 
+## Cross-track empirical comparison & research backlog audit
+
+An independent audit of the cross-track empirical comparison and the formal research backlog verified:
+- **Reproducible Extraction & Track Isolation (`suite/cross_track.py`):**
+  - Confirmed that Track 1 Standard Benchmark ($N = 103$ comparable launches across Batches 1, 2, and 3) and Track 2 Recovered Cohort ($N = 84$ fully recovered launches from 100 partials) are strictly mutually exclusive ($N_1 \cap N_2 = \emptyset$).
+  - Verified that raw databases (`batch-100-*/pipeline.sqlite` and `recovered_piecewise.sqlite`) were accessed strictly read-only, preserving immutability.
+- **Empirical Statistics & Selection Bias Verification (`docs/research/research-cross-track-comparison.md`):**
+  - **Inactivity Disparity**: Re-computed zero-trade inactivity rate at age 60s: Track 1 = 39.81% (41 of 103) vs Track 2 = 0.00% (0 of 84; $\chi^2 = 42.17, p < 10^{-10}$).
+  - **Volume Disparity**: Re-computed trades at age 60s: Track 1 median = 1.0 (mean: 4.96) vs Track 2 median = 67.5 (mean: 142.36, max: 691; Cliff's $\delta = +0.796, z = -9.351, p < 10^{-20}$).
+  - **Liquidity Extraction**: Re-computed prior-buyer selling: Track 1 = 40.78% (42 of 103) vs Track 2 = 98.81% (83 of 84; $\chi^2 = 72.88, p < 10^{-16}$). Gross sell proceeds: Track 1 median = 0.00 SOL vs Track 2 median = 21.32 SOL (mean: 24.27 SOL; Cliff's $\delta = +0.813, z = -9.555, p < 10^{-20}$).
+  - **Creator Dumping**: Re-computed creator selling rate: Track 1 = 9.71% (10 of 103) vs Track 2 = 67.86% (57 of 84; $\chi^2 = 68.14, p < 10^{-15}$). Net creator lamports: Track 1 mean = $+0.117\text{ SOL}$ vs Track 2 mean = $-1.066\text{ SOL}$ (Cliff's $\delta = -0.597, z = +7.016, p = 2.28 \times 10^{-12}$).
+- **Falsification of the "Persistent Flow" Thesis:**
+  - In Track 2 ($N_{\text{pers}} = 19$, 22.62%), persistent flow is followed by catastrophic price collapse:
+    - Age 60s +60s: Persistent Mean **$-2,768.81\text{ bps}$** (Median $-65.40\text{ bps}$) vs Baseline Mean $-253.23\text{ bps}$.
+    - Age 60s +180s: Persistent Mean **$-3,878.60\text{ bps}$** and Median **$-6,304.54\text{ bps}$** ($-63.05\%$ loss) vs Baseline Mean $-290.30\text{ bps}$.
+  - Verified across all three batches in Track 2: persistent flow yields negative average returns at both +60s and +180s in Batch 1, Batch 2, and Batch 3.
+  - Confirmed the methodological conclusion: survivorship bias in Track 1 caused earlier analyses to misinterpret low-volume drift as predictive signal; in the active market, persistent flow serves as exit liquidity for creators and prior buyers.
+- **Formal Research Backlog Verification (`docs/research/research-backlog.md`):**
+  - Audited backlog formulation for deferred workstreams:
+    1. **BL-01 (Track 3 Prospective Shadow Engine)**: 0 provider credits; mock socket test fixtures and arrival jitter emulation.
+    2. **BL-02 (Deepen Track 2 Post-Graduation AMM Analysis)**: 0 provider credits; saved raw histories for 4 migrated tokens and future graduates.
+    3. **BL-03 (Next Live Allocation Proposal toward Gate 3)**: Budgeted cap required; subject to explicit user authorization and pre-registered hypotheses.
+- **Automated Test Suite Verification:**
+  - Verified 6 dedicated tests in `tests/test_cross_track.py` passing: stats math, Cliff's delta / Mann-Whitney, cohort counts, selection bias findings, persistent flow reversal, and track isolation.
+  - Verified full test suite passing: **110 tests in 7.5s with 0 errors**.
+- **Dashboard & Report Routing Verification:**
+  - Audited cumulative results dashboard (`/results?batch=cumulative`) and confirmed live rendering of the cross-track comparison table and selection bias findings.
+  - Verified report routing in `Handler.route()` for `/reports/cross-track-comparison` and `/reports/research-backlog`.
+- **Zero Spending & Safety Determination:**
+  - Confirmed exactly 0 provider requests or credits consumed.
+  - Live buying scores and automated trading rules remain **STRICTLY PROHIBITED**.
+
 The production evidence index (`work/token-research-suite/knowledge.sqlite`) was queried read-only. It holds **59,327 rows across seven archived cohorts and 964 distinct token mints** (including 6,848 rows and 50 mints from `batch-100-03`, 29,127 rows and 338 mints from `batch-100-02`, 20,027 rows and 220 mints from `batch-100-01`, 1,914 rows from `finalized-checkout-01`, 881 rows from `operational-checkout-02`, 500 rows from `pilot-100-frozen`, and 30 rows from `integrated-prospective-20261105-01`). All archived audit views rendered. The frozen pilot retained 95 complete and five partial cases, with 78 numerical price outcomes at age 120 + 60 and 74 at age 120 + 180. The earlier integrated run audit reproduced the frozen hashes, phase ledger, receipt ordering and the fact that all six scheduled checkpoints followed stream closure.
 
 Independent tests live in `tests/test_research_independent_audit.py`, `tests/test_research_independent_discovery.py`, `tests/test_research_independent_pipeline.py`, `tests/test_research_pagination.py` and `tests/test_decode.py` (92 tests total across suite). From the suite directory, run the installed interpreter with `-m unittest discover -s tests -v`. The optional archived-byte replay is `work/research_independent_saved_history.py` in this chat workspace and uses the suite on `PYTHONPATH`.

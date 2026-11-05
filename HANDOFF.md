@@ -8,6 +8,8 @@ Build a large evidence-backed Solana launch knowledge base, study favorable purc
 
 - [Acceptance matrix](docs/research/research-acceptance-matrix.md)
 - [Independent offline acceptance](docs/research/research-independent-acceptance.md)
+- [Cross-track empirical comparison](docs/research/research-cross-track-comparison.md)
+- [Research backlog](docs/research/research-backlog.md)
 - [Partial launch inventory](docs/research/research-partial-launch-inventory.md)
 - [Track 2 recovery report](docs/research/research-track-2-recovery-report.md)
 - [Track 3 specification](docs/research/research-track-3-specification.md)
@@ -184,10 +186,27 @@ Track 2 has been implemented and audited completely offline using already saved 
 - **Predictive Scoring Prohibition**: Live scoring and automated execution remain strictly prohibited.
 - **Independent Tests**: All 104 unit tests pass (`Ran 104 tests in 7.8s, OK`), including 7 dedicated piecewise recovery tests in `tests/test_piecewise_recovery.py`.
 
-Strictly zero provider spending was authorized or occurred during this project.
+### Option 1 Completed: Cross-Track Empirical Comparison (`research-cross-track-comparison.md`)
+
+An offline empirical comparison between the **Track 1 Standard-Pump Benchmark Cohort ($N = 103$)** and the **Track 2 Recovered Active Cohort ($N = 84$)** was completed and verified:
+- **Structural Selection Bias Quantified**: Restricting analysis to standard-Pump curve launches within 8 pages inadvertently selected for dormant, low-velocity launches. Track 1 exhibited a **39.81% zero-trade inactivity rate** at age 60s (41 of 103), whereas Track 2 had **0.00% inactivity** (0 of 84). Median trade count at age 60s was **1.0 trade** in Track 1 vs **67.5 trades** (up to 691) in Track 2 (Cliff's $\delta = +0.796, p < 10^{-20}$).
+- **Aggressive Liquidity Extraction & Creator Dumping**: In Track 2, prior-buyer selling was nearly universal at **98.81%** (83 of 84) extracting a median of **21.32 SOL** in gross sell proceeds (mean: 24.27 SOL, max: 133.01 SOL; Cliff's $\delta = +0.813$). Creators dumped tokens in **67.86%** of launches (57 of 84), extracting $-1.07\text{ SOL}$ net on average (Cliff's $\delta = -0.597$).
+- **Falsification of the "Persistent Flow" Signal**: Persistent flow ($N_{\text{pers}} = 19$, 22.62% in Track 2) does **not** signify durable upside; instead, it serves as the exit liquidity ramp for early buyers. At age 60 +60s, persistent flow produced a mean price change of **$-2,768.81\text{ bps}$** (median: $-65.40\text{ bps}$). At age 60 +180s, persistent flow resulted in a catastrophic median collapse of **$-6,304.54\text{ bps}$ ($-63.05\%$)** and mean **$-3,878.60\text{ bps}$**. This negative expectation held consistently across all three batches in Track 2.
+- **Predictive Scoring Prohibition Reaffirmed**: Live buying scores and automated purchase rules remain strictly prohibited.
+- Published in [`docs/research/research-cross-track-comparison.md`](docs/research/research-cross-track-comparison.md). Accessible in operator dashboard via cumulative view (`/results?batch=cumulative`).
+
+### Formal Research Backlog Established (`docs/research/research-backlog.md`)
+
+The alternative research options have been formalized into a prioritized research backlog:
+- **BL-01 (Track 3 Prospective Real-Time Shadow Engine Prototype)**: 0 provider credits; evaluate real-time stream ingestion, zero lookahead bias, and network arrival jitter (100–500ms) using offline replayed mock socket feeds.
+- **BL-02 (Deepen Track 2 Post-Graduation AMM Analysis)**: 0 provider credits; decode Raydium / AMM pool creation and post-migration trade trajectories using existing saved raw histories for the 4 migrated tokens and future graduates.
+- **BL-03 (Next Live Allocation Proposal toward Gate 3 1,000-Attempt Target)**: Subject to explicit user authorization and strict worst-case credit caps; addresses PumpPortal WebSocket connection drop defect and integrates piecewise multi-epoch ingestion natively into live collection.
+
+Strictly zero provider spending was authorized or occurred during this project. Full test suite passes: **110 unit tests in 7.5s with 0 errors**.
 
 ## Main modules
 
+- `suite/cross_track.py`: Track 1 vs Track 2 empirical comparison engine, statistical tests (Mann-Whitney U, Cliff's delta), and cohort metrics.
 - `suite/piecewise_recovery.py`: Track 2 piecewise multi-epoch recovery model and continuity verifier.
 
 - `suite/store.py`: state paths and legacy storage.
