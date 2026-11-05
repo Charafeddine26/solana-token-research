@@ -46,7 +46,7 @@ To maintain honesty in research accounting, all metrics and scale sizing must di
 2. **Eligible Population:** Discovered mints whose on-chain creation transaction verifies as a supported variant (Pump `create_v2`, standard SPL Token-2022, SOL quote mint, non-mayhem, no cashback/holder-reward). In checkout-01, 16 of 24 candidate prefixes were eligible (66.7%). Across wider discovery, eligibility averages 25%–35%.
 3. **Detailed-History Attempts:** Eligible mints assigned to durable 3-scope historical transaction collection (`curve`, `curve_ata`, `mint`) with finality watermark anchoring. (In checkout-01: exactly 6).
 4. **Behavior-Covered Population:** History attempts where all scopes reached terminal pages within the required observation window (0 to 60s) and where reserve reconstruction verified the creation anchor without opening barriers. (In checkout-01: 3).
-5. **Outcome-Covered Population:** History attempts where terminal scope pagination covers both the +60s and +180s horizons post-checkpoint (total $t \ge 300\text{s}$), enabling mathematical reconstruction of marginal constant-product price movement. (In checkout-01: 3).
+5. **Outcome-Covered Population:** History attempts where terminal scope pagination covers both the +60s and +180s horizons post-checkpoint within the 246-second observation window (checkpoints at age 30s and 60s; from age 60s, horizon +180s reaches age 240s, fully contained within the 246s scan window), enabling mathematical reconstruction of marginal constant-product price movement. (In checkout-01: 3).
 6. **Execution-Supported Population:** Launches with verified historical executable liquidity, priority fees, route permissions, and bilateral reserve depth for actual trading simulation. (Currently 0).
 
 The target of Gate 3 remains **1,000 detailed research attempts with verified coverage**, not merely 1,000 discovered mint addresses.
@@ -95,10 +95,13 @@ Two distinct live runs are formulated, separating diagnostic research from repre
 - **Target Cases:** Exactly the 2 partial launches from checkout-01:
   - `35TVjidU7ePGMWLM1r2UwEXXWCWH77kFyFndJ57xpump` (Ordinal 2, cursor `465642102:52`)
   - `DgoVJ1Up6gi9uZM2cLjTeENZ3GdefXVVnKHtidokpump` (Ordinal 12, cursor `465642594:13`)
-- **Allocation Ceiling:**
-  - Ordinal 2: 6 pages max across 3 scopes = 60 credits, 6 ops.
-  - Ordinal 12: 9 pages max across 3 scopes = 90 credits, 9 ops.
-  - **Total Requested Ceiling:** **150 estimated credits**, **15 operations**, **30 MB database storage**, **15 minutes runtime**.
+- **Allocation Ceiling (Derived from Explicit Request Counts with 2 Attempts / Request):**
+  - RPC unit costs: `getTransactionsForAddress` = 10 credits / op; `getSlot` = 1 credit / op; `getBlockTime` = 1 credit / op.
+  - Ordinal 2: 3 scopes × 2 pages × 2 attempts = 12 operations, 120 credits.
+  - Ordinal 12: 3 scopes × 3 pages × 2 attempts = 18 operations, 180 credits.
+  - Finality watermark confirmation: 2 launches × 2 observations (slot + time) × 2 attempts = 8 operations, 8 credits.
+  - **Total Requested Hard Ceiling:** **308 estimated Helius credits**, **38 operations**, **30 MB database storage**, **15 minutes runtime**.
+  - Every operation has a credit, and every credit has an operation. No zero-operation credit buffer.
 - **Predefined Acceptance Criteria:**
   1. Both launches resume from exact persisted cursors with 0 duplicate RPC calls.
   2. Both launches either reach terminal pages or exhaust the supplemental cap.
@@ -110,24 +113,30 @@ Two distinct live runs are formulated, separating diagnostic research from repre
 ### Option B: Fresh Operational Checkout of Improved Design (`operational-checkout-02`)
 - **Purpose & Hypothesis:** Execute a fresh operational checkout of the updated pipeline software (with configurable `page_cap = 8` and Sealevel read-only curve reference bypass active) to formally achieve Gate 2 live operational acceptance under registered criteria.
 - **Cohort Selection Rule:** One 20-minute creation capture segment on PumpPortal. Evaluate first 24 candidate prefixes in receipt order. Assign detailed history to the first **six eligible distinct mints**.
-- **Observation Windows:** 0 to 246 seconds relative to creation for each launch. Checkpoints at age 30s and 60s; horizons at +60s and +180s.
-- **Configured Depth:** `page_cap = 8` (800 transactions per scope, up to 2,400 transactions per launch).
-- **Allocation Requested:**
-  | Component | Maximum Reservation | Counted Operations |
-  |---|---:|---:|
-  | Discovery connection and subscription | 0 credits | 6 |
-  | Finalized identity: 24 candidates × 3 hints × 2 attempts | 144 | 144 |
-  | Finality watermark: 6 launches × 2 observations × 2 attempts | 48 | 48 |
-  | Detailed history: 6 launches × 3 scopes × 8 pages × 10 credits | 1,440 | 144 |
-  | Supplemental depth buffer (for up to 2 very active curves) | 864 | 0 |
-  | **Hard Ceiling** | **2,496 estimated credits** | **342** |
+- **Observation Windows & Horizons:**
+  - Scans to age 246 seconds relative to creation (`END_AGE = 246s`).
+  - Checkpoints are at age 30s and 60s.
+  - From the age 60s checkpoint, the +180s horizon reaches age 240s, which is fully contained within the 246-second window ($60\text{s} + 180\text{s} = 240\text{s} \le 246\text{s}$). The extra 6 seconds (up to 246s) provide buffer for clock jitter and finality confirmation. Never state or imply an "age-300" horizon.
+- **Configured Depth (Capacity vs Guarantee):**
+  - `page_cap = 8` represents **INCREASED CAPACITY** (up to 800 transactions per scope, up to 2,400 transactions per launch across all 3 scopes) rather than a guaranteed resolution.
+  - Extremely high-frequency curves exceeding that rate can still hit the cap and remain partial.
+- **Allocation Requested (Derived from Explicit Request Counts with Retry Policy):**
+  - Every request allows up to 2 attempts (`REQUEST_ATTEMPTS = 2` retry bound).
+  - Every operation has a credit, and every credit has an operation. The former 864-credit / zero-operation buffer has been completely removed.
+  | Component | Maximum Operations | Estimated Credits | Accounting Derivation |
+  |---|---:|---:|---|
+  | Discovery connection and subscription | 6 | 0 | 1 capture segment + reconnect margin |
+  | Finalized identity (candidate verification) | 144 | 144 | 24 candidates × 3 hints × 2 attempts (1 op / 1 credit per attempt) |
+  | Finality watermark (anchoring) | 48 | 48 | 6 launches × 2 observations (slot + time) × 2 checkpoints/tries × 2 attempts |
+  | Detailed history (3 scopes) | 288 | 2,880 | 6 launches × 3 scopes = 18 scopes × 8 pages × 2 attempts (10 credits / op) |
+  | **Hard Ceiling** | **486 operations** | **3,072 credits** | **Strict 1:1 request/operation matching** |
 - **Storage and Runtime Limits:**
   - `discovery-02.sqlite`: 32 MB ceiling.
   - `pipeline-02.sqlite`: 200 MB ceiling.
   - Runtime deadline: 90 minutes from first start.
   - Process restarts: at most 2 supervised restarts.
 - **Stop Conditions:**
-  - Credit ceiling (2,496 credits) or operation ceiling (342 ops) reached.
+  - Credit ceiling (3,072 credits) or operation ceiling (486 ops) reached.
   - Wall deadline (90 minutes) reached.
   - Process crash count exceeds 2 restarts.
   - Operator stop command (`touch stop`).
@@ -153,8 +162,8 @@ Two distinct live runs are formulated, separating diagnostic research from repre
 **This prompt authorizes local implementation, analysis, and testing—not additional provider spending.**  
 To proceed with live validation, explicit user authorization is requested for:
 
-- **Option B (`operational-checkout-02`):** **2,496 estimated Helius credits / 342 operations** (Hard Ceiling).
-- Optional addition: **Option A (`diagnostic-supplement-01`):** **150 estimated credits / 15 operations**.
-- Total consolidated request if both are authorized: **2,646 estimated credits / 357 operations**.
+- **Option B (`operational-checkout-02`):** **3,072 estimated Helius credits / 486 operations** (Hard Ceiling).
+- Optional addition: **Option A (`diagnostic-supplement-01`):** **308 estimated Helius credits / 38 operations**.
+- Total consolidated request if both are authorized: **3,380 estimated credits / 524 operations**.
 
 *No real trades, funding, launches, or social posts will occur.*

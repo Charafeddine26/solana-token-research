@@ -260,9 +260,9 @@ def decode(tx,t):
             elif name=='extend_account' and a.get('account')==curve:
                 add('curve_account_extension',{'source':'Pump extend_account','account':curve})
             elif addressed and name in ('sweep_creator_fee','sweep_protocol_fee','distribute_creator_fees','distribute_creator_fees_v2'):
-                # Note: Fee sweeps do not alter virtual_sol_reserves or virtual_token_reserves
-                # (marginal spot price k = x * y is invariant), but they transfer real SOL lamports
-                # from the curve PDA. Retained as fee_instruction barrier for execution eligibility.
+                # Note: Fee sweeps change real curve SOL balance and unmodeled fee distributions
+                # break the reserve timeline. Emitted as fee_instruction, which is actively enforced
+                # in BARRIERS as both a marginal-price reconstruction barrier and an execution limitation.
                 add('fee_instruction',{'source':name,'recipient':a.get('recipient'),'curve':curve,
                     'amount_status':'See exact-mint fee event if present'})
             elif addressed and name in ('migrate_bonding_curve_creator','set_creator','set_metaplex_creator'):

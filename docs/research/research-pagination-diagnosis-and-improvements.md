@@ -84,8 +84,9 @@ Both launches were audited directly from `work/token-research-suite/research/fin
   - Uncovered window: 37 seconds.
   - Mean advance per page across the 4 saved pages: $209\text{s} / 4 = 52.25\text{s}$ per page.
   - Constant-rate continuation estimate: $\lceil 37\text{s} / 52.25\text{s} \rceil = 1$ data page $+ 1$ terminal probe $= 2$ pages per scope.
-  - Total across 3 scopes: $2 \times 3 = 6$ additional RPC calls.
-  - Estimated bounded cost: **60 credits and 6 operations** (absolute minimum: 30 credits / 3 ops).
+  - Total across 3 scopes: $2 \times 3 = 6$ additional RPC pages.
+  - Single-attempt expected cost: **60 credits and 6 operations** (absolute minimum: 30 credits / 3 ops).
+  - Retry-bounded authorization ceiling (`REQUEST_ATTEMPTS = 2`): 3 scopes × 2 pages × 2 attempts = **12 operations, 120 credits**. Every operation has a credit, and every credit has an operation.
 
 ---
 
@@ -140,8 +141,13 @@ Both launches were audited directly from `work/token-research-suite/research/fin
   - Uncovered window: 75 seconds.
   - Mean advance per page across the 4 saved pages: $171\text{s} / 4 = 42.75\text{s}$ per page.
   - Constant-rate continuation estimate: $\lceil 75\text{s} / 42.75\text{s} \rceil = 2$ data pages $+ 1$ terminal probe $= 3$ pages per scope.
-  - Total across 3 scopes: $3 \times 3 = 9$ additional RPC calls.
-  - Estimated bounded cost: **90 credits and 9 operations** (absolute minimum: 30 credits / 3 ops).
+  - Total across 3 scopes: $3 \times 3 = 9$ additional RPC pages.
+  - Single-attempt expected cost: **90 credits and 9 operations** (absolute minimum: 30 credits / 3 ops).
+  - Retry-bounded authorization ceiling (`REQUEST_ATTEMPTS = 2`): 3 scopes × 3 pages × 2 attempts = **18 operations, 180 credits**. Every operation has a credit, and every credit has an operation.
+- **Combined Diagnostic Supplement 01 Authorization Ceiling (Ordinals 2 & 12)**:
+  - History requests: 12 ops / 120 credits (Ord 2) + 18 ops / 180 credits (Ord 12) = 30 ops, 300 credits.
+  - Finality watermark confirmation: 2 launches × 2 observations (slot + time) × 2 attempts = 8 ops, 8 credits.
+  - **Total Diagnostic Hard Ceiling:** **38 operations, 308 estimated Helius credits**. Zero zero-operation buffers. Strict 1:1 request/operation matching.
 
 ---
 
@@ -211,6 +217,35 @@ To address DEF-01 without modifying original run records or violating budget saf
    - **Cursor cycle**: `SELECT 1 FROM research_pages WHERE mint=? AND scope=? AND next_cursor=?` detects cyclic tokens and transitions to `state='invalid_cursor'`.
    - **Empty terminal page**: `cursor is None` and `data: []` cleanly transitions to `state='terminal'`.
    - **Page inconsistency & order regression**: Conflicting signatures across pages or regressed `(slot, tx_index, blockTime)` transition to `state='invalid_page'`.
+
+### Policy Clarifications: Capacity, Horizons, and Budget Reconciliation
+
+#### 1. Capacity vs. Guarantee Clarification
+Configuring `page_cap = 8` represents **INCREASED CAPACITY** (up to 800 transactions per scope, up to 2,400 transactions per launch across all 3 scopes) rather than a guaranteed resolution. High-frequency curves with extreme volume exceeding that threshold can still hit the cap and remain partial. The software handles cap exhaustion gracefully, preserving progress for subsequent continuation.
+
+#### 2. Observation Window & Horizon Corrections
+The observation window scans to age 246 seconds relative to creation (`END_AGE = 246s`). Checkpoints are evaluated at age 30s and 60s. From the age 60s checkpoint, the +180s horizon reaches age 240s, which is fully contained within the 246-second window ($60\text{s} + 180\text{s} = 240\text{s} \le 246\text{s}$). The extra 6 seconds (up to 246s) provide buffer for clock jitter and finality confirmation. Statements referencing an "age-300" horizon are erroneous and corrected.
+
+#### 3. Reconciled Request Budget Accounting
+The previous 864-credit / zero-operation buffer has been completely removed. Every request has both an operation allowance and a credit allowance, matching the 2-attempt retry policy (`REQUEST_ATTEMPTS = 2`):
+- **RPC `getTransactionsForAddress`**: 10 credits / request (1 operation).
+- **RPC `getTransaction`**: 1 credit / request (1 operation).
+- **RPC `getSlot` and `getBlockTime`**: 1 credit / request (1 operation).
+
+**Operational Checkout 02 Ceiling (6 launches, 3 scopes, `page_cap = 8`):**
+| Component | Maximum Operations | Estimated Credits | Derivation |
+|---|---:|---:|---|
+| Discovery connection & subscription | 6 | 0 | 1 capture segment + reconnect margin |
+| Finalized identity (verification) | 144 | 144 | 24 candidates × 3 hints × 2 attempts (1 op / 1 credit) |
+| Finality watermark (anchoring) | 48 | 48 | 6 launches × 2 observations × 2 checkpoints/tries × 2 attempts |
+| Detailed history (3 scopes) | 288 | 2,880 | 6 launches × 3 scopes = 18 scopes × 8 pages × 2 attempts (10 credits/op) |
+| **Total Hard Ceiling** | **486 operations** | **3,072 credits** | **Strict 1:1 request/operation matching** |
+
+**Diagnostic Supplement 01 Ceiling (Continuation of Ordinals 2 and 12):**
+- Ordinal 2: 3 scopes × 2 pages × 2 attempts = 12 operations, 120 credits.
+- Ordinal 12: 3 scopes × 3 pages × 2 attempts = 18 operations, 180 credits.
+- Watermark confirmation: 2 launches × 2 observations × 2 attempts = 8 operations, 8 credits.
+- **Total Diagnostic Hard Ceiling:** **38 operations, 308 estimated Helius credits**. Zero zero-operation buffers.
 
 ---
 
