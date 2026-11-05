@@ -153,19 +153,27 @@ An independent read-only audit of cross-batch evidence across `work/token-resear
   - Audited hypothesis formulations: H1 is specified as a pre-defined interaction regression test ($Y = \beta_0 + \beta_1 F + \sum \gamma_k W_k + \sum \delta_k (F \times W_k)$) on the comparable complete cohort with HC3 standard errors, bootstrap CIs, and permutation tests; H2 is specified in neutral descriptive terms across short and long horizons ($\Delta P_{60 \to 120}$ vs $\Delta P_{60 \to 240}$) without mechanistic claims; and H3 replaces binary $p < 0.05$ pass/fail thresholds with effect sizes (Cliff's delta, rank-biserial correlation, median difference), 95% bootstrap CIs, eligibility counts, and exclusions on the standardized $[0, 30\text{s})$ window.
   - Confirmed that across 96 comparable launches spanning Batches 1 and 2, zero candidate features exhibited directional stability, and predictive scoring remains strictly disabled. Zero provider spending authorized.
 
-## Gate 3 batch-100-03 independent audit
+## Gate 3 batch-100-03 independent audit & offline report correction
 
-An independent read-only audit of `work/token-research-suite/research/batch-100-03/pipeline.sqlite` and discovery segments `discovery-01.sqlite` through `discovery-06.sqlite` verified:
-- **Intake and Shortfall Accounting:**
-  - Evaluated **38 candidates** in strict receipt order across six registered 1,200-second discovery segments.
+An independent read-only audit of `work/token-research-suite/research/batch-100-03/pipeline.sqlite`, discovery segments `discovery-01.sqlite` through `discovery-06.sqlite`, and the corrected descriptive report verified:
+- **Intake and Transport Verification from Raw Logs:**
+  - Audited the raw `gaps` and `config` tables across `discovery-01.sqlite` through `discovery-06.sqlite`.
+  - Every single discovery segment reached the registered connection retry ceiling (`attempts = 3`, status `connection_cap`) due to repeated upstream PumpPortal WebSocket disconnections:
+    - Segment 1: captured 24 frames before disconnecting at ~130s.
+    - Segment 2: captured 13 frames before disconnecting at ~36s.
+    - Segment 3: immediate connection failure (0 frames).
+    - Segment 4: captured 1 frame before disconnecting at ~2s.
+    - Segments 5 & 6: immediate connection failures (0 frames).
+  - Evaluated **38 candidates** in strict receipt order across the active intervals.
   - Exactly **17 candidates** passed on-chain eligibility verification (`Pump create_v2` with native SOL quote asset; 44.74% yield).
   - Exactly **21 candidates** rejected as unsupported (quote asset SPL, cashback, or holder-reward extensions).
-  - Discovery halted naturally upon concluding the sixth segment without automatic extension, secondary collection, or launch replacement.
+  - Intake halted cleanly upon concluding segment 6 without automatic extension, secondary collection, or launch replacement.
+  - **Cohort Classification**: Formally classified as an **interrupted, low-intake cohort** (38 observed candidates, 17 attempted launches). Retained in historical evidence, but **must not be treated as a clean, representative independent market-window sample**.
 - **Detailed History Execution and Population Breakdown:**
   - Exactly **17 attempts** enrolled, executed, and terminal.
   - **7 completed launches (41.18%)**: zero mutating barriers, full pagination through age 246s, behavior complete at age 30s and 60s, and all 4 marginal-price outcome horizons valid.
   - **10 partial launches (58.82%)**: 2 reached `page_cap = 8` (800 transactions per scope across all 3 scopes), and 8 encountered mutating instruction barriers.
-  - **8 behavior-covered launches (47.06%)**: 7 completed + 1 late-barrier partial launch (Ordinal 10).
+  - **8 behavior-covered launches (47.06%)**: 7 completed + 1 late-barrier partial launch (Ordinal 10: 333 trades, persistent flow).
   - **8 outcome-covered launches (47.06%)**: 7 completed + 1 early-barrier partial launch (Ordinal 12).
   - **7 comparable zero-barrier launches**: strictly launches with complete behavior and outcomes without barriers.
 - **Hard Resource Ceiling Adherence:**
@@ -174,12 +182,19 @@ An independent read-only audit of `work/token-research-suite/research/batch-100-
   - Reserved **36 discovery operations** (6 segments × 3 attempts × 2). Total counted operations: **274** (3.84% of the 7,136 ceiling).
   - **0 process restarts**, 0 pipeline ledger errors. Execution wall time: **595 seconds (9 min 55 sec)**, halting cleanly within the 4.0-hour deadline.
   - Database sizes: `pipeline.sqlite` reached 126.1 MB (ceiling 1.0 GB); discovery segment databases were each $\le 49\text{ KB}$ (ceiling 32 MB/segment).
-- **Hypothesis Evaluation:**
-  - **H1 (Interaction Test)**: Confirmed that persistent-flow price returns vary significantly by temporal collection window across the $N = 103$ comparable cohort. Difference-in-differences interaction between Batch 2 and Batch 1 was $+3,527.56\text{ bps}$ ($p = 0.021$, 95% BCa CI `[+387.06, +6,660.34] bps`), while Batch 3 persistent flow was flat ($0.00\text{ bps}$). Pooling across cohorts is rejected.
-  - **H2 (Neutral Horizon Comparison)**: Replicated that long-horizon ($+180\text{s}$) returns decay relative to short-horizon ($+60\text{s}$) returns across all three cohorts, with mean returns turning negative at $+180\text{s}$ in all three batches (-1,552.55 bps in B1; -435.66 bps in B2; -57.37 bps in B3).
-  - **H3 (Activity-Associated Missingness)**: Replicated that partial launches had significantly higher transaction activity than completed launches on the standardized $[0, 30\text{s})$ window (Median = 188.00 vs 4.00, Cliff's $\delta = 0.8857$ [95% CI: 0.6000, 1.0000], Mann-Whitney $U = 66.0/70.0, p = 0.0054$).
-- **Scoring Status**: Predictive buying scoring remains strictly disabled.
-- **Determination**: All registered Gate 3 `batch-100-03` operational, budget, deduplication, and accounting acceptance criteria are **FULLY MET AND AUDITED**. Gate 3 third cohort is formally **ACCEPTED**.
+- **Corrected Hypothesis Evaluation & Withdrawn Claims:**
+  - **H1 (Interaction Model — Confirmation Withdrawn / Inconclusive)**: Withdrew "strongly confirmed" claims. In the comparable complete cohort ($N=7$), exactly one launch had persistent flow (Ordinal 14, 0.00 bps return at $+60\text{s}$). With $N=1$, Batch 3 is statistically underpowered and cannot validate a batch-by-feature interaction model ($\hat{\theta}$); the cross-batch interaction remains an exploratory phenomenon across Batches 1 and 2, but Batch 3 is inconclusive.
+  - **H2 (Neutral Horizon Comparison — Confirmation Withdrawn / Small-Sample Descriptive)**: Withdrew "strongly confirmed" claims. With only $N=1$ persistent-flow launch and $N=7$ comparable launches, long-horizon attenuation cannot be formally confirmed or generalized from Batch 3; findings are restricted to small-sample descriptive reporting.
+  - **H3 (Activity-Associated Missingness — Small-Sample Association with Explicit Coverage Limits)**: Partial launches ($N_B=10$) had significantly higher transaction counts than complete launches ($N_A=7$) on the standardized $[0, 30\text{s})$ window (Median = 188.00 vs 4.00, Cliff's $\delta = 0.8857$ [95% CI: 0.6000, 1.0000], Mann-Whitney $U = 66.0/70.0, p = 0.0054$). Withdrew claims that this proves an inherent or universal missingness mechanism; it is reported strictly as an observed association within this small, interrupted cohort.
+- **Scoring Status**: Predictive buying scoring remains strictly disabled. No current behavioral feature is stable enough for a live buy score.
+- **Audit of Coverage Redesign Proposal (`docs/research/research-coverage-redesign-proposal.md`):**
+  - Audited the coverage redesign proposal authored to resolve the structural selection bias diagnosed across cohorts: across 203 cumulative attempts, 100 launches (49.3%) were discarded into partial status due to single-epoch fail-closed barriers and 8-page limits, systematically discarding the most active tokens.
+  - Verified the separation of three decoupled research tracks:
+    1. **Track 1**: Standard Pump curve launches with complete coverage ($N = 103$ comparable benchmark).
+    2. **Track 2**: Active, migrated, and barrier launches with dedicated piecewise multi-epoch and AMM decoders (recovering the 100 partial launches).
+    3. **Track 3**: Prospective live decision-time data for future scoring (prohibiting live scoring until prospective delay and execution friction are modeled).
+- **Zero Spending Verification**: Verified that zero provider requests or credits were spent during this offline audit, reconciliation, and redesign authoring.
+- **Determination**: All registered Gate 3 `batch-100-03` operational, budget, deduplication, and accounting acceptance criteria are **AUDITED AND RECONCILED**. Batch 3 is retained as an **interrupted, low-intake cohort** with withdrawn confirmation claims. Live scoring remains strictly disabled.
 
 The production evidence index (`work/token-research-suite/knowledge.sqlite`) was queried read-only. It holds **59,327 rows across seven archived cohorts and 964 distinct token mints** (including 6,848 rows and 50 mints from `batch-100-03`, 29,127 rows and 338 mints from `batch-100-02`, 20,027 rows and 220 mints from `batch-100-01`, 1,914 rows from `finalized-checkout-01`, 881 rows from `operational-checkout-02`, 500 rows from `pilot-100-frozen`, and 30 rows from `integrated-prospective-20261105-01`). All archived audit views rendered. The frozen pilot retained 95 complete and five partial cases, with 78 numerical price outcomes at age 120 + 60 and 74 at age 120 + 180. The earlier integrated run audit reproduced the frozen hashes, phase ledger, receipt ordering and the fact that all six scheduled checkpoints followed stream closure.
 

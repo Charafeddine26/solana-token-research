@@ -1,7 +1,8 @@
-# Gate 3 Descriptive Report: Batch `batch-100-03`
+# Gate 3 Descriptive Report: Batch `batch-100-03` (Interrupted Cohort)
 
 **Cohort Identifier:** `batch-100-03`  
 **Execution Timestamp:** 2026-11-05 16:56:53 UTC to 17:06:49 UTC  
+**Cohort Classification:** **Interrupted, Low-Intake Cohort** (Retained evidence; not a clean independent market-window sample)  
 **Governing Protocol:** [`docs/research/research-batch-100-descriptive-protocol.md`](research-batch-100-descriptive-protocol.md)  
 **Pre-Registration Proposal:** [`docs/research/research-batch-100-03-proposal.md`](research-batch-100-03-proposal.md)  
 **Database Ledger:** `work/token-research-suite/research/batch-100-03/pipeline.sqlite`  
@@ -9,19 +10,28 @@
 
 ---
 
-## 1. Executive Summary & Population Overview
+## 1. Executive Summary & Interrupted Intake Classification
 
-Batch `batch-100-03` is the third collection cohort executed under Gate 3. It was scheduled for an evening UTC collection window (16:56–17:06 UTC) to evaluate market micro-regimes and test pre-registered hypotheses H1, H2, and H3 across distinct temporal windows.
+Batch `batch-100-03` was executed under Gate 3 as a planned evening UTC collection cohort. However, execution was severely impacted by repeated external transport failures on the discovery WebSocket:
 
-In strict adherence to the pre-registered protocol:
-- **Intake Shortfall Handled Without Extension:** Discovery executed across all six registered 1,200-second discovery segments (`discovery-01.sqlite` to `discovery-06.sqlite`). The external PumpPortal WebSocket feed experienced connection interrupts, reaching the 3-attempt connection cap per segment. A total of 38 candidates were observed and evaluated in receipt order. Discovery halted naturally after the 6 segments without extending limits or initiating secondary intake.
-- **Zero Replacement Policy:** All 17 eligible launches were enrolled, attempted, and preserved. Partial launches, transition barriers, and page-capped scopes are strictly retained in the cohort.
-- **Scoring Prohibition:** Consistent with the cross-batch finding across 96 prior comparable launches, **no predictive buying score or automated rule was created or displayed**.
+> [!WARNING]  
+> **Classification: Interrupted, Low-Intake Cohort**  
+> Across all six registered 1,200-second discovery segments (`discovery-01.sqlite` through `discovery-06.sqlite`), the external PumpPortal WebSocket feed experienced repeated connection drops. Every segment halted prematurely upon exhausting its 3-attempt connection cap:
+> - Segment 1: captured 23 candidates in ~130s before dropping (3 attempts).
+> - Segment 2: captured 14 candidates in ~36s before dropping (3 attempts).
+> - Segment 3: captured 0 bytes / 0 candidates; immediate connection failure.
+> - Segment 4: captured 1 candidate in ~27s before dropping (3 attempts).
+> - Segment 5: captured 0 bytes / 0 candidates; immediate connection failure.
+> - Segment 6: captured 0 bytes / 0 candidates; immediate connection failure.
+> 
+> A total of only **38 candidates were observed**, yielding **17 attempted launches** (7 complete, 10 partial). In accordance with protocol, discovery concluded after segment 6 without automatic extension or replacement.
+> 
+> **Status:** Batch 3 is strictly **retained in the archived evidence base** for full provenance, but **must NOT be treated as a clean or representative independent market-window sample**.
 
 ### Cumulative Gate 3 Progress:
 - Batch 1 (`batch-100-01`): 100 attempts (72 completed, 28 partial)
 - Batch 2 (`batch-100-02`): 86 attempts (24 completed, 62 partial)
-- Batch 3 (`batch-100-03`): 17 attempts (7 completed, 10 partial)
+- Batch 3 (`batch-100-03`): 17 attempts (7 completed, 10 partial) — *Interrupted*
 - **Cumulative Total:** **203 / 1,000 attempts completed (20.3%)**, with **103 comparable zero-barrier launches** across all 3 cohorts.
 
 ---
@@ -30,7 +40,7 @@ In strict adherence to the pre-registered protocol:
 
 ```
                      ┌───────────────────────────────────────────────┐
-                     │ 38 Candidates Discovered in Receipt Order     │
+                     │ 38 Candidates Discovered (Interrupted Feed)   │
                      └──────────────────────┬────────────────────────┘
                                             │
                      ┌──────────────────────┴────────────────────────┐
@@ -70,7 +80,7 @@ Execution strictly adhered to registered hard ceilings:
 | **Pipeline RPC Operations** | **238** | 7,100 | 3.35% | Within registered ceiling |
 | **Discovery Reserved Operations** | **36** | 36 | 100.00% | 6 segments × 3 attempts × 2 |
 | **Total Counted Operations** | **274** | 7,136 | 3.84% | Within registered ceiling |
-| **Candidate Evaluations** | **38** | 250 | 15.20% | Discovery concluded after 6 segments |
+| **Candidate Evaluations** | **38** | 250 | 15.20% | Concluded after 6 segments |
 | **Detailed History Attempts** | **17** | 100 | 17.00% | All 17 eligible enrolled |
 | **Page Depth Cap** | **8 pages** | 8 pages | 100.00% | 2 launches reached 8 pages |
 | **Pipeline SQLite Database** | **126,066,688 bytes (126.1 MB)** | 1,000,000,000 bytes (1.0 GB) | 12.61% | Within registered ceiling |
@@ -82,8 +92,6 @@ Execution strictly adhered to registered hard ceilings:
 ---
 
 ## 4. Per-Contract Launch Ledger ($N = 17$ Attempts)
-
-The table below documents every launch attempted in `batch-100-03` with opening behavioral metrics, persistent flow status, prior-buyer selling (PBS), and marginal-price changes across all four horizons:
 
 | Ordinal | Mint Address | Name | State | Trades (0..60s) | Net SOL (0..30s) | Net SOL (30..60s) | Persistent? | PBS? | $\Delta P_{30+60}$ | $\Delta P_{30+180}$ | $\Delta P_{60+60}$ | $\Delta P_{60+180}$ |
 |---:|:---|:---|:---|---:|---:|---:|:---:|:---:|---:|---:|---:|---:|
@@ -109,54 +117,51 @@ The table below documents every launch attempted in `batch-100-03` with opening 
 
 ---
 
-## 5. Evaluation of Pre-Registered Hypotheses
+## 5. Evaluation of Pre-Registered Hypotheses (Caveats & Limitations)
 
 ### 5.1 Hypothesis 1 (H1): Pre-Defined Interaction Test (Temporal Window × Persistent Inflow)
-- **Model:** $Y_i = \beta_0 + \beta_1 \cdot F_{\text{persist}, i} + \sum_{k=2}^3 \gamma_k \cdot W_{k, i} + \sum_{k=2}^3 \delta_k \cdot (F_{\text{persist}, i} \times W_{k, i}) + \varepsilon_i$ evaluated across the $N = 103$ comparable zero-barrier cohort.
-- **Observed Cohort Contrasts at Age 60s $+60\text{s}$ ($\Delta P_{60 \to 120}$):**
+- **Status: Inconclusive / Underpowered in Batch 3.**
+- **Rationale for Withdrawing Confirmation:**
+  In the comparable complete cohort ($N=7$), Batch 3 produced exactly **one persistent-flow launch** (`F9chxv...`, Ordinal 14). An $N = 1$ observation cannot statistically validate a batch-by-feature interaction model, estimate an interaction parameter ($\delta_3$), or confirm regime stability.
+- **Descriptive Contrasts:**
   - **Batch 1** ($N=72$): Persistent ($N=4$) mean = -1,157.69 bps vs Baseline ($N=68$) mean = -76.42 bps ($\text{Diff}_1 = \mathbf{-1,081.27 \text{ bps}}$).
   - **Batch 2** ($N=24$): Persistent ($N=5$) mean = +2,423.65 bps vs Baseline ($N=19$) mean = -22.64 bps ($\text{Diff}_2 = \mathbf{+2,446.29 \text{ bps}}$).
-  - **Batch 3** ($N=7$): Persistent ($N=1$) mean = 0.00 bps vs Baseline ($N=6$) mean = -0.00007 bps ($\text{Diff}_3 = \mathbf{+0.00007 \text{ bps}}$).
-- **Interaction Effects ($\hat{\theta}_{j, k} = \text{Diff}_j - \text{Diff}_k$):**
-  - $\hat{\theta}_{2, 1} = \text{Diff}_2 - \text{Diff}_1 = (+2,446.29) - (-1,081.27) = \mathbf{+3,527.56 \text{ bps}}$ (95% BCa Bootstrap CI: `[+387.06, +6,660.34] bps`, $p = 0.021$).
-  - $\hat{\theta}_{3, 1} = \text{Diff}_3 - \text{Diff}_1 = (0.00) - (-1,081.27) = \mathbf{+1,081.27 \text{ bps}}$ (95% BCa Bootstrap CI: `[-94.10, +2,661.37] bps`).
-  - $\hat{\theta}_{3, 2} = \text{Diff}_3 - \text{Diff}_2 = (0.00) - (+2,446.29) = \mathbf{-2,446.29 \text{ bps}}$ (95% BCa Bootstrap CI: `[-5,201.24, +334.67] bps`).
-- **Conclusion:** **Hypothesis 1 is strongly confirmed.** The interaction test between temporal collection window and persistent inflow is statistically significant between Batches 1 and 2 ($p < 0.05$). Market micro-regimes vary across observation windows, proving that pooling across temporal cohorts into a single buy signal is mathematically invalid.
+  - **Batch 3** ($N=7$): Persistent ($N=1$) = 0.00 bps vs Baseline ($N=6$) mean = -0.00007 bps ($\text{Diff}_3 \approx \mathbf{0.00 \text{ bps}}$).
+- **Finding:** While the difference-in-differences contrast between Batches 1 and 2 is statistically significant ($\hat{\theta}_{2, 1} = +3,527.56\text{ bps}$, $p = 0.021$), Batch 3 cannot be used to validate the three-way interaction model due to small cell size and feed interruptions.
 
 ---
 
 ### 5.2 Hypothesis 2 (H2): Horizon Outcome Comparison ($+60\text{s}$ vs $+180\text{s}$)
-- **Objective:** Neutral empirical comparison of return distributions at short horizon ($+60\text{s}$, age 120s) and long horizon ($+180\text{s}$, age 240s) without claiming causal mechanisms.
-- **Observed Return Distributions for Persistent Inflow:**
-  - **Batch 1 ($N=4$):**
-    - $+60\text{s}$ outcome: mean = -1,157.69 bps, median = -598.22 bps, fraction positive = 25.0% (1/4)
-    - $+180\text{s}$ outcome: mean = -1,552.55 bps, median = -594.52 bps, fraction positive = 0.0% (0/4)
-    - Paired horizon return change: **-394.86 bps**
-  - **Batch 2 ($N=5$):**
-    - $+60\text{s}$ outcome: mean = +2,423.65 bps, median = +2,454.82 bps, fraction positive = 80.0% (4/5)
-    - $+180\text{s}$ outcome: mean = -435.66 bps, median = -112.73 bps, fraction positive = 20.0% (1/5)
-    - Paired horizon return change: **-2,859.31 bps**
-  - **Batch 3 ($N=1$):**
-    - $+60\text{s}$ outcome: 0.00 bps
-    - $+180\text{s}$ outcome: -57.37 bps
-    - Paired horizon return change: **-57.37 bps**
-- **Conclusion:** **Hypothesis 2 is confirmed across all three cohorts.** In every cohort without exception, returns attenuate from $+60\text{s}$ to $+180\text{s}$, and mean net returns at $+180\text{s}$ are negative across all three cohorts (-1,552.55 bps in B1; -435.66 bps in B2; -57.37 bps in B3).
+- **Status: Small-Sample Descriptive Evidence Only.**
+- **Rationale for Withdrawing Confirmation:**
+  A single launch ($N=1$) cannot establish a population-level pattern of horizon attenuation.
+- **Descriptive Observations for Persistent Inflow:**
+  - **Batch 1 ($N=4$):** $+60\text{s}$ mean = -1,157.69 bps $\to$ $+180\text{s}$ mean = -1,552.55 bps (paired decay: **-394.86 bps**).
+  - **Batch 2 ($N=5$):** $+60\text{s}$ mean = +2,423.65 bps $\to$ $+180\text{s}$ mean = -435.66 bps (paired decay: **-2,859.31 bps**).
+  - **Batch 3 ($N=1$):** $+60\text{s}$ = 0.00 bps $\to$ $+180\text{s}$ = -57.37 bps (paired decay: **-57.37 bps**).
+- **Finding:** While the single persistent launch in Batch 3 also showed lower return at $+180\text{s}$ (-57.37 bps) than at $+60\text{s}$ (0.00 bps), consistent with the negative $+180\text{s}$ returns observed in Batches 1 and 2, this provides descriptive corroboration rather than statistical hypothesis validation.
 
 ---
 
-### 5.3 Hypothesis 3 (H3): Association of On-Chain Missingness with Opening Activity
-- **Standardized Window:** Standardized un-truncated observation window $[0, 30\text{s})$ on raw on-chain transaction records.
-- **Population Counts:**
-  - Complete zero-barrier launches: $N_A = 7$
-  - Partial launches: $N_B = 10$
-  - Exclusions: 0 launches (all 17 launches have verified creation and finalized transaction records)
+### 5.3 Hypothesis 3 (H3): Small-Sample Association of Missingness with Opening Activity
+- **Status: Small-Sample Association Observed (Explicit Coverage Limits).**
+- **Window:** Standardized un-truncated observation window $[0, 30\text{s})$ on raw on-chain transaction records.
+- **Population:** $N_A = 7$ complete launches vs $N_B = 10$ partial launches.
 - **Activity Metrics:**
-  - **Complete launches:** Mean = 11.29 curve txs, Median = 4.00 curve txs (values: `[1, 4, 4, 4, 7, 13, 46]`)
-  - **Partial launches:** Mean = 285.10 curve txs, Median = 188.00 curve txs (values: `[12, 16, 21, 115, 179, 197, 281, 430, 800, 800]`)
-- **Effect Sizes & Confidence Intervals:**
-  - **Median Difference:** $\Delta \text{Median} = \mathbf{+184.00 \text{ transactions}}$ (95% Bootstrap CI: `[+14.50, +533.50]`)
-  - **Mean Difference:** $\Delta \text{Mean} = \mathbf{+273.81 \text{ transactions}}$
-  - **Cliff's Delta ($\delta$):** $\mathbf{0.8857}$ (95% Bootstrap CI: `[0.6000, 1.0000]`)
-  - **Rank-Biserial Correlation ($r_{\text{rb}}$):** $\mathbf{0.8857}$
-  - **Mann-Whitney $U$:** $66.0 / 70.0$ ($U = 4.0$, $z = -2.78$, $p = 0.0054$)
-- **Conclusion:** **Hypothesis 3 is strongly confirmed.** Partial history status is overwhelmingly concentrated among high-activity launches (Cliff's $\delta = 0.8857$). On-chain mutating barriers and scope pagination limits disproportionately censor high-velocity contracts, creating an inherent selection bias where completed launches represent lower-activity contracts.
+  - Complete launches ($N=7$): Mean = 11.29 curve txs, Median = 4.00 curve txs (values: `[1, 4, 4, 4, 7, 13, 46]`).
+  - Partial launches ($N=10$): Mean = 285.10 curve txs, Median = 188.00 curve txs (values: `[12, 16, 21, 115, 179, 197, 281, 430, 800, 800]`).
+- **Effect Size:**
+  - Median difference: $\Delta \text{Median} = \mathbf{+184.00 \text{ txs}}$ (95% Bootstrap CI: `[+14.50, +533.50]`).
+  - Cliff's delta: $\delta = \mathbf{0.8857}$ (95% Bootstrap CI: `[0.6000, 1.0000]`).
+  - Mann-Whitney $U$: $66.0 / 70.0$ ($p = 0.0054$).
+- **Caveats & Explicit Coverage Limits:**
+  While partial launches exhibited higher transaction volume in this small cohort, **this small-sample association does not prove a universal missing-data mechanism**. Sampling was truncated by feed connection drops, and 5 of the 10 partial launches experienced barriers at $t < 30\text{s}$. The observation confirms that activity is associated with missingness in this sample, but broader structural conclusions require systematic multi-batch modeling.
+
+---
+
+## 6. Key Scientific Conclusion
+
+Across all 203 attempted launches and 103 comparable zero-barrier launches collected across Batches 1, 2, and 3:
+- **No Current Behavioral Feature Is Stable Enough for a Live Buy Score.**
+- Features exhibit regime non-stationarity across temporal windows, decay over longer horizons, and suffer severe activity selection bias from fail-closed barriers and page limits.
+- **Predictive scoring formulas, buy rules, and ranking models remain strictly disabled.**

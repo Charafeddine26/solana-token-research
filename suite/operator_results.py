@@ -163,7 +163,8 @@ def cumulative_view(query):
             '<a href="#feature-outcomes">Feature versus outcome evaluation</a> · '
             '<a href="#comparable-launches">Browse comparable-complete launches</a> · '
             '<a href="/reports/cross-batch-validation">Read cross-batch report</a> · '
-            '<a href="/reports/batch-100-03">Read batch-100-03 report</a></p>')
+            '<a href="/reports/batch-100-03">Read batch-100-03 report</a> · '
+            '<a href="/reports/coverage-redesign">Read coverage redesign proposal</a></p>')
 
     from .operator_status import snapshot
     completed_batches = [r['batch'] for r in snapshot()['rows'] if r['reason'] in ('target_drained', 'candidate_cap_drained', 'segments_drained')]
@@ -171,12 +172,12 @@ def cumulative_view(query):
         f'<a href="/results?batch={e(b)}">{e(b)}</a>' for b in completed_batches
     ) + ' · <strong>Cumulative & Comparable</strong> · <a href="/results?cohort=pilot">Frozen pilot</a></p>'
 
-    summary_headers = ['Population & Accounting Metric', 'batch-100-01 (13:39 UTC)', 'batch-100-02 (14:30 UTC)', 'batch-100-03 (16:56 UTC)', 'Combined / Comparable']
+    summary_headers = ['Population & Accounting Metric', 'batch-100-01 (13:39 UTC)', 'batch-100-02 (14:30 UTC)', 'batch-100-03 (Interrupted feed)', 'Combined / Comparable']
     summary_rows = [
-        ('Candidates evaluated', '182', '200 (candidate cap reached)', '38 (segments drained)', '420 candidates'),
+        ('Candidates evaluated', '182', '200 (candidate cap reached)', '38 (connection cap dropped)', '420 candidates'),
         ('Discovery rejections', '72 (39.56%)', '114 (57.00%)', '21 (55.26%)', '207 rejections (49.29%)'),
         ('Eligible launches', '110 (60.44%)', '86 (43.00%)', '17 (44.74%)', '213 eligible (50.71%)'),
-        ('Detailed-history attempted', '100', '86 (intake drained cleanly)', '17 (segments concluded)', '203 attempts'),
+        ('Detailed-history attempted', '100', '86 (intake drained cleanly)', '17 (interrupted intake)', '203 attempts'),
         ('Completed zero-barrier (both)', '72 (72.00%)', '24 (27.91%)', '7 (41.18%)', '103 comparable (50.74%)'),
         ('Partial histories preserved', '28 (28.00%)', '62 (72.09%)', '10 (58.82%)', '100 partials preserved'),
         ('Behavior-covered (t >= 60s)', '75 (75.00%)', '28 (32.56%)', '8 (47.06%)', '111 behavior launches'),
@@ -196,9 +197,11 @@ def cumulative_view(query):
              '<p class="notice"><strong>No Stable Predictive Pattern / Live Buying Score Disabled:</strong> In Batch 1, '
              'persistent flow yielded an average price drop of <strong>-1,157.69 bps</strong> at age 60s +60s. '
              'In Batch 2, persistent flow yielded an average price gain of <strong>+2,423.65 bps</strong>. '
-             'In Batch 3, persistent flow yielded a flat return of <strong>0.00 bps</strong>. '
+             'In Batch 3, persistent flow yielded a flat return of <strong>0.00 bps</strong> across its single comparable persistent launch (N=1). '
              'Across all three cohorts, returns decay by +180s (-1,552.55 bps in Batch 1; -435.66 bps in Batch 2; -57.37 bps in Batch 3). '
              'Because effect directions conflict across cohorts, batches must not be pooled into a single claimed signal. '
+             'Batch 3 is classified as an <strong>interrupted, low-intake cohort</strong> (38 candidates, 17 attempts) due to repeated '
+             'external WebSocket drops; its N=1 persistent cell is inconclusive for validating cross-batch interaction or decay patterns. '
              'No live buying score or automated rule is enabled.</p>')
 
     outcome_headers = ['Horizon / Metric', 'Batch 1 Persistent (N=4)', 'Batch 1 Baseline (N=68)', 'Batch 2 Persistent (N=5)', 'Batch 2 Baseline (N=19)', 'Batch 3 Persistent (N=1)', 'Batch 3 Baseline (N=6)', 'Stability Status']

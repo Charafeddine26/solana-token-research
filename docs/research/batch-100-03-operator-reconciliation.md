@@ -6,8 +6,9 @@ The dashboard reads the completed batch records directly from the saved runtime 
 
 ## 1. Coverage, Intake Shortfall, and Population Transitions
 
-In `batch-100-03`, discovery executed across six 1,200-second discovery segments (`discovery-01.sqlite` to `discovery-06.sqlite`). The external PumpPortal WebSocket feed encountered connection interruptions, reaching the 3-attempt connection cap per segment. The pipeline evaluated all 38 observed candidates sequentially in receipt order:
+In `batch-100-03`, discovery executed across six 1,200-second discovery segments (`discovery-01.sqlite` to `discovery-06.sqlite`). The external PumpPortal WebSocket feed encountered repeated connection interruptions, reaching the 3-attempt connection cap per segment (with segments 3, 5, and 6 capturing zero bytes due to immediate drops). The pipeline evaluated all 38 observed candidates sequentially in receipt order:
 
+- **Interrupted Low-Intake Classification:** Retained as evidence for full provenance, but classified as an interrupted intake cohort rather than a clean, representative independent market-window sample.
 - **38 Candidates Evaluated:** Evaluated in strict receipt order. Discovery concluded after the sixth segment drained without extending limits or initiating replacement.
 - **17 Eligible Launches:** 17 evaluated candidates passed on-chain eligibility verification (`Pump create_v2` with native SOL quote asset).
 - **21 Discovery Rejections:**

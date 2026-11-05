@@ -8,6 +8,7 @@ Build a large evidence-backed Solana launch knowledge base, study favorable purc
 
 - [Acceptance matrix](docs/research/research-acceptance-matrix.md)
 - [Independent offline acceptance](docs/research/research-independent-acceptance.md)
+- [Coverage redesign proposal](docs/research/research-coverage-redesign-proposal.md)
 - [Defects and resolutions](docs/research/research-defect-log.md)
 - [Gate 3 batch-100-03 descriptive report](docs/research/batch-100-03-descriptive-report.md)
 - [Gate 3 batch-100-03 operator reconciliation](docs/research/batch-100-03-operator-reconciliation.md)
@@ -129,10 +130,11 @@ An offline cross-batch validation comparing Batch 1 ($N=72$ comparable) and Batc
 - **Cumulative Dashboard View**: Accessible at `/results?batch=cumulative` (or `/results?view=cumulative`), displaying Batch 1, Batch 2, and comparable-complete launches ($N=96$) separately, with directional conflict callouts and interactive filtering.
 - Full cross-batch report published in [`docs/research/research-cross-batch-validation.md`](docs/research/research-cross-batch-validation.md).
 
-### Gate 3 Third Cohort Completed: Batch `batch-100-03`
+### Gate 3 Third Cohort: Batch `batch-100-03` (Interrupted Low-Intake Cohort)
 
-Gate 3 third cohort (`batch-100-03`) is **COMPLETED, INDEPENDENTLY AUDITED, AND ACCEPTED**:
-- **Discovery Intake Shortfall Handled Without Extension**: Evaluated 38 candidates in receipt order across six registered 1,200s discovery segments. PumpPortal WebSocket feed encountered connection interruptions, hitting the 3-attempt connection cap per segment. Exactly 17 eligible launches were identified (44.74% yield) and 21 unsupported candidates were rejected. Discovery halted naturally after segment 6 without extending limits or replacing difficult cases.
+Gate 3 third cohort (`batch-100-03`) is **COMPLETED, RECONCILED, AND AUDITED AS AN INTERRUPTED COHORT**:
+- **Discovery Intake Interrupted by Upstream Transport Failures**: Evaluated 38 candidates in receipt order across six registered 1,200s discovery segments. Repeated PumpPortal WebSocket disconnections hit the registered 3-attempt reconnect cap (`connection_cap`) across all six segments within 595 seconds total. Exactly 17 eligible launches were identified (44.74% yield) and 21 unsupported candidates were rejected. Discovery halted cleanly after segment 6 without extending limits or replacing difficult cases.
+- **Cohort Classification**: Retained in historical evidence, but **formally classified as an interrupted, low-intake cohort** that **must not be treated as a clean, representative independent market-window sample**.
 - **Detailed History Execution**: Exactly 17 detailed-history attempts were enrolled, attempted, and reached terminal status.
   - **7 Completed Zero-Barrier Launches (41.18%)**: verified behavior at age 30s and 60s, and all 4 marginal-price change outcomes valid.
   - **10 Partial Launches (58.82%)**: 2 reached `page_cap = 8` (800 transactions per scope across all 3 scopes), and 8 encountered mutating instruction barriers.
@@ -144,20 +146,27 @@ Gate 3 third cohort (`batch-100-03`) is **COMPLETED, INDEPENDENTLY AUDITED, AND 
   - Executed **238 pipeline RPC operations** (3.35% of the 7,100 pipeline cap).
   - Counted **274 total operations** (36 discovery reserve + 238 RPC, 3.84% of 7,136 ceiling).
   - 0 process restarts, 0 errors, 126.1 MB pipeline db (ceiling 1.0 GB), 145.6 MB knowledge index (ceiling 228.1 MB), 595s wall runtime (ceiling 14,400s).
-- **Hypothesis Evaluation Findings**:
-  - **H1 (Interaction Test)**: Confirmed that persistent-flow price returns vary significantly by temporal collection window across the $N = 103$ comparable cohort. Difference-in-differences interaction between Batch 2 and Batch 1 was $+3,527.56\text{ bps}$ ($p = 0.021$, 95% BCa CI `[+387.06, +6,660.34] bps`), while Batch 3 persistent flow was flat ($0.00\text{ bps}$). Pooling across cohorts is rejected.
-  - **H2 (Neutral Horizon Comparison)**: Replicated that long-horizon ($+180\text{s}$) returns decay relative to short-horizon ($+60\text{s}$) returns across all three cohorts, with mean returns turning negative at $+180\text{s}$ in all three batches (-1,552.55 bps in B1; -435.66 bps in B2; -57.37 bps in B3).
-  - **H3 (Activity-Associated Missingness)**: Replicated that partial launches had significantly higher transaction activity than completed launches on the standardized $[0, 30\text{s})$ window (Median = 188.00 vs 4.00, Cliff's $\delta = 0.8857$ [95% CI: 0.6000, 1.0000], Mann-Whitney $U = 66.0/70.0, p = 0.0054$).
-- **Predictive Scoring Prohibition**: No predictive score or live buying rule is enabled or displayed.
+- **Corrected Hypothesis Evaluation & Withdrawn Claims**:
+  - **H1 (Interaction Model — Confirmation Withdrawn / Inconclusive)**: Withdrew "strongly confirmed" claims. In the comparable complete cohort ($N=7$), exactly one launch had persistent flow (Ordinal 14, 0.00 bps return at $+60\text{s}$). With $N=1$, Batch 3 is statistically underpowered and cannot validate a batch-by-feature interaction model ($\hat{\theta}$); the cross-batch interaction remains an exploratory phenomenon across Batches 1 and 2, but Batch 3 is inconclusive.
+  - **H2 (Neutral Horizon Comparison — Confirmation Withdrawn / Small-Sample Descriptive)**: Withdrew "strongly confirmed" claims. With only $N=1$ persistent-flow launch and $N=7$ comparable launches, long-horizon attenuation cannot be formally confirmed or generalized from Batch 3; findings are restricted to small-sample descriptive reporting.
+  - **H3 (Activity-Associated Missingness — Small-Sample Association with Explicit Coverage Limits)**: Partial launches ($N_B=10$) had significantly higher transaction counts than complete launches ($N_A=7$) on the standardized $[0, 30\text{s})$ window (Median = 188.00 vs 4.00, Cliff's $\delta = 0.8857$ [95% CI: 0.6000, 1.0000], Mann-Whitney $U = 66.0/70.0, p = 0.0054$). Withdrew claims that this proves an inherent or universal missingness mechanism; it is reported strictly as an observed association within this small, interrupted cohort.
+- **Predictive Scoring Prohibition**: No predictive score or live buying rule is enabled or displayed. No behavioral feature is stable enough for a live buy score.
 - **Cumulative Progress**: **203 / 1,000 attempts completed (20.3%)**, with **103 comparable zero-barrier launches**, **111 behavior-covered launches**, and **127 outcome-covered launches** across all 3 cohorts. Total provider consumption across all 3 cohorts is **17,348 credits** and **2,480 operations**.
 - Full descriptive report published in [`docs/research/batch-100-03-descriptive-report.md`](docs/research/batch-100-03-descriptive-report.md) and operator reconciliation in [`docs/research/batch-100-03-operator-reconciliation.md`](docs/research/batch-100-03-operator-reconciliation.md). Accessible in operator dashboard via batch selector and cumulative view (`/results?batch=cumulative`).
 
-### Proposed Next Bounded Live Step: Batch `batch-100-04`
+### Decoupled Next Research Tracks (Coverage Redesign Milestone)
 
-We propose preparing the fourth cohort, **`batch-100-04`** (Gate 3 progress: 203 / 1,000 attempts completed, remaining: 797 attempts):
-- Keep collection and decoding pipeline frozen.
-- Propose discovery reconnection retry tuning or alternative discovery transport to increase frame capture yield in evening windows.
-- Strictly zero provider spending authorized during preparation. Formal authorization request will be presented before spending. No trades.
+Rather than starting Batch 4 or expending additional provider credits under the legacy single-epoch fail-closed design, the project has paused live collection to address the structural selection bias diagnosed across cohorts (100 out of 203 attempts discarded into partial status, systematically dropping the most active tokens).
+
+Three decoupled research tracks are established in [`docs/research/research-coverage-redesign-proposal.md`](docs/research/research-coverage-redesign-proposal.md):
+1. **Track 1: Standard Pump Curve Launches with Complete Coverage ($N = 103$ Benchmark Cohort)**:
+   - Preserved as a frozen retrospective benchmark of quiet-to-moderate launches that completed all horizons without encountering barriers.
+2. **Track 2: Active / Migrated / Barrier Launches with Dedicated Decoders (Recovering Partial Launches)**:
+   - Develop piecewise multi-epoch history tracking, Raydium CPMM / AMM swap decoders, and PumpSwap migration decoders to recover outcomes for the 100 partial launches censored by the 8-page cap and instruction barriers.
+3. **Track 3: Prospective Live Decision-Time Data for Future Scoring**:
+   - Capture real-time WebSocket decision-time state, measure prospective RPC latency, and model realistic execution friction (tip auctions, priority fees, front-running) before any live scoring or automated buying rules may be considered.
+
+Strictly zero provider spending is authorized. No live collection or trading will proceed without explicit user authorization.
 
 ## Main modules
 

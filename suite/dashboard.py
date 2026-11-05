@@ -481,6 +481,7 @@ class Handler(BaseHTTPRequestHandler):
                 'batch-100-03-reconciliation': 'batch-100-03-operator-reconciliation.md',
                 'cross-batch-validation': 'research-cross-batch-validation.md',
                 'batch-100-03-proposal': 'research-batch-100-03-proposal.md',
+                'coverage-redesign': 'research-coverage-redesign-proposal.md',
             }
             if path[1] in mapping:
                 return (ROOT/'docs'/'research'/mapping[path[1]]).read_text(),'text/plain'
