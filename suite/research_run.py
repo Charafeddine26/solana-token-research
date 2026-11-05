@@ -48,12 +48,13 @@ def write_once(path, content):
 
 
 def register(path, *, candidates, target, segments, seconds, wall_seconds, credits, operations,
-             storage_bytes, index_growth_bytes):
+             storage_bytes, index_growth_bytes, page_cap=None):
     discovery_operations = segments * discovery_cohort.ATTEMPTS * 2
     if not (0 < target <= candidates <= 100_000 and 0 < segments <= MAX_SEGMENTS
             and 0 < seconds <= discovery_cohort.SECONDS and seconds <= wall_seconds <= 7 * 86400
             and credits > 0 and operations > discovery_operations
-            and min(storage_bytes, index_growth_bytes) >= 1_048_576):
+            and min(storage_bytes, index_growth_bytes) >= 1_048_576
+            and (page_cap is None or page_cap >= 1)):
         raise ValueError('invalid batch limits')
     config = dict(candidates=candidates, target=target, segments=segments, seconds=seconds,
                   wall_seconds=wall_seconds,
@@ -61,6 +62,7 @@ def register(path, *, candidates, target, segments, seconds, wall_seconds, credi
                   discovery_operation_reserve=discovery_operations,
                   process_restart_cap=PROCESS_RESTARTS,
                   index_storage_bytes=index_growth_bytes + (knowledge.DB.stat().st_size if knowledge.DB.exists() else 0),
+                  page_cap=page_cap,
                   registered_at=time.time(), version='research-batch-v1', source_sha256=fingerprints())
     path.mkdir(parents=True, exist_ok=True)
     write_once(path / 'batch.json', json.dumps(config, indent=2))
@@ -295,7 +297,7 @@ def main():
     parser.add_argument('command', choices=('register', 'run', 'supervise', 'status', 'stop'))
     parser.add_argument('batch')
     for name in ('candidates', 'target', 'segments', 'seconds', 'wall-seconds', 'credits',
-                 'operations', 'storage-bytes', 'index-growth-bytes'):
+                 'operations', 'storage-bytes', 'index-growth-bytes', 'page-cap'):
         parser.add_argument('--' + name, type=int)
     parser.add_argument('--authorize-provider', action='store_true')
     parser.add_argument('--drain-only', action='store_true', help='Process saved segments without opening discovery')
@@ -307,7 +309,10 @@ def main():
                 'operations', 'storage_bytes', 'index_growth_bytes')
         if any(getattr(args, key) is None for key in keys):
             parser.error('register requires all batch limits')
-        print(json.dumps(register(path, **{key: getattr(args, key) for key in keys}), indent=2))
+        kwargs = {key: getattr(args, key) for key in keys}
+        if args.page_cap is not None:
+            kwargs['page_cap'] = args.page_cap
+        print(json.dumps(register(path, **kwargs), indent=2))
         return
     if not (path / 'batch.json').is_file():
         parser.error('register the batch first')
@@ -349,7 +354,9 @@ def main():
                               credits=config['credits'],
                               operations=config['operations'] - config['discovery_operation_reserve'],
                               storage_bytes=config['storage_bytes'], key=read_key(),
-                              index_storage_bytes=config['index_storage_bytes'], stop_requested=stopping)) as pipeline:
+                              index_storage_bytes=config['index_storage_bytes'],
+                              page_cap=config.get('page_cap'),
+                              stop_requested=stopping)) as pipeline:
             async def run():
                 loop = asyncio.get_running_loop()
                 for sig in (signal.SIGINT, signal.SIGTERM):
