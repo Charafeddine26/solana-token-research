@@ -6,6 +6,14 @@ The bounded collector works for the supported Pump SOL launch format. The superv
 
 ## Open the dashboard
 
+To learn the interface while collection is active, use the [separate practice preview](http://127.0.0.1:8878/) when it is running. If it is closed, open a Terminal in the UI worktree and run:
+
+```sh
+.venv/bin/python -m scripts.operator_preview walkthrough --port 8878
+```
+
+Look for the **Practice workspace** banner. The batch values are synthetic and frozen at the displayed time. The preview uses a disposable folder and accepts no collection actions. Select **Walkthrough and practice controls** to see the stop confirmation, a potentially resumable example, and an expired one. The preview can also open real historical evidence from the pilot bundled with the repository. The cohort label tells you which evidence you are reading.
+
 If a dashboard is already running, use its existing local address. The older dashboard normally uses [port 8767](http://127.0.0.1:8767/). Use the following setup from a Terminal opened in the folder containing `HANDOFF.md`, or give it to the developer setting up a new Mac. Python and the repository must already be installed. The original setup was tested with Python 3.14.
 
 ```sh
@@ -25,14 +33,16 @@ An installed operator dashboard can also run with the standard `serve` command a
 
 ## A normal day
 
-1. Open **Home**. Check the batch name, activity, saved update, budget and suggested next step. **Last saved update** tells you when the newest displayed evidence was recorded. The research batch does not publish a separate heartbeat.
-2. Open **Collection** to see exactly what the batch will collect and where it stops. Compare **Detailed histories attempted** with the separate counts for usable behavior and price outcomes. The attempt target is only a count of histories started.
+1. Open **Home**. Check the batch name, activity and **Last saved update**. Refresh to check for more recent evidence. A timestamp on saved evidence is different from a heartbeat. **Must stop by** shows the hard deadline in the dashboard Mac's local time, with UTC below. The worker can stop sooner at an operation, credit, storage or restart limit, or after a stop request.
+2. Read **Estimated credits reserved / registered ceiling** as the amount set aside out of the saved maximum for this batch. Failed or interrupted requests may reserve credits. Billing is separate. Select **Compare coverage counts** to see discoveries, eligibility checks, attempts and usable outcomes. A discovered coin can go unchecked, and a started history can end before its outcome can be verified.
 3. Open **Results** for the frozen pilot. Look at the sample sizes, missing outcomes and counterexamples before interpreting a pattern. Search the launch table and open a coin. Results for other batches need a published analysis export.
 4. Use **Coin audit** for a specific address. Use **Experimental signals** to inspect the separately registered research rule and see which inputs were available on time. Keep retrospective findings separate from what the system could observe live.
 
 ## Look up a coin
 
 Copy the exact Solana contract address, also called the mint. Paste it into **Coin audit** and choose **Look up saved evidence**. An indexed coin shows the saved identity, observation timestamps where available, behavior by time window, coverage gaps, and comparable cases when any qualify. Open the comparison details to see similar contracts and the source evidence link for the full record.
+
+For practice, look up America’s Hero Dog using `1Ygqaw6WD3DLtF6AKHDT6z2JqLEXANYdubTtiZ7pump`. Its frozen-pilot history hit a page limit. Both saved price comparisons are **Unavailable**. Select **Jump to hypothetical execution** and look for a separate **Unavailable** in the execution and modeled net return columns. A different coin can have a verified price change and still lack the historical inputs needed for an execution estimate.
 
 An unknown address may have no saved evidence. An indexed coin can have some behavior but missing price outcomes. The acquisition proposal is separate from the lookup. If the acquisition is available and you approve its exact limits, **Queue evidence audit** saves a job for that address. The queued state persists across dashboard restarts. A separately authorized worker uses the allocation, and the saved job state does not establish that the worker is currently running. The current audit cap is 270 estimated credits, 36 provider operations, and 96 MB for the audit database. The worker runs up to six minutes per invocation.
 
@@ -66,7 +76,7 @@ caffeinate -i .venv/bin/python -m suite.research_run supervise BATCH_ID --author
 
 This command can spend provider credits. The normal command may open discovery. If the original approved mode was to process saved material only, use the documented `--drain-only` option for the same mode. Keep the Terminal window open and save its output to a local dated log if the project does not already record one.
 
-To stop a supervised batch, use **Request stop** on its Collection page when shown, confirm the exact batch and wait for the workspace lock to clear. If the browser is view only or the worker was launched directly, use the named stop command from the same checkout and runtime folder.
+To see the steps without operating a batch, open **Walkthrough and practice controls** in the preview. During authorized operation, follow **Stop and resume guidance** from Home. Use **Request stop** for the exact supervised batch when the control is shown. A saved stop request is not proof the worker stopped. Wait for the workspace lock to clear and check the final log. If the dashboard is view only or the worker was launched directly, the authorized operator uses the named stop command from the same checkout and runtime folder.
 
 ```sh
 .venv/bin/python -m suite.research_run stop BATCH_ID

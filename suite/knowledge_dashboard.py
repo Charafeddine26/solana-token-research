@@ -271,23 +271,25 @@ def evidence_view(payload):
     body += ''.join(map(behavior_view, behavior)) if behavior else '<p>No checkpoint behavior is available for this contract.</p>'
     outcomes = [row for row in payload['records'] if row['kind']=='outcome']
     if outcomes:
-        body += '<h2>Saved curve price outcomes</h2>'
+        body += '<h2 id="outcomes">Saved curve price outcomes</h2><p><a href="#execution">Jump to hypothetical execution</a></p>'
         body += table(['Cohort','Decision age (s)','Later window (s)','Curve price change','Coverage reason'], [
             (e(row['cohort']),e(row['age']),e(row['horizon']),
              change(price.get('price_change_bps',price.get('change_bps'))),
              e(coverage_reason(price['reason'])) if price.get('reason') else '—')
             for row in outcomes for p in [row['payload']] for price in [mapping(p.get('price')) or p]])
-        body += ('<h2>Hypothetical execution</h2><p>The recorded 0.05 SOL model uses a five-second delay '
+        body += ('<h2 id="execution">Hypothetical execution</h2><p>The recorded 0.05 SOL model uses a five-second delay '
                  'on each leg and requires historical curve fees, trade permissions and reserves. '
-                 'Missing model inputs leave execution unavailable.</p>')
+                 'Even a verified curve-price change can have an unavailable execution estimate.</p>')
         body += table(['Cohort','Decision age','Horizon','Execution status','Reason','Modeled net return'], [
             (e(row['cohort']),e(row['age']),e(row['horizon']),
-             e(p.get('executable_exit',execution.get('status'))),e(execution.get('reason')),
+             'Modeled' if execution.get('status')=='modeled' else 'Unavailable',
+             'Historical fees, permissions or usable reserves are unverified'
+             if execution.get('status') != 'modeled' else e(execution.get('reason')),
              f'{execution["net_return"]:.2%}' if execution.get('status')=='modeled' and
-             isinstance(execution.get('net_return'),(int,float)) else '—')
+             knowledge.finite(execution.get('net_return')) else 'Unavailable')
             for row in outcomes for p in [row['payload']] for execution in [mapping(p.get('execution'))]])
     else:
-        body += '<p>No verified outcome attempts are indexed for this address.</p>'
+        body += '<p>Price outcomes and execution estimates are unavailable. No outcome records are indexed for this address.</p>'
     return body + comparisons_view(payload)
 
 

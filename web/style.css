@@ -80,3 +80,8 @@ button.secondary { color: var(--ink); background: #294149; border-color: #68858b
 @media (min-width: 900px) {
   .cards.status-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+.fixture-banner { background: #26353c; border: 1px solid #5d7b84; border-radius: .55rem; padding: .65rem .85rem; margin-bottom: 1.2rem; }
+.fixture-banner a { display: inline-block; }
+.practice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: .8rem; }
+.practice-grid h3 { margin-top: 0; }

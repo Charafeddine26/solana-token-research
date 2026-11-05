@@ -9,12 +9,12 @@ from tempfile import TemporaryDirectory
 import time
 
 
-SCENARIOS = ('empty', 'running', 'stopped', 'budget', 'partial', 'queued', 'stale',
+SCENARIOS = ('walkthrough', 'empty', 'running', 'stopped', 'budget', 'partial', 'queued', 'stale',
              'locked', 'interrupted', 'expired', 'rate-limited', 'connection-gap')
 QUEUED_MINT = 'So11111111111111111111111111111111111111112'
 
 
-def seed(scenario, locks):
+def seed(scenario, locks, now):
     from suite import audit_jobs, discovery_cohort, knowledge, research_run
     from suite.research_pipeline import Pipeline
     from suite.store import STATE, dumps, setting
@@ -35,9 +35,9 @@ def seed(scenario, locks):
     if scenario == 'locked':
         hold(STATE / 'collector.lock')
         return
-    now = time.time()
     seen = now - (600 if scenario == 'stale' else 5)
-    running = scenario in ('running', 'stale', 'rate-limited', 'connection-gap')
+    running = scenario in ('walkthrough', 'running', 'stale', 'rate-limited', 'connection-gap')
+    partial = scenario in ('walkthrough', 'partial')
     (path / 'deadline').write_text(str(now + (-300 if scenario == 'expired' else 10_800)))
     (path / 'supervised-start').write_text(str(now - 3600))
     if running:
@@ -67,7 +67,7 @@ def seed(scenario, locks):
             covered = i < 4
             result = dumps(dict(coverage=dict(behavior_complete=i < 7, outcomes_complete=covered,
                                               execution_supported=False,
-                                              barriers=[{'kind':'fee_instruction'}] if i == 7 and scenario == 'partial' else []),
+                                              barriers=[{'kind':'fee_instruction'}] if i == 7 and partial else []),
                                 features=[dict(recorded_at=seen)])) if i < 8 else None
             db.execute("""UPDATE research_jobs SET stage=?, state=?, checked=?, identity=?,
                 history_attempted=?, result=? WHERE mint=?""",
@@ -75,7 +75,7 @@ def seed(scenario, locks):
                         'complete' if covered else 'partial' if i < 8 else 'queued',
                         int(i < 10), dumps(dict(name=pilot['tokens'][i]['name'])) if i < 10 else None,
                         int(i < 9), result, mint))
-        if scenario == 'partial':
+        if partial:
             db.execute("INSERT INTO research_scopes(mint,scope,state,reason) VALUES (?, 'curve','page_cap','fixture')",
                        (mints[7],))
         if scenario == 'budget':
@@ -94,10 +94,11 @@ def main():
     args = parser.parse_args()
     with TemporaryDirectory(prefix='solana-ui-fixture-') as folder, ExitStack() as locks:
         os.environ['SOLANA_RESEARCH_WORK'] = folder
-        seed(args.scenario, locks)
+        captured = time.time()
+        seed(args.scenario, locks, captured)
         from suite.dashboard import serve
         print(f'Offline fixture: {args.scenario}. Workspace: {folder}', flush=True)
-        serve(args.port, args.seconds, controls=False)
+        serve(args.port, args.seconds, controls=False, fixture=(args.scenario, captured))
 
 
 if __name__ == '__main__':

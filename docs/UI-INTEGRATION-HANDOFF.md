@@ -7,15 +7,15 @@ The branch `ui/operator-dashboard` extends the existing Python dashboard. It was
 From the branch checkout, with the Python environment installed as in [OWNER-GUIDE.md](OWNER-GUIDE.md):
 
 ```sh
-.venv/bin/python -m scripts.operator_preview running --port 8876
+.venv/bin/python -m scripts.operator_preview walkthrough --port 8878
 ```
 
-Open [the preview on port 8876](http://127.0.0.1:8876/) and press Control-C in its Terminal when done. If the port is occupied, select another local port. Every invocation creates a temporary workspace, ignores any inherited runtime path, starts no worker and disables all dashboard POST routes. It uses the real dashboard and bundled pilot reports. Batch data are synthetic. The scenarios are `empty`, `running`, `stopped`, `budget`, `partial`, `queued`, `stale`, `locked`, `interrupted`, `expired`, `rate-limited` and `connection-gap`.
+Open [the preview on port 8878](http://127.0.0.1:8878/) and press Control-C in its Terminal when done. If the port is occupied, select another unused local port. Every invocation creates a temporary workspace, ignores any inherited runtime path, starts no worker and disables all dashboard POST routes. The banner identifies the fixed fixture time. Batch data are synthetic. Coin audit and Results can use the bundled pilot reports. The scenarios are `walkthrough`, `empty`, `running`, `stopped`, `budget`, `partial`, `queued`, `stale`, `locked`, `interrupted`, `expired`, `rate-limited` and `connection-gap`.
 
 Suggested walkthrough:
 
-1. Check Home for the active batch, reserved credits and history attempts. Compare the seven separate counts.
-2. In the `partial` preview, open Collection and follow **Find affected launches**. Open Results, filter to partial histories and missing outcomes, and open a coin.
+1. Open **Walkthrough and practice controls** from the preview banner. Check Home for activity, saved evidence age, local deadline, reserved credits and the seven separate population counts.
+2. In the `walkthrough` or `partial` preview, open Collection and follow **Find affected launches**. Open the example coin from the walkthrough and compare price outcomes with hypothetical execution.
 3. In the `empty` preview, submit `So11111111111111111111111111111111111111112` in Coin audit to see a separate acquisition proposal. Use the same address in `queued` to see the saved job and zero reservations.
 4. Compare `interrupted` and `expired` in Collection, then read the recovery and backup sections of Start here. Check Experimental signals for the saved historical examples and view-only control state.
 
@@ -40,7 +40,7 @@ The browser displays persisted state and labels gaps in that state. Its 120-seco
 | Capability | Required backward-compatible input |
 | --- | --- |
 | Authoritative current activity and recoverability | An optional versioned supervisor receipt or status endpoint with exact batch and worker/run identity, phase, heartbeat, start/end and terminal reason, original run mode, last successful evidence time, next retry, resume eligibility and reasons. Include stop acknowledgement and observed reconnect/restart events separately from tested support. Older registrations keep their current unknown states. |
-| Browser start and resume | An authoritative preflight tied to the immutable registration hash and workspace, showing exact action and batch ID, existing versus new allocation, reserved and remaining credit/operation limits, deadline, storage, run mode and stop conditions. A confirmed request needs a one-use or idempotent request ID and an atomic ownership claim in the backend, with a durable accepted/rejected outcome. Until then, use the registered supervised Terminal workflow in the owner guide. There is no browser action that launches a population batch. |
+| Browser start and resume | See [proposed UI and backend contract](UI-BATCH-CONTROLS-DESIGN.md) for approval evidence, immutable preflight, confirmation, atomic ownership and durable receipts. Population batch start and resume still use the authorized Terminal workflow. |
 | Published non-pilot results | A cohort-specific, versioned backend export with cohort membership, observation interval and decision-time availability basis, coverage and missingness by checkpoint, comparison definitions and groups, counts and distributions, counterexample IDs and per-launch evidence links. A batch registration or pipeline count cannot replace this report. Collection can browse saved per-launch pipeline flags before publication. |
 | Active one-off audit worker | A durable job-to-worker receipt with an update time and terminal outcome. The queue stores the requested address and allocation, and an explicitly authorized separate worker runs it. The dashboard displays the saved job state. |
 | Historical execution | Versioned historical deployment, fee, permission, custody and usable reserve evidence at both simulated legs. The UI only renders backend-supported outputs. |
@@ -53,9 +53,11 @@ All 93 Python tests passed. The new isolated HTTP stop test checks read-only gat
 
 Rendered Chromium checks covered the twelve fixture scenarios, unknown and known contract lookups, queued status, search, filters, drill-down, keyboard form submission and skip navigation, and widths of 320, 390 and 1,440 pixels. A fresh independent reviewer completed ordinary owner tasks using the interface and guide. Review fixes included empty-indicator handling and bundled examples, readable scrollable tables, focus on the main content, plain-language partial-history reasons, and direct links from collection warnings to affected launches. A batch-to-audit drill-down preserves the source batch and identifies when the displayed evidence comes from a different cohort. Screenshots accompany the delivery. The provider, live collection, live recovery and actual start/resume against the live runtime were outside visual acceptance.
 
+The walkthrough follow-up re-ran all 93 Python tests. Chromium verified the fixed fixture time across refresh, the linked coverage and execution examples, the view-only stop guidance, keyboard lookup at phone width and separate stopped and expired fixtures. The browser made no external requests in that check.
+
 ## Integration and rollback
 
-1. Wait until the active batch has ended and its evidence has been saved. Verify the collection state in the original Terminal and confirm the workspace lock is free.
+1. Keep the branch isolated until collection has ended **and its final audit is complete**. Verify the collection state in the original Terminal, check the final audit and confirm the workspace lock is free.
 2. Review this branch against the then-current main branch. Confirm no batch definitions changed and repeat offline preview and tests from a separate workspace. Coordinate any new backend contract independently.
 3. Integrate the reviewed UI changes in the normal repository workflow. Run the view-only launcher first, with the intended runtime path explicitly set. Check a known batch, its budget, a saved audit and the pilot results. Choose a single controls-enabled dashboard only when needed and after confirming the operator workflow. A view-only launch does not start a worker.
 4. If the dashboard regresses, close its local server and use the prior dashboard checkout or revert only the UI commits. The prior dashboard can still open the same original runtime data. If a named stop was requested, retain the stop marker and handle resume under the original registration. Keep all raw state, deadlines, budgets and ledgers intact during rollback.

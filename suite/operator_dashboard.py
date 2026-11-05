@@ -1,5 +1,6 @@
 """Owner-facing views for the local research dashboard."""
 import sqlite3
+from datetime import datetime
 
 from .dashboard import e, iso_age, page, table, utc
 from .discovery_cohort import STORAGE as DISCOVERY_STORAGE
@@ -105,24 +106,28 @@ def summary(row, now):
     elapsed = duration(min(now, expires) - (expires - config['wall_seconds'])) if expires else 'Awaiting start'
     freshness = 'No saved timestamp'
     if row['last_update'] is not None:
-        freshness = iso_age(row['last_update']) + ' ago'
+        freshness = iso_age(row['last_update'], now=now) + ' ago'
         if row['supervisor'] == 'held' and now - row['last_update'] > SAVED_EVIDENCE_MAX_AGE:
             freshness += ' · Stale'
     return ('<div class="cards compact status-grid">' +
             card('Activity', row['activity']) +
-            card('Estimated credits reserved', f'{number(saved_count(row, "estimated_credits"))} / {number(config["credits"])}',
-                 'Includes failed and interrupted requests. Provider billing is separate.') +
+            card('Estimated credits reserved / registered ceiling',
+                 f'{number(saved_count(row, "estimated_credits"))} / {number(config["credits"])}',
+                 'Failed and interrupted requests can reserve credits. Check provider billing separately.') +
             card('Progress toward 100 attempts' if config['target'] == 100 else 'Progress toward attempt target',
                  f'{number(saved_count(row, "history_attempted"))} / {number(config["target"])}',
                  'Attempts are separate from verified coverage and overall project completion.') +
-            card('Last saved update', freshness, unavailable(row['last_update'])) +
+            card('Last saved update', freshness, f'{unavailable(row["last_update"])} · Saved evidence, not a heartbeat') +
             card('Time since registered start', elapsed,
                  'Through the deadline at most. An end time is not recorded.') +
-            card('Registered deadline', unavailable(expires), 'Set at the first start.') + '</div>')
+            card('Must stop by', datetime.fromtimestamp(expires).astimezone().strftime('%d %b, %H:%M %Z')
+                 if expires is not None else 'Awaiting start',
+                 f'{utc(expires)} · Other limits can stop work sooner.' if expires is not None
+                 else 'The first start sets the deadline.') + '</div>')
 
 
 def population(row):
-    return ('<h3>How many coins have usable evidence?</h3>'
+    return ('<h3 id="population-counts">How many coins have usable evidence?</h3>'
             '<p>Each count answers a different question. A discovered coin may never be checked. '
             'An attempted history may be partial, even when the first minute has usable data.</p>'
             '<div class="cards compact">' + ''.join(card(label, number(row[key] if key in row else saved_count(row, key)), explanation)
@@ -161,8 +166,10 @@ def home(status, *, controls):
         if status['workspace'] == 'held' and row['supervisor'] != 'held':
             body += '<p class="notice">A collector holds the workspace. The active batch or experiment could not be identified here.</p>'
         body += summary(row, status['checked_at']) + health(row) + coverage_notes(row)
-        body += (f'<p><a href="/research-batches?batch={e(row["batch"])}">Inspect this batch and its limits</a> · '
-                 f'<a href="/">Refresh status</a><br><small>Snapshot read {utc(status["checked_at"])}.</small></p>')
+        body += (f'<p class="actions"><a href="/research-batches?batch={e(row["batch"])}">Inspect this batch and its limits</a>'
+                 '<a href="#population-counts">Compare coverage counts</a>'
+                 f'<a href="/research-batches?batch={e(row["batch"])}#batch-controls">Stop and resume guidance</a>'
+                 f'<a href="/">Refresh status</a></p><small>Snapshot as of {utc(status["checked_at"])}.</small>')
         body += population(row) + '</section>'
     else:
         state = ('Needs attention' if status['errors'] or status['workspace'] == 'unknown'
@@ -305,20 +312,22 @@ def batches(status, query, *, controls, token):
     if row:
         body += f'<h2>{e(row["batch"])}</h2>' + summary(row, status['checked_at']) + health(row) + coverage_notes(row)
         body += (f'<p><a href="?batch={e(row["batch"])}">Refresh status</a><br>'
-                 f'<small>Snapshot read {utc(status["checked_at"])}.</small></p><h3>What this batch collects</h3>'
+                 f'<small>Snapshot as of {utc(status["checked_at"])}.</small></p><h3>What this batch collects</h3>'
                  '<p>Saved launch notices enter a bounded queue. The worker checks finalized creation, then attempts '
                  'three history scopes for assigned launches. It saves usable behavior windows and curve-price outcomes, including partial cases.</p>'
                  + registered_limits(row) +
                  '<p>Provider work is bounded by the credit and operation ceilings. Collection also stops at its deadline, '
                  'at the storage or restart limit, or after a stop request. Reaching the attempt target closes intake. '
                  'Pending work remains subject to the same limits.</p>')
-        body += '<h3>Start, stop and resume</h3>'
+        body += '<h3 id="batch-controls">Start, stop and resume</h3>'
         if controls and row['supervisor'] == 'held' and status['workspace'] == 'held' and not row['stop_requested']:
             body += (f'<form action="/research-batches/stop" method="post"><input type="hidden" name="batch" value="{e(row["batch"])}">'
                      f'<input type="hidden" name="token" value="{e(token)}">'
                      f'<label class="check"><input type="checkbox" name="confirm" value="yes" required> '
                      f'Request a stop for {e(row["batch"])}. Saved evidence and credit reservations carry forward.</label>'
                      '<button type="submit" class="secondary">Request stop</button></form>')
+        elif not controls:
+            body += '<p>View-only mode cannot send a stop request.</p>'
         body += (f'<p>{e(row["resume"])}</p>'
                  '<p>Registered batch starts and resumes use the authorized Terminal command. A collector launched directly '
                  'from Terminal also uses the named stop command. <a href="/start-here#collection">See the steps</a>.</p>')
@@ -392,3 +401,65 @@ def guide(*, controls):
         <dt>Lock</dt><dd>A shared guard against two workers using the same research workspace at once.</dd>
         </dl>
         ''', current='/start-here')
+
+
+def walkthrough():
+    return page('Walkthrough', '''
+        <div class="eyebrow">Guided practice</div><h1>Walk through a batch</h1>
+        <p class="lede">The batch on these screens is an example. Coin audit can also show real, older evidence from
+        the bundled frozen pilot, with its cohort identified.</p>
+        <ol>
+        <li><a href="/">Open Home</a>. Read <strong>Activity</strong>, <strong>Last saved update</strong> and
+        <strong>Must stop by</strong>. A saved update is a timestamp on evidence. It does not confirm a healthy live connection.</li>
+        <li>Compare <strong>Estimated credits reserved</strong> with the registered ceiling on the same card.
+        Reservations can include failed requests. The provider records billing separately.</li>
+        <li><a href="/#population-counts">Compare coverage counts</a>. Start with discoveries, then check attempts,
+        usable behavior and usable price outcomes. Each count answers a different question.</li>
+        <li><a href="/contract-audit">Open Coin audit</a>, paste the example address below and choose
+        <strong>Look up saved evidence</strong>. Looking up a coin reads the local archive.</li>
+        <li><a href="/contract-audit?mint=1Ygqaw6WD3DLtF6AKHDT6z2JqLEXANYdubTtiZ7pump&amp;archive=pilot#outcomes">
+        See this coin’s saved outcomes</a>. Its partial history leaves both price outcomes unavailable.
+        <a href="/contract-audit?mint=1Ygqaw6WD3DLtF6AKHDT6z2JqLEXANYdubTtiZ7pump&amp;archive=pilot#execution">
+        Check execution separately</a>.</li>
+        <li><a href="#practice-stop">Practice a stop</a> or <a href="#practice-resume">walk through a resume</a>.
+        These examples are illustrations. There are no action forms on this page.</li>
+        </ol>
+        <p>Example contract · America’s Hero Dog<br><code>1Ygqaw6WD3DLtF6AKHDT6z2JqLEXANYdubTtiZ7pump</code></p>
+        <h2 id="practice-stop">Practice a stop</h2>
+        <p>In a controls-enabled dashboard, open the named batch in Collection and check the
+        <strong>Start, stop and resume</strong> section. Here is what the confirmation and follow-up would show.</p>
+        <div class="practice-grid">
+        <section class="panel"><h3>1. Review the named stop</h3>
+        <p><strong>Request stop for batch-100-01</strong></p><p>The worker stops at a safe point. Existing reservations
+        and saved evidence are preserved. Some open histories may be partial.</p></section>
+        <section class="panel"><h3>2. Check that work stops</h3>
+        <p><strong>Stop requested</strong> means the request was saved. Wait for the worker to release the lock,
+        then check the final log and saved coverage. Closing the dashboard does not stop the worker.</p></section>
+        </div>
+        <h2 id="practice-resume">Practice a resume</h2>
+        <div class="practice-grid">
+        <section class="panel"><h3>Original allocation may still be usable</h3>
+        <p>For this example, a saved stop is confirmed, the original deadline is still ahead, the workspace is free,
+        and the code and remaining work have been verified. Review the same batch ID, run mode, limits and deadline
+        before approving the authorized Terminal resume.</p></section>
+        <section class="panel"><h3>Original deadline passed</h3>
+        <p>This registration cannot resume. Review the saved coverage and final log. A new batch would require a
+        separate registration and separate approval.</p></section>
+        </div>
+        <h2 id="future-controls">Proposed browser start and resume</h2>
+        <p>This design still needs coordinator review and backend support. Today both actions use the
+        <a href="/start-here#collection">authorized Terminal workflow</a>.</p>
+        <div class="practice-grid">
+        <section class="panel"><h3>1. Review exact limits</h3>
+        <p><strong>First start</strong> would show the approved registration, maximum allocation and time allowed
+        from first start. <strong>Resume</strong> would show reservations already used, exact remaining operations,
+        original run mode and unchanged deadline. Both would show stop conditions.</p></section>
+        <section class="panel"><h3>2. Confirm the named action</h3>
+        <p>Confirm the batch ID and whether the action begins or continues an allocation. If the state or limits
+        change while the review is open, open a fresh review and approve the new details.</p></section>
+        <section class="panel"><h3>3. Check the receipt</h3>
+        <p>Show <strong>Request accepted</strong> separately from <strong>Worker active</strong>. On timeout,
+        check the receipt for the same request before doing anything again.</p></section>
+        </div>
+        <p><a href="/">Back to Home</a> · <a href="/research-batches#batch-controls">Open Collection guidance</a></p>
+    ''')

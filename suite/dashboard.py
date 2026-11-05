@@ -17,8 +17,8 @@ def e(x):
 def utc(x):
     return datetime.fromtimestamp(x,timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC') if x is not None else '—'
 
-def iso_age(x):
-    s=max(0,int(time.time()-x))
+def iso_age(x, *, now=None):
+    s=max(0,int((time.time() if now is None else now)-x))
     return f'{s//3600}h {(s//60)%60}m' if s>=3600 else f'{s//60}m {s%60}s'
 
 def sol(v):
@@ -303,12 +303,23 @@ _BATCH_STOP_TOKEN = secrets.token_urlsafe(32)
 
 class Handler(BaseHTTPRequestHandler):
     @property
+    def fixture(self):
+        return getattr(self.server, 'fixture', None)
+
+    @property
     def controls(self):
-        return getattr(self.server, 'controls_enabled', True)
+        return self.fixture is None and getattr(self.server, 'controls_enabled', True)
 
     def log_message(self,*args):
         pass
     def respond(self,body,content_type,status=200):
+        if self.fixture is not None and content_type == 'text/html':
+            scenario, captured = self.fixture
+            main = '<main id="main" tabindex="-1">'
+            banner = (f'<aside class="fixture-banner"><strong>Practice workspace · {e(scenario)}</strong> '
+                      f'Batch values are simulated and frozen at {utc(captured)}. '
+                      'There is no live worker here. <a href="/walkthrough">Walkthrough and practice controls</a></aside>')
+            body = body.replace(main, main + banner, 1)
         raw=body.encode('utf-8')
         self.send_response(status)
         self.send_header('Content-Type',content_type+'; charset=utf-8')
@@ -429,11 +440,14 @@ class Handler(BaseHTTPRequestHandler):
         json_response=lambda obj:(dumps(obj),'application/json')
         if path in ([''], ['research-batches']):
             from . import operator_dashboard, operator_status
-            payload = operator_status.snapshot()
+            payload = operator_status.snapshot(now=self.fixture[1] if self.fixture else None)
             view = (operator_dashboard.home(payload, controls=self.controls) if path == ['']
                     else operator_dashboard.batches(payload, query, controls=self.controls,
                                                     token=_BATCH_STOP_TOKEN))
             return view,'text/html'
+        if path==['walkthrough'] and self.fixture is not None:
+            from .operator_dashboard import walkthrough
+            return walkthrough(),'text/html'
         if path==['api','research-batches']:
             from .research_run import list_batch_status
             return json_response(list_batch_status())
@@ -525,9 +539,10 @@ class Handler(BaseHTTPRequestHandler):
             return token_view(db,t,result,query),'text/html'
         raise LookupError()
 
-def serve(port,seconds,*,controls=True,open_browser=False):
+def serve(port,seconds,*,controls=True,open_browser=False,fixture=None):
     with ThreadingHTTPServer(('127.0.0.1',port),Handler) as server:
         server.controls_enabled = controls
+        server.fixture = fixture
         server.timeout=.5
         stop=time.monotonic()+seconds
         url=f'http://127.0.0.1:{server.server_port}/'

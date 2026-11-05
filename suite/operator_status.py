@@ -127,8 +127,8 @@ def resume_for(row, workspace, now):
             'under the same registration. Saved reservations and the deadline carry forward.')
 
 
-def snapshot():
-    now = time.time()
+def snapshot(*, now=None):
+    now = time.time() if now is None else now
     workspace = lock_state(STATE / 'collector.lock')
     rows, errors = [], []
     for registration in sorted(research_run.ROOT.glob('*/batch.json')):
