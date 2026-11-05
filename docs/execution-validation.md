@@ -41,3 +41,11 @@ The pilot cache held 937 address-history and 262 transaction lookups. The checko
 The full offline suite passed 103 tests. A first run in empty scratch state exposed the existing indicator tests' dependency on the untracked `pilot_state_reconstruction.py` hash input. The full rerun used a copy of that file in scratch. No SQLite database was copied.
 
 The work verifies arithmetic for scoped observed v3 invocations. Deployments, fee epochs, permissions and usable reserves for the proposed historical delayed paths still require an adapter and additional evidence. Historical supported hypothetical round trips demonstrated here are zero.
+
+## Independent review and follow-up
+
+An independent reviewer reran the original targeted suite, examined the SDK tier and quote arithmetic, reproduced the two archive scans, and recalculated all nine rounding-sensitive buys from raw instruction and System CPI evidence. Every audited v3 buy had a native trader-to-curve transfer equal to the modeled debit and instruction budget. Every reproduced v3 invocation reported a 5,000-bps buyback split.
+
+The review found that contradictory custody values or complete fee schedules could pass when two cutoffs mapped to one transaction position. It also found that the saved replay could accept a conflicting token mint or decimal count. The 0.1.1 follow-up rejects these conflicts, requires a matching six-decimal Token-2022 transfer and matching native buy transfer, and withholds other buyback splits or unverified exact-input budget residuals. The full rerun passed 107 offline tests and reproduced the same 2,774 invocations and tracked cash checks.
+
+The reviewer also tested the fixed historical exit assumption on a synthetic quiet market. At the reference size the fixed-state exit gave −1,399,443 lamports versus −1,244,571 using the entry-updated state at exit. This isolates the effect of the counterfactual approximation for that synthetic case. Integration still requires independently verified deployed mechanics and both-leg account evidence under the [adapter acceptance plan](execution-historical-evidence-adapter.md#acceptance-before-integration).

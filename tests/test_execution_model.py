@@ -81,14 +81,36 @@ class SyntheticExecutionTests(unittest.TestCase):
         r = self.exit.state.reserves
         cap = r.virtual_sol * 1_000_000_000_000_000 // r.virtual_tokens
         tiers = (FeeTier(0, 20, 10), FeeTier(cap, 100, 25), FeeTier(cap + 1, 200, 30))
-        fees = replace(self.exit.fees, tiers=tiers, buyback_bps=2000,
+        fees = replace(self.exit.fees, tiers=tiers,
                        creator_fee_configurable=True, curve_creator_bps=50)
         result = round_trip(self.entry, replace(self.exit, fees=fees), self.path, self.scenario)
         self.assertEqual(result['entry']['quote']['effective_rates_bps'], (95, 30, 5000))
-        self.assertEqual(result['exit']['quote']['effective_rates_bps'], (100, 50, 2000))
+        self.assertEqual(result['exit']['quote']['effective_rates_bps'], (100, 50, 5000))
         no_creator = replace(fees, has_creator=False)
         result = quote(replace(self.exit, fees=no_creator), 'sell', 10_000_000_000)
-        self.assertEqual(result['effective_rates_bps'], (100, 0, 2000))
+        self.assertEqual(result['effective_rates_bps'], (100, 0, 5000))
+
+    def test_unverified_split_or_exact_input_cash_residual(self):
+        fees = replace(self.entry.fees, buyback_bps=2000)
+        self.assertIn('unsupported_buyback_split',
+                      quote(replace(self.entry, fees=fees), 'buy', REFERENCE_POSITION)['reasons'])
+        result = quote(self.entry, 'buy', 2026)
+        self.assertEqual(result['reasons'], ('unverified_exact_input_budget_residual',))
+
+    def test_conflicting_witnesses_at_same_transaction_position(self):
+        same_order = synthetic_leg(165, 10)
+        path = replace(self.path, exit=same_order.state.at)
+        self.assertEqual(round_trip(self.entry, same_order, path, self.scenario)['status'], 'supported')
+        cases = (
+            replace(same_order, state=replace(same_order.state, spendable_sol=1_000_000_001)),
+            replace(same_order, state=replace(same_order.state, vault_tokens=900_000_000_000_001)),
+            replace(same_order, fees=replace(same_order.fees, tiers=(*same_order.fees.tiers,
+                                                                   FeeTier(10**15, 100, 40)))),
+        )
+        for exit_evidence in cases:
+            result = round_trip(self.entry, exit_evidence, path, self.scenario)
+            self.assertEqual(result['reasons'], ('conflicting_state_at_same_order',))
+            self.assertNotIn('net_pnl_lamports', result)
 
     def test_missing_exit_fees_preserve_entry_without_return(self):
         result = round_trip(self.entry, replace(self.exit, fees=None), self.path, self.scenario)
@@ -160,6 +182,30 @@ class SavedV3ReplayTests(unittest.TestCase):
         self.assertEqual(result['reasons'], ('transaction_failed',))
         self.assertEqual(result['network_fee_lamports'], 3_505_000)
         self.assertNotIn('trade_lamports', result)
+
+    def test_observed_transfer_checks_mint_and_decimals(self):
+        for key in ('mint', 'decimals'):
+            tx = deepcopy(self.buy)
+            for group in tx['meta']['innerInstructions']:
+                for ix in group['instructions']:
+                    parsed = ix.get('parsed', {})
+                    if parsed.get('type') == 'transferChecked':
+                        if key == 'mint':
+                            parsed['info']['mint'] = '11111111111111111111111111111111'
+                        else:
+                            parsed['info']['tokenAmount']['decimals'] = 9
+            result, = replay_observed_v3(tx)
+            self.assertEqual(result['reasons'], ('token_transfer_mismatch_or_missing',))
+
+    def test_observed_buy_checks_native_curve_transfer(self):
+        tx = deepcopy(self.buy)
+        for group in tx['meta']['innerInstructions']:
+            for ix in group['instructions']:
+                parsed = ix.get('parsed', {})
+                if parsed.get('type') == 'transfer' and 'lamports' in parsed['info']:
+                    parsed['info']['lamports'] -= 1
+        result, = replay_observed_v3(tx)
+        self.assertEqual(result['reasons'], ('buy_sol_transfer_mismatch_or_missing',))
 
     def test_missing_status_and_inconsistent_anchor(self):
         tx = deepcopy(self.buy)

@@ -11,6 +11,8 @@ Branch `research/execution-model` starts at `ed84b74`. It adds an offline module
 
 ## Integration points
 
+The [historical evidence adapter specification](execution-historical-evidence-adapter.md) defines the proof contract, cache validity and failure rules.
+
 1. Start with a separate post-batch read-only adapter. Reuse `research_materialize.materialize`'s joined ordered curve/vault/mint evidence, including `research_transactions.position`, raw cache keys, creation anchors, coverage and barriers. Extend evidence derivation separately to retain all four reserves and associated physical balances. `curve_evidence.classify` and `reconstruct` give coverage and transition context, while `decode` and the pinned event parser retain the underlying fields.
 2. Form a `Boundary` for each resolved insertion point, keyed by mint, curve, cutoff second, slot and transaction index. The adapter should verify history and boundary semantics before constructing `HistoricalState`, `HistoricalFees`, `HistoricalPermissions` and `HistoricalPath`. Resolve evidence references to raw byte digests, ordered boundaries, deployment identifiers and account provenance. Reused configuration epochs still need per-boundary validity proofs. Missing inputs stay absent.
 3. Call `suite.execution_model.quote` for standalone state quotes or `round_trip` for two-leg scenarios. Use `suite.execution_observed.replay_observed_v3` for invocation checks only. A producer that serializes output should use exact numerator and denominator pairs for `Fraction` values and explicit field names for dataclasses. Keep a separate versioned execution coverage denominator and store on-time decision evidence independently for prospective use.

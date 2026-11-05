@@ -1,7 +1,9 @@
 """Replay saved Pump v3 invocations without promoting event rates to historical fees."""
 
 from .decode import PUMP, SOL, TOKEN, TOKEN22, ZERO, b58d, event_data, pump_instruction, sig
-from .execution_model import Reserves, _buy_amounts, _fee_amounts, _result, _sell_gross
+from .execution_model import (
+    REPLAYED_BUYBACK_BPS, Reserves, _buy_amounts, _fee_amounts, _result, _sell_gross,
+)
 from .pumpswap import ordered_instructions, token_transfer
 
 ROUTES = {'buy_exact_quote_in_v3', 'sell_v3'}
@@ -57,6 +59,8 @@ def _replay(tx, path, name, accounts, raw, children, prior):
 
     rates = (e['fee_basis_points'], e['creator_fee_basis_points'] if e['creator'] != ZERO else 0,
              e['buyback_fee_basis_points'])
+    if rates[2] != REPLAYED_BUYBACK_BPS:
+        return _result(kind, ('unsupported_buyback_split',), refs, instruction=name)
     if buy:
         gross, tokens, fees = _buy_amounts(implied, amount, rates)
     else:
@@ -70,13 +74,33 @@ def _replay(tx, path, name, accounts, raw, children, prior):
         reasons.append('trade_fee_mismatch')
     if (tokens if buy else trade_sol) < minimum or (buy and trade_sol > amount):
         reasons.append('instruction_limit_mismatch')
+    elif buy and trade_sol < amount:
+        reasons.append('unverified_exact_input_budget_residual')
 
     vault, user = accounts['associated_base_bonding_curve'], accounts['associated_base_user']
     source, dest = (vault, user) if buy else (user, vault)
-    moves = [move for ix in children if ix.get('programId') == TOKEN22
-             for move in [token_transfer(ix)] if move is not None]
-    if moves != [(source, dest, tokens)]:
+    moves = []
+    for ix in children:
+        if ix.get('programId') != TOKEN22:
+            continue
+        move = token_transfer(ix)
+        if move is not None:
+            parsed = ix['parsed']
+            info = parsed['info']
+            moves.append((parsed['type'], *move, info.get('mint'), info.get('tokenAmount', {}).get('decimals')))
+    if moves != [('transferChecked', source, dest, tokens, e['mint'], 6)]:
         reasons.append('token_transfer_mismatch_or_missing')
+    if buy:
+        incoming = []
+        for ix in children:
+            if ix.get('programId') != ZERO:
+                continue
+            parsed = ix.get('parsed') or {}
+            info = parsed.get('info', {})
+            if parsed.get('type') == 'transfer' and info.get('destination') == accounts['bonding_curve']:
+                incoming.append((info.get('source'), info.get('lamports')))
+        if incoming != [(accounts['user'], trade_sol)]:
+            reasons.append('buy_sol_transfer_mismatch_or_missing')
     if reasons:
         return _result(kind, reasons, refs, instruction=name)
     return _result(kind, refs=refs, instruction=name, side='buy' if buy else 'sell',

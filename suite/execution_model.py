@@ -1,11 +1,12 @@
 """Offline, evidence-gated Pump SOL v3 quotes and fixed-path scenarios."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 
-MODEL_VERSION = 'pump-sol-v3-shadow/0.1.0'
+MODEL_VERSION = 'pump-sol-v3-shadow/0.1.1'
 MECHANICS = 'pump-v3-sdk-4.1.0'
 BPS = 10_000
+REPLAYED_BUYBACK_BPS = 5_000
 U64 = 2**64 - 1
 REFERENCE_POSITION = 50_000_000
 STANDARD_SUPPLY = 1_000_000_000_000_000
@@ -228,8 +229,11 @@ def quote(evidence: LegEvidence, side: str, amount: int) -> dict:
         reasons.append('inconsistent_reserves_or_vault')
     if state is not None and state.complete is True:
         reasons.append('curve_complete_or_migrated')
-    if fees is not None and not _valid_fees(fees):
-        reasons.append('invalid_historical_fee_configuration')
+    if fees is not None:
+        if not _valid_fees(fees):
+            reasons.append('invalid_historical_fee_configuration')
+        elif fees.buyback_bps != REPLAYED_BUYBACK_BPS:
+            reasons.append('unsupported_buyback_split')
     if permissions is not None:
         if (permissions.variant != VARIANT or permissions.mechanics != MECHANICS
                 or type(permissions.decimals) is not int or permissions.decimals != 6):
@@ -262,6 +266,8 @@ def quote(evidence: LegEvidence, side: str, amount: int) -> dict:
     wallet_quote = gross + fee_total if side == 'buy' else gross - fee_total
     if wallet_quote <= 0:
         return _result(kind, ('nonpositive_trade_proceeds',), refs, side=side)
+    if side == 'buy' and wallet_quote != amount:
+        return _result(kind, ('unverified_exact_input_budget_residual',), refs, side=side)
     observed_ratio = Fraction(tokens * r.virtual_sol, gross * r.virtual_tokens)
     impact = 1 - (observed_ratio if side == 'buy' else 1 / observed_ratio)
     return _result(kind, refs=refs, side=side, boundary=state.at, token_raw=tokens,
@@ -349,10 +355,13 @@ def round_trip(entry: LegEvidence, exit: LegEvidence, path: HistoricalPath | Non
             path_reasons.append('inconsistent_market_or_order')
         if b.unix_second != scenario.decision_second + scenario.horizon_seconds + scenario.exit_delay_seconds:
             path_reasons.append('exit_delay_boundary_mismatch')
+        if a.order == b.order and any(
+            right is not None and left != replace(right, at=left.at, refs=left.refs)
+            for left, right in ((entry.state, exit.state), (entry.fees, exit.fees))
+        ):
+            return _result(kind, ('conflicting_state_at_same_order',), refs, assumptions=assumptions)
         if not sell['reasons']:
             x, y = entry.state.reserves, exit.state.reserves
-            if a.order == b.order and (x != y or buy['quote']['effective_rates_bps'] != sell['quote']['effective_rates_bps']):
-                path_reasons.append('conflicting_state_at_same_order')
             if ((x.virtual_sol - x.real_sol, x.virtual_tokens - x.real_tokens)
                     != (y.virtual_sol - y.real_sol, y.virtual_tokens - y.real_tokens)):
                 path_reasons.append('inconsistent_reserve_offsets')
