@@ -4,6 +4,10 @@ import unittest
 from suite.cross_track import (
     cliffs_delta,
     compute_cross_track_metrics,
+    get_pbs_proceeds_sol,
+    get_total_sell_proceeds_sol,
+    has_prior_buyer_selling,
+    has_secondary_selling,
     is_persistent,
     load_track1_launches,
     load_track2_launches,
@@ -54,7 +58,7 @@ class CrossTrackTests(unittest.TestCase):
         t1 = load_track1_launches()
         t2 = load_track2_launches()
         self.assertEqual(len(t1), 103, "Track 1 benchmark must contain exactly 103 comparable launches")
-        self.assertEqual(len(t2), 84, "Track 2 recovered active cohort must contain exactly 84 launches")
+        self.assertEqual(len(t2), 87, "Track 2 recovered active cohort must contain exactly 87 launches")
 
         # Verify batch allocations in Track 1
         b_t1 = [x['batch'] for x in t1]
@@ -64,9 +68,9 @@ class CrossTrackTests(unittest.TestCase):
 
         # Verify batch allocations in Track 2
         b_t2 = [x['batch'] for x in t2]
-        self.assertEqual(b_t2.count('batch-100-01'), 22)
-        self.assertEqual(b_t2.count('batch-100-02'), 55)
-        self.assertEqual(b_t2.count('batch-100-03'), 7)
+        self.assertEqual(b_t2.count('batch-100-01'), 23)
+        self.assertEqual(b_t2.count('batch-100-02'), 56)
+        self.assertEqual(b_t2.count('batch-100-03'), 8)
 
     def test_selection_bias_empirical_findings(self):
         metrics = compute_cross_track_metrics()
@@ -107,6 +111,62 @@ class CrossTrackTests(unittest.TestCase):
         mints2 = {x['mint'] for x in t2}
         intersection = mints1.intersection(mints2)
         self.assertEqual(len(intersection), 0, "Track 1 and Track 2 mints must be strictly mutually exclusive")
+
+    def test_cross_track_keeps_pbs_distinct_from_total_sells(self):
+        """Verify that Prior-Buyer Selling is strictly distinguished from total secondary sells."""
+        # 1. Synthetic case: Launch with secondary sell by non-prior buyer (e.g. creator or airdrop)
+        synthetic_launch = {
+            'f60': {
+                'total': {
+                    'sells': 5,
+                    'sell_lamports': 10_000_000_000,
+                },
+                'repeat': {
+                    'prior_buyer_sell': {
+                        'instructions': 0,
+                        'lamports': 0,
+                    }
+                }
+            }
+        }
+        self.assertFalse(has_prior_buyer_selling(synthetic_launch, 'f60'))
+        self.assertEqual(get_pbs_proceeds_sol(synthetic_launch, 'f60'), 0.0)
+        self.assertTrue(has_secondary_selling(synthetic_launch, 'f60'))
+        self.assertEqual(get_total_sell_proceeds_sol(synthetic_launch, 'f60'), 10.0)
+
+        # 2. Synthetic case: Launch with prior buyer selling only
+        synthetic_pbs = {
+            'f60': {
+                'total': {
+                    'sells': 3,
+                    'sell_lamports': 4_000_000_000,
+                    'repeat': {
+                        'prior_buyer_sell': {
+                            'instructions': 2,
+                            'lamports': 3_000_000_000,
+                        }
+                    }
+                }
+            }
+        }
+        self.assertTrue(has_prior_buyer_selling(synthetic_pbs, 'f60'))
+        self.assertEqual(get_pbs_proceeds_sol(synthetic_pbs, 'f60'), 3.0)
+        self.assertTrue(has_secondary_selling(synthetic_pbs, 'f60'))
+        self.assertEqual(get_total_sell_proceeds_sol(synthetic_pbs, 'f60'), 4.0)
+
+        # 3. Empirical check: compute_cross_track_metrics exposes separate keys with correct accounting
+        metrics = compute_cross_track_metrics()
+        self.assertIn('pbs', metrics)
+        self.assertIn('total_sells', metrics)
+        self.assertIn('pbs_proceeds_sol', metrics['features'])
+        self.assertIn('total_sell_proceeds_sol', metrics['features'])
+
+        # Total sells volume must be >= PBS proceeds across cohorts
+        pbs_med_t2 = metrics['features']['pbs_proceeds_sol']['t2']['median']
+        tot_med_t2 = metrics['features']['total_sell_proceeds_sol']['t2']['median']
+        self.assertGreater(tot_med_t2, pbs_med_t2)
+        self.assertAlmostEqual(pbs_med_t2, 11.20, delta=0.5)
+        self.assertAlmostEqual(tot_med_t2, 20.25, delta=0.5)
 
 
 if __name__ == '__main__':

@@ -212,16 +212,16 @@ An independent audit of the Track 2 recovery pipeline, coverage inventory, and t
   - Verified that fee sweeps (`sweep_creator_fee`, `distribute_creator_fees`) maintain virtual reserve continuity without corrupted reserve jumps (`handling = 'continuous_proved'`).
   - Verified that migrations (`CompleteEvent`, `migrate_v2`, `CompletePumpAmmMigrationEvent`, Raydium CPMM) strictly terminate the curve epoch (`handling = 'epoch_break_discontinuous'`) and refuse to bridge unmodeled prices without pool-scope evidence.
   - Verified that original batch SQLite databases (`batch-100-01`, `batch-100-02`, `batch-100-03`) remain **strictly immutable**. Recovered records are saved into isolated storage (`work/token-research-suite/research/recovered_piecewise.sqlite`).
-- **Offline Recovery Actuals Across All 100 Partials:**
-  - **84 out of 100 partial launches (84.00%) are fully recovered** with verified behavior at age 30s and 60s, AND valid outcomes across all 4 horizons:
-    - `batch-100-01`: 22 recovered out of 28 partials (78.57%)
-    - `batch-100-02`: 55 recovered out of 62 partials (88.71%)
-    - `batch-100-03`: 7 recovered out of 10 partials (70.00%)
-  - **86 launches** have verified behavior coverage; **97 launches** have all 4 outcomes verified.
-  - Exactly **16 launches remain partial or unavailable**: 4 migrations (require pool scope), 7 page caps (require provider pagination > 800 txs), and 5 early modifying barriers.
+- **Offline Recovery Actuals Across All 100 Partials (Defect-Corrected Pass):**
+  - **87 out of 100 partial launches (87.00%) are fully recovered** with verified behavior at age 30s and 60s, AND valid outcomes across all 4 horizons:
+    - `batch-100-01`: 23 recovered out of 28 partials (82.14%)
+    - `batch-100-02`: 56 recovered out of 62 partials (90.32%)
+    - `batch-100-03`: 8 recovered out of 10 partials (80.00%)
+  - **93 launches** have verified behavior coverage; **87 launches** have all 4 outcomes verified.
+  - Exactly **13 launches remain partial or unavailable**: 4 migrations (require pool scope), 7 page caps (require provider pagination > 800 txs), and 2 early modifying barriers.
 - **Independent Test Suite (`tests/test_piecewise_recovery.py`):**
-  - Verified all 7 dedicated tests pass: PumpSwap migrations, Raydium migrations, fee sweeps, lens invariance, sibling Pump trades, duplicated scope deduplication, and corrupted transition fail-closed behavior.
-  - Full test suite passes: **104 tests in 7.8s with 0 errors**.
+  - Verified all 11 dedicated tests pass: PumpSwap migrations, Raydium migrations, fee sweeps, lens invariance, sibling Pump trades, duplicated scope deduplication, corrupted transition fail-closed behavior, page cap outcome failure at 210/240s, creation anchor preservation with curve account extension, Pump v3 fee accounting with ALT resolution, and post-barrier unanchored/unknown epoch rejection.
+  - Full test suite passes: **115 tests in 7.4s with 0 errors**.
 - **Track 1 Decoupling & Isolation:**
   - Verified that Track 1 ($N = 103$ comparable benchmark) remains completely frozen and is NOT pooled or mixed with Track 2 recovered launches.
 - **Track 3 Specification Audit (`docs/research/research-track-3-specification.md`):**
@@ -234,27 +234,29 @@ An independent audit of the Track 2 recovery pipeline, coverage inventory, and t
 
 An independent audit of the cross-track empirical comparison and the formal research backlog verified:
 - **Reproducible Extraction & Track Isolation (`suite/cross_track.py`):**
-  - Confirmed that Track 1 Standard Benchmark ($N = 103$ comparable launches across Batches 1, 2, and 3) and Track 2 Recovered Cohort ($N = 84$ fully recovered launches from 100 partials) are strictly mutually exclusive ($N_1 \cap N_2 = \emptyset$).
+  - Confirmed that Track 1 Standard Benchmark ($N = 103$ comparable launches across Batches 1, 2, and 3) and Track 2 Recovered Cohort ($N = 87$ fully recovered launches from 100 partials) are strictly mutually exclusive ($N_1 \cap N_2 = \emptyset$).
   - Verified that raw databases (`batch-100-*/pipeline.sqlite` and `recovered_piecewise.sqlite`) were accessed strictly read-only, preserving immutability.
 - **Empirical Statistics & Selection Bias Verification (`docs/research/research-cross-track-comparison.md`):**
-  - **Inactivity Disparity**: Re-computed zero-trade inactivity rate at age 60s: Track 1 = 39.81% (41 of 103) vs Track 2 = 0.00% (0 of 84; $\chi^2 = 42.17, p < 10^{-10}$).
-  - **Volume Disparity**: Re-computed trades at age 60s: Track 1 median = 1.0 (mean: 4.96) vs Track 2 median = 67.5 (mean: 142.36, max: 691; Cliff's $\delta = +0.796, z = -9.351, p < 10^{-20}$).
-  - **Liquidity Extraction**: Re-computed prior-buyer selling: Track 1 = 40.78% (42 of 103) vs Track 2 = 98.81% (83 of 84; $\chi^2 = 72.88, p < 10^{-16}$). Gross sell proceeds: Track 1 median = 0.00 SOL vs Track 2 median = 21.32 SOL (mean: 24.27 SOL; Cliff's $\delta = +0.813, z = -9.555, p < 10^{-20}$).
-  - **Creator Dumping**: Re-computed creator selling rate: Track 1 = 9.71% (10 of 103) vs Track 2 = 67.86% (57 of 84; $\chi^2 = 68.14, p < 10^{-15}$). Net creator lamports: Track 1 mean = $+0.117\text{ SOL}$ vs Track 2 mean = $-1.066\text{ SOL}$ (Cliff's $\delta = -0.597, z = +7.016, p = 2.28 \times 10^{-12}$).
-- **Falsification of the "Persistent Flow" Thesis:**
-  - In Track 2 ($N_{\text{pers}} = 19$, 22.62%), persistent flow is followed by catastrophic price collapse:
-    - Age 60s +60s: Persistent Mean **$-2,768.81\text{ bps}$** (Median $-65.40\text{ bps}$) vs Baseline Mean $-253.23\text{ bps}$.
-    - Age 60s +180s: Persistent Mean **$-3,878.60\text{ bps}$** and Median **$-6,304.54\text{ bps}$** ($-63.05\%$ loss) vs Baseline Mean $-290.30\text{ bps}$.
+  - **Inactivity Disparity**: Re-computed zero-trade inactivity rate at age 60s: Track 1 = 39.81% (41 of 103) vs Track 2 = 0.00% (0 of 87; $\chi^2 = 44.52, p < 10^{-10}$).
+  - **Volume Disparity**: Re-computed trades at age 60s: Track 1 median = 1.0 (mean: 4.96) vs Track 2 median = 64.0 (mean: 130.92, max: 691; Cliff's $\delta = +0.801, z = -9.434, p < 10^{-20}$).
+  - **Prior-Buyer Selling (PBS) vs Total Sells Distinction**:
+    - Prior-Buyer Selling (PBS Rate): Track 1 = 40.78% (42 of 103) vs Track 2 = 98.85% (86 of 87; $\chi^2 = 74.84, p < 10^{-16}$). PBS proceeds: Track 1 median = 0.00 SOL vs Track 2 median = 11.20 SOL (mean: 15.89 SOL; Cliff's $\delta = +0.802, z = -9.450, p < 10^{-20}$).
+    - Gross Total Sells: Track 1 median = 0.00 SOL (mean: 0.97 SOL) vs Track 2 median = 20.25 SOL (mean: 23.25 SOL; Cliff's $\delta = +0.818, z = -9.631, p < 10^{-20}$).
+  - **Creator Selling & Outflows**: Re-computed creator selling rate: Track 1 = 9.71% (10 of 103) vs Track 2 = 66.67% (58 of 87; $\chi^2 = 68.61, p < 10^{-15}$). Net creator lamports: Track 1 mean = $+0.117\text{ SOL}$ vs Track 2 mean = $-0.960\text{ SOL}$ (Cliff's $\delta = -0.566, z = +6.711, p = 1.91 \times 10^{-11}$).
+- **Empirical Association with Persistent Flow:**
+  - In Track 2 ($N_{\text{pers}} = 16$, 18.39%), persistent flow is followed by negative returns:
+    - Age 60s +60s: Persistent Mean **$-3,351.80\text{ bps}$** (Median $-1,128.40\text{ bps}$) vs Baseline Mean $-239.03\text{ bps}$.
+    - Age 60s +180s: Persistent Mean **$-4,306.95\text{ bps}$** and Median **$-5,888.15\text{ bps}$** ($-58.88\%$ return) vs Baseline Mean $-279.70\text{ bps}$.
   - Verified across all three batches in Track 2: persistent flow yields negative average returns at both +60s and +180s in Batch 1, Batch 2, and Batch 3.
-  - Confirmed the methodological conclusion: survivorship bias in Track 1 caused earlier analyses to misinterpret low-volume drift as predictive signal; in the active market, persistent flow serves as exit liquidity for creators and prior buyers.
+  - Confirmed the methodological conclusion: survivorship bias in Track 1 caused earlier analyses to misinterpret low-volume drift as predictive signal; in the active market, persistent flow co-occurs with elevated secondary selling proceeds and subsequent price declines.
 - **Formal Research Backlog Verification (`docs/research/research-backlog.md`):**
   - Audited backlog formulation for deferred workstreams:
     1. **BL-01 (Track 3 Prospective Shadow Engine)**: 0 provider credits; mock socket test fixtures and arrival jitter emulation.
     2. **BL-02 (Deepen Track 2 Post-Graduation AMM Analysis)**: 0 provider credits; saved raw histories for 4 migrated tokens and future graduates.
     3. **BL-03 (Next Live Allocation Proposal toward Gate 3)**: Budgeted cap required; subject to explicit user authorization and pre-registered hypotheses.
 - **Automated Test Suite Verification:**
-  - Verified 6 dedicated tests in `tests/test_cross_track.py` passing: stats math, Cliff's delta / Mann-Whitney, cohort counts, selection bias findings, persistent flow reversal, and track isolation.
-  - Verified full test suite passing: **110 tests in 7.5s with 0 errors**.
+  - Verified 7 dedicated tests in `tests/test_cross_track.py` passing: stats math, Cliff's delta / Mann-Whitney, cohort counts, selection bias findings, persistent flow reversal, track isolation, and PBS vs total sells distinction.
+  - Verified full test suite passing: **115 tests in 7.4s with 0 errors**.
 - **Dashboard & Report Routing Verification:**
   - Audited cumulative results dashboard (`/results?batch=cumulative`) and confirmed live rendering of the cross-track comparison table and selection bias findings.
   - Verified report routing in `Handler.route()` for `/reports/cross-track-comparison` and `/reports/research-backlog`.

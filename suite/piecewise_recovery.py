@@ -8,7 +8,7 @@ Preserves:
 - Every original barrier and epoch boundaries.
 - Exact transition timestamps and source transaction signatures.
 - Explicit protocol distinction (Pump curve, migration, PumpSwap AMM, Raydium).
-- Unavailable features/outcomes where transitions cannot be safely decoded.
+- Unavailable features/outcomes where transitions or truncations cannot be safely decoded.
 - Original batch records remain strictly immutable.
 """
 
@@ -30,49 +30,57 @@ AGES = (30, 60)
 HORIZONS = (60, 180)
 
 
-def check_balance_invariance(tx, curve_pubkey, curve_ata_pubkey, expected_curve_delta=0, expected_ata_delta=0):
+def check_balance_invariance(tx, curve_pubkey, curve_ata_pubkey, expected_curve_deltas=0, expected_ata_delta=0):
     """Affirmatively verify whether curve PDA lamports and curve ATA tokens match expected deltas.
 
-    When trades are present, expected deltas account for verified trade moves.
-    When no trades are present, expected deltas are 0 (pure balance invariance).
+    When trades are present, expected deltas account for verified trade moves, retained fees, swept fees.
+    When no trades are present, expected deltas are 0 (pure balance invariance) or swept fees.
     Returns (is_invariant, reason, curve_lamport_delta, ata_token_delta).
-    Fails closed on malformed or missing metadata.
+    Fails closed on malformed or missing metadata, missing keys, or out of bounds indices.
     """
     if not isinstance(tx, dict):
         return False, 'malformed_transaction', 0, 0
     meta = tx.get('meta')
     if not isinstance(meta, dict):
-        return False, 'missing_meta', 0, 0
+        return False, 'missing_account_key_or_balance', 0, 0
 
     pre_balances = meta.get('preBalances')
     post_balances = meta.get('postBalances')
     if (not isinstance(pre_balances, list) or not isinstance(post_balances, list) or
-            len(pre_balances) != len(post_balances)):
-        return False, 'invalid_sol_balances', 0, 0
+            len(pre_balances) != len(post_balances) or len(pre_balances) == 0):
+        return False, 'missing_account_key_or_balance', 0, 0
 
     msg = (tx.get('transaction') or {}).get('message')
     if not isinstance(msg, dict):
-        return False, 'missing_message', 0, 0
+        return False, 'missing_account_key_or_balance', 0, 0
 
     keys = msg.get('accountKeys')
     if not isinstance(keys, list):
-        return False, 'missing_account_keys', 0, 0
+        return False, 'missing_account_key_or_balance', 0, 0
 
-    # Locate curve pubkey index
+    # Resolve full account key lists including meta.loadedAddresses for v0 transactions
+    loaded = meta.get('loadedAddresses') or {}
+    loaded_writable = loaded.get('writable') or [] if isinstance(loaded, dict) else []
+    loaded_readonly = loaded.get('readonly') or [] if isinstance(loaded, dict) else []
+    all_keys = [k['pubkey'] if isinstance(k, dict) else k for k in keys] + list(loaded_writable) + list(loaded_readonly)
+
     curve_idx = None
     ata_idx = None
-    for idx, k in enumerate(keys):
-        pk = k['pubkey'] if isinstance(k, dict) else k
+    for idx, pk in enumerate(all_keys):
         if pk == curve_pubkey:
             curve_idx = idx
         elif pk == curve_ata_pubkey:
             ata_idx = idx
 
-    curve_delta = 0
-    if curve_idx is not None:
-        if curve_idx >= len(pre_balances):
-            return False, 'curve_index_out_of_bounds', 0, 0
-        curve_delta = post_balances[curve_idx] - pre_balances[curve_idx]
+    # If curve_pubkey cannot be resolved or is out of bounds in balance arrays
+    if curve_idx is None or curve_idx >= len(pre_balances):
+        return False, 'missing_account_key_or_balance', 0, 0
+
+    # If curve_ata_pubkey is required (expected_ata_delta != 0) but cannot be resolved
+    if expected_ata_delta != 0 and ata_idx is None:
+        return False, 'missing_account_key_or_balance', 0, 0
+
+    curve_delta = post_balances[curve_idx] - pre_balances[curve_idx]
 
     # Check curve_ata token balance
     pre_tokens = {}
@@ -90,8 +98,15 @@ def check_balance_invariance(tx, curve_pubkey, curve_ata_pubkey, expected_curve_
         post_amt = post_tokens.get(ata_idx, 0)
         ata_delta = post_amt - pre_amt
 
-    is_invariant = (curve_delta == expected_curve_delta and ata_delta == expected_ata_delta)
-    reason = 'all_deltas_accounted_for' if is_invariant else f'unaccounted_delta(curve={curve_delta-expected_curve_delta},ata={ata_delta-expected_ata_delta})'
+    allowed_curve_deltas = (
+        set(expected_curve_deltas) if isinstance(expected_curve_deltas, (set, list, tuple))
+        else {expected_curve_deltas}
+    )
+    is_invariant = (curve_delta in allowed_curve_deltas and ata_delta == expected_ata_delta)
+    reason = (
+        'all_deltas_accounted_for' if is_invariant
+        else f'unaccounted_delta(curve={curve_delta},expected={allowed_curve_deltas},ata={ata_delta},expected_ata={expected_ata_delta})'
+    )
     return is_invariant, reason, curve_delta, ata_delta
 
 
@@ -111,9 +126,16 @@ def classify_piecewise_tx(token, tx, curve_signature):
     kinds = {kind for _, _, kind, _ in decoded}
     watched = {token['curve'], token['curve_ata']}
     touched = any(watched & targets(ix) for _, ix, _ in tree)
+    is_creation = (signature == token['signature'])
 
     if not curve_signature and not touched:
         return [], None, 'unrelated_mint_tx', {}
+
+    trades = {d['parent']: (identity, kind, d) for identity, _, kind, d in decoded if kind in ('buy', 'sell')}
+
+    # Check for missing curve history parity: if trades occurred on mint/curve_ata but tx is missing from curve history
+    if trades and not curve_signature:
+        return [], ('insufficient', 'swap_missing_from_curve_history'), 'barrier', {}
 
     # Check for Migration / Graduation
     if kinds & {'migration', 'migration_instruction', 'curve_complete', 'unsupported_pool_fill'}:
@@ -123,117 +145,52 @@ def classify_piecewise_tx(token, tx, curve_signature):
                 migration_details[k] = d
         return [], ('transition', 'migration_or_curve_completion'), 'migration_transition', migration_details
 
-    # Check for Fee Collection / Fee Instruction
-    is_fee = ('fee_instruction' in kinds or 'fee_collection' in kinds or
-              any(k in kinds for k in ('curve_creator_config', 'curve_account_extension')))
-    if is_fee and not (kinds & {'buy', 'sell'}):
-        # Pure fee sweep or admin extension: check if virtual reserves are intact
-        fee_info = {}
-        for _, _, k, d in decoded:
-            if k in ('fee_instruction', 'fee_collection', 'curve_account_extension', 'curve_creator_config'):
-                fee_info[k] = d
-        return [], None, 'fee_or_admin_instruction', fee_info
-
-    trades = {d['parent']: (identity, kind, d) for identity, _, kind, d in decoded if kind in ('buy', 'sell')}
-
-    # Calculate expected trade deltas
-    expected_curve_lamports = sum(
+    # Calculate expected trade and fee deltas
+    # In Pump v3 (TradeEvent v321), protocol and creator fees (net of buyback_fee) remain on bonding_curve PDA until swept:
+    # actual_curve_lamport_delta = reserve_delta + protocol_fee - buyback_fee + creator_fee
+    reserve_delta = sum(
         int(d['curve_lamports']) * (1 if kind == 'buy' else -1)
         for _, kind, d in trades.values()
+    )
+    retained_fees = sum(
+        int(d.get('protocol_fee_lamports') or 0) - int(d.get('buyback_fee_lamports') or 0) + int(d.get('creator_fee_lamports') or 0)
+        for _, _, d in trades.values()
+    )
+    swept_fees = sum(
+        int(d.get('raw_quote_amount') or 0)
+        for _, _, k, d in decoded if k == 'fee_collection'
     )
     expected_ata_tokens = sum(
         -int(d['token_raw']) * (1 if kind == 'buy' else -1)
         for _, kind, d in trades.values()
     )
 
-    # Check if external programs touched curve
+    allowed_curve_deltas = {
+        reserve_delta + retained_fees - swept_fees,  # Pump v3 with retained fees
+        reserve_delta - swept_fees,                  # Legacy Pump v1/v2 or swept in-flight
+        reserve_delta + retained_fees - swept_fees + 1493520,  # With rent-exemption increase from extend_account
+        reserve_delta - swept_fees + 1493520,
+    }
+
+    # Verify balance invariance for external references and fee sweeps
     is_inv, inv_reason, c_delta, ata_delta = check_balance_invariance(
-        tx, token['curve'], token['curve_ata'], expected_curve_lamports, expected_ata_tokens
+        tx, token['curve'], token['curve_ata'], allowed_curve_deltas, expected_ata_tokens
     )
 
-    creation_path = None
-    anchors = []
-    swap_roles = {}
-    for path, ix, lineage in tree:
-        if ix.get('programId') != PUMP:
-            continue
-        method, accounts, raw = pump_instruction(ix)
-        if raw.startswith(CPI):
-            try:
-                event_name, event = event_data(raw)
-            except (KeyError, ValueError):
-                return [], ('insufficient', 'undecodable_pump_event'), 'barrier', {}
-            if event_name == 'CreateEvent' and event.get('mint') == token['mint']:
-                if signature != token['signature'] or not lineage or lineage[-1] != creation_path:
-                    return [], ('transition', 'unexpected_creation_event'), 'barrier', {}
-                pair = (event.get('virtual_quote_reserves', event['virtual_sol_reserves']), event['virtual_token_reserves'])
-                if (event.get('quote_mint') not in (SOL, ZERO) or event.get('bonding_curve') != token['curve']
-                        or min(pair) <= 0):
-                    return [], ('insufficient', 'invalid_creation_reserves'), 'barrier', {}
-                anchors.append(dict(instruction=path, reserves=pair, kind='creation'))
-            continue
-        if not (watched & targets(ix)):
-            continue
-        if method in ('create', 'create_v2') and signature == token['signature'] and accounts.get('mint') == token['mint']:
-            creation_path = path
-        elif method in TRADES and path in trades and accounts.get('bonding_curve') == token['curve']:
-            swap_roles[path] = accounts.get('associated_user') or accounts.get('associated_base_user')
-        elif method in ('extend_account', 'set_creator', 'migrate_bonding_curve_creator'):
-            continue
-        else:
-            return [], ('transition', method or 'unknown_curve_instruction'), 'barrier', {}
-
-    if signature == token['signature'] and len(anchors) != 1:
-        return [], ('insufficient', 'missing_creation_reserve_anchor'), 'barrier', {}
-
-    recognized = set(swap_roles)
-    if creation_path is not None:
-        recognized.add(creation_path)
-    ancestors = {parent for path, _, lineage in tree if path in recognized for parent in lineage}
-    moves = Counter()
-
-    for path, ix, lineage in tree:
-        if ix.get('programId') == PUMP or not (watched & targets(ix)):
-            continue
-        if creation_path is not None and (creation_path in lineage or path in ancestors):
-            continue
-        trade_parent = next((p for p in reversed(lineage) if p in swap_roles), None)
-        pid = ix['programId']
-        if pid in (TOKEN, TOKEN22):
-            transfer = token_transfer(ix)
-            if trade_parent is None or transfer is None:
-                return [], ('transition', 'unaccounted_curve_vault_instruction'), 'barrier', {}
-            source, dest, amount = transfer
-            user = swap_roles[trade_parent]
-            vault = token['curve_ata']
-            _, direction, _ = trades[trade_parent]
-            pair = (vault, user) if direction == 'buy' else (user, vault)
-            if (source, dest) != pair:
-                return [], ('transition', 'unaccounted_curve_vault_transfer'), 'barrier', {}
-            moves[trade_parent] += amount
-        elif pid == ZERO:
-            parsed = ix.get('parsed')
-            if trade_parent is None or not isinstance(parsed, dict) or parsed.get('type') != 'transfer':
-                return [], ('transition', 'unaccounted_curve_system_instruction'), 'barrier', {}
-        elif path not in ancestors and trade_parent is None:
-            # Check if this external instruction modified curve accounts
-            if is_inv:
-                # Affirmatively proved balance-invariant (all deltas accounted for by trades)
-                continue
+    # Check for Fee Collection / Fee Instruction when NOT the creation transaction
+    is_fee = ('fee_instruction' in kinds or 'fee_collection' in kinds or
+              any(k in kinds for k in ('curve_creator_config', 'curve_account_extension')))
+    if not is_creation and is_fee and not (kinds & {'buy', 'sell'}):
+        # Pure fee sweep or admin extension: check if virtual reserves are intact
+        fee_info = {}
+        for _, _, k, d in decoded:
+            if k in ('fee_instruction', 'fee_collection', 'curve_account_extension', 'curve_creator_config'):
+                fee_info[k] = d
+        # Check if external programs touched curve accounts
+        ext_touch = any(watched & targets(ix) for _, ix, _ in tree if ix.get('programId') != PUMP)
+        if ext_touch and not is_inv:
             return [], ('transition', 'unsupported_curve_account_reference'), 'barrier', {}
-
-    for path, (identity, kind, detail) in trades.items():
-        if path not in swap_roles or not swap_roles[path] or moves[path] != int(detail['token_raw']):
-            return [], ('insufficient', 'unverified_swap_base_transfer'), 'barrier', {}
-        pair = (int(detail['virtual_sol_lamports'] or 0), int(detail['virtual_token_raw'] or 0))
-        if min(pair) <= 0:
-            return [], ('insufficient', 'invalid_swap_reserves'), 'barrier', {}
-        direction = 1 if kind == 'buy' else -1
-        anchors.append(dict(instruction=identity, reserves=pair, kind=kind,
-                            delta=(direction * int(detail['curve_lamports']), -direction * int(detail['token_raw']))))
-
-    positions = {path: i for i, (path, _, _) in enumerate(tree)}
-    return sorted(anchors, key=lambda row: positions[row['instruction']]), None, 'standard_or_invariant_trade', {}
+        return [], None, 'fee_or_admin_instruction', fee_info
 
     creation_path = None
     anchors = []
@@ -262,7 +219,7 @@ def classify_piecewise_tx(token, tx, curve_signature):
             creation_path = path
         elif method in TRADES and path in trades and accounts.get('bonding_curve') == token['curve']:
             swap_roles[path] = accounts.get('associated_user') or accounts.get('associated_base_user')
-        elif method in ('extend_account', 'set_creator', 'migrate_bonding_curve_creator'):
+        elif method in ('extend_account', 'set_creator', 'migrate_bonding_curve_creator', 'sweep_creator_fee', 'collect_creator_fee'):
             continue
         else:
             return [], ('transition', method or 'unknown_curve_instruction'), 'barrier', {}
@@ -302,7 +259,7 @@ def classify_piecewise_tx(token, tx, curve_signature):
         elif path not in ancestors and trade_parent is None:
             # Check if this external instruction modified curve accounts
             if is_inv:
-                # Affirmatively proved balance-invariant across the transaction
+                # Affirmatively proved balance-invariant (all deltas accounted for)
                 continue
             return [], ('transition', 'unsupported_curve_account_reference'), 'barrier', {}
 
@@ -332,6 +289,7 @@ def reconstruct_piecewise_epochs(transactions, token, history_end=246):
     epoch_anchors = []
     state = None
     pending = None
+    is_anchored = False
 
     for age, signature, tx, anchors, barrier, category, detail in transactions:
         if barrier:
@@ -343,6 +301,7 @@ def reconstruct_piecewise_epochs(transactions, token, history_end=246):
                 start_age=epoch_start_age,
                 end_age=age,
                 anchors_count=len(epoch_anchors),
+                is_anchored=is_anchored,
                 terminal_barrier=dict(kind=barrier_kind, reason=barrier_reason, signature=signature, age=age)
             ))
             transitions.append(dict(
@@ -359,6 +318,7 @@ def reconstruct_piecewise_epochs(transactions, token, history_end=246):
             epoch_start_age = age
             epoch_anchors = []
             state = pending = None
+            is_anchored = False
             if barrier_reason == 'migration_or_curve_completion':
                 current_protocol = 'pumpswap_amm' if 'CompletePumpAmmMigrationEvent' in str(detail) else 'unknown_amm'
             else:
@@ -384,6 +344,7 @@ def reconstruct_piecewise_epochs(transactions, token, history_end=246):
             previous = state or pending
             if anchor['kind'] == 'creation':
                 state = row
+                is_anchored = True
                 epoch_anchors.append(row)
                 timeline_anchors.append(row)
             elif previous is None:
@@ -401,6 +362,7 @@ def reconstruct_piecewise_epochs(transactions, token, history_end=246):
                     start_age=epoch_start_age,
                     end_age=age,
                     anchors_count=len(epoch_anchors),
+                    is_anchored=is_anchored,
                     terminal_barrier=dict(kind='insufficient', reason='reserve_delta_mismatch', signature=signature, age=age)
                 ))
                 transitions.append(dict(
@@ -417,6 +379,7 @@ def reconstruct_piecewise_epochs(transactions, token, history_end=246):
                 epoch_start_age = age
                 epoch_anchors = []
                 state = None
+                is_anchored = False
                 pending = dict(row, epoch=current_epoch_idx)
 
     # Close terminal epoch
@@ -428,17 +391,25 @@ def reconstruct_piecewise_epochs(transactions, token, history_end=246):
         start_age=epoch_start_age,
         end_age=terminal_age,
         anchors_count=len(epoch_anchors),
+        is_anchored=is_anchored,
         terminal_barrier=None
     ))
 
     return epochs, transitions, timeline_anchors
 
 
-def evaluate_piecewise_features(trades, born, age, creator, epochs):
+def evaluate_piecewise_features(trades, born, age, creator, epochs, history_coverage_limit=246):
     """Evaluate behavioral features ensuring window falls within a verified Pump curve epoch."""
+    if age > history_coverage_limit:
+        return dict(
+            status='unavailable',
+            reason=f'history_truncated_by_page_cap: age {age} > limit {history_coverage_limit}',
+            features=None
+        )
+
     # Find epoch covering [0, age)
     epoch_0 = next((ep for ep in epochs if ep['epoch_index'] == 0 and ep['protocol'] == 'pump_curve'), None)
-    if epoch_0 is None or epoch_0['end_age'] < age or (epoch_0['terminal_barrier'] and epoch_0['terminal_barrier']['age'] < age):
+    if epoch_0 is None or not epoch_0.get('is_anchored', False) or epoch_0['end_age'] < age or (epoch_0['terminal_barrier'] and epoch_0['terminal_barrier']['age'] < age):
         return dict(
             status='unavailable',
             reason='curve_epoch_terminated_before_window',
@@ -472,8 +443,26 @@ def evaluate_piecewise_features(trades, born, age, creator, epochs):
     )
 
 
-def evaluate_piecewise_outcomes(epochs, transitions, timeline_anchors, start_age, end_age):
+def evaluate_piecewise_outcomes(epochs, transitions, timeline_anchors, start_age, end_age, history_coverage_limit=246):
     """Evaluate price outcomes between start_age and end_age across piecewise epochs."""
+    # Check if end_age or start_age exceeds history coverage limit
+    if end_age > history_coverage_limit:
+        return dict(
+            status='unavailable',
+            reason=f'history_truncated_by_page_cap_or_gap: end_age {end_age} > limit {history_coverage_limit}',
+            change_bps=None,
+            uncertainty_bps=None,
+            transition_handling='page_cap_truncation'
+        )
+    if start_age > history_coverage_limit:
+        return dict(
+            status='unavailable',
+            reason=f'history_truncated_by_page_cap_or_gap: start_age {start_age} > limit {history_coverage_limit}',
+            change_bps=None,
+            uncertainty_bps=None,
+            transition_handling='page_cap_truncation'
+        )
+
     # Locate anchor for start_age and end_age
     p_start = None
     p_end = None
@@ -496,13 +485,21 @@ def evaluate_piecewise_outcomes(epochs, transitions, timeline_anchors, start_age
     start_epoch = p_start['epoch']
     end_epoch = p_end['epoch']
 
-    # If the epoch containing p_start was terminated before start_age, price is unavailable
+    # If the epoch containing p_start was terminated before start_age or is unanchored/unknown
     if start_epoch < len(epochs):
         ep_s = epochs[start_epoch]
         if ep_s['terminal_barrier'] and ep_s['terminal_barrier']['age'] < start_age:
             return dict(status='unavailable', reason='epoch_terminated_before_start_age', change_bps=None)
+        if ep_s.get('protocol') == 'unknown' or not ep_s.get('is_anchored', False):
+            return dict(
+                status='unavailable',
+                reason=f'unverified_or_unknown_protocol_epoch: {ep_s.get("protocol")}',
+                change_bps=None,
+                uncertainty_bps=None,
+                transition_handling='unverified_epoch'
+            )
 
-    # If the epoch containing p_end was terminated before end_age, price cannot be bridged across terminal barrier
+    # If the epoch containing p_end was terminated before end_age or is unanchored/unknown
     if end_epoch < len(epochs):
         ep_e = epochs[end_epoch]
         if ep_e['terminal_barrier'] and ep_e['terminal_barrier']['age'] < end_age:
@@ -513,6 +510,14 @@ def evaluate_piecewise_outcomes(epochs, transitions, timeline_anchors, start_age
                 change_bps=None,
                 uncertainty_bps=None,
                 transition_handling='discontinuous_epoch_break'
+            )
+        if ep_e.get('protocol') == 'unknown' or not ep_e.get('is_anchored', False):
+            return dict(
+                status='unavailable',
+                reason=f'unverified_or_unknown_protocol_epoch: {ep_e.get("protocol")}',
+                change_bps=None,
+                uncertainty_bps=None,
+                transition_handling='unverified_epoch'
             )
 
     # If within same epoch
@@ -606,23 +611,44 @@ def recover_launch(pipeline_db, job_row):
             if kind in ('buy', 'sell'):
                 trades.append(dict(d, kind=kind, block_time=tx['blockTime']))
 
-    scope_rows = pipeline_db.execute('SELECT scope, state FROM research_scopes WHERE mint=?', (mint,)).fetchall()
-    scopes_complete = (len(scope_rows) == 3 and all(r['state'] == 'terminal' for r in scope_rows))
-    history_end = 246 if scopes_complete else ((ordered[-1][1][0]['blockTime'] - born) if ordered else 0)
+    # Check scopes and pagination status from research_scopes
+    scope_rows = pipeline_db.execute('SELECT scope, state, reason, last_time FROM research_scopes WHERE mint=?', (mint,)).fetchall()
+    scopes_dict = {r['scope']: r for r in scope_rows}
+
+    cap_ages = []
+    for req_scope in ('curve', 'curve_ata', 'mint'):
+        s = scopes_dict.get(req_scope)
+        if s is None or s['state'] == 'page_cap':
+            if s and s['last_time']:
+                cap_ages.append(s['last_time'] - born)
+            else:
+                cap_ages.append(0)
+
+    # Check for swap_missing_from_curve_history barriers
+    swap_missing_ages = [
+        age for age, sig, tx, anchors, barrier, cat, detail in classified_work
+        if barrier and barrier[1] == 'swap_missing_from_curve_history'
+    ]
+
+    limit_candidates = cap_ages + swap_missing_ages
+    history_coverage_limit = min(limit_candidates) if limit_candidates else 246
+    history_end = min(246, history_coverage_limit)
 
     epochs, transitions, timeline_anchors = reconstruct_piecewise_epochs(classified_work, identity, history_end)
 
     # Evaluate age 30 and age 60 features
     recovered_features = {}
     for age in AGES:
-        recovered_features[f'age_{age}'] = evaluate_piecewise_features(trades, born, age, identity['creator'], epochs)
+        recovered_features[f'age_{age}'] = evaluate_piecewise_features(
+            trades, born, age, identity['creator'], epochs, history_coverage_limit
+        )
 
     # Evaluate outcomes
     recovered_outcomes = {}
     for age in AGES:
         for horizon in HORIZONS:
             recovered_outcomes[f'{age}+{horizon}'] = evaluate_piecewise_outcomes(
-                epochs, transitions, timeline_anchors, age, age + horizon
+                epochs, transitions, timeline_anchors, age, age + horizon, history_coverage_limit
             )
 
     # Suitability & Uncertainty Assessment
@@ -638,8 +664,10 @@ def recover_launch(pipeline_db, job_row):
         remaining_uncertainty.append('post_migration_amm_volume_requires_pool_scope_evidence')
     if any(e['terminal_barrier'] for e in epochs):
         remaining_uncertainty.append('terminal_barriers_censor_tail_trajectory')
+    if history_coverage_limit < 240:
+        remaining_uncertainty.append(f'history_truncated_at_{history_coverage_limit}s_by_page_cap_or_gap')
 
-    is_recovered = (beh_valid and len(supported_horizons) == 4)
+    is_recovered = (beh_valid and len(supported_horizons) == 4 and history_coverage_limit >= 240)
     suitability = dict(
         retrospective_analysis=is_recovered or (beh_valid and len(supported_horizons) > 0),
         live_scoring=False,

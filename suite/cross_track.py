@@ -1,7 +1,7 @@
 """Cross-track empirical comparison engine.
 
 Compares the Track 1 Standard-Pump Benchmark Cohort (N = 103 comparable zero-barrier
-launches) with the Track 2 Recovered Active Cohort (N = 84 recovered launches from 100 partials).
+launches) with the Track 2 Recovered Active Cohort (N = 87 recovered launches from 100 partials).
 Strictly offline: evaluates local immutable evidence only.
 """
 from collections import Counter
@@ -137,7 +137,7 @@ def load_track1_launches(root_dir=None):
 
 
 def load_track2_launches(root_dir=None):
-    """Load all 84 fully recovered piecewise launches from recovered_piecewise.sqlite."""
+    """Load fully recovered piecewise launches (is_recovered = 1) from recovered_piecewise.sqlite."""
     base = Path(root_dir) if root_dir else ROOT / 'work/token-research-suite/research'
     db_path = base / 'recovered_piecewise.sqlite'
     launches = []
@@ -171,7 +171,7 @@ def load_track2_launches(root_dir=None):
 
 
 def is_persistent(launch, age_feat='f60'):
-    """Check whether launch satisfies the persistent flow criterion: net positive in both 30s bins."""
+    """Check whether launch satisfies persistent flow criterion: net positive in both 30s bins."""
     bins = launch[age_feat].get('bins', [])
     if len(bins) < 2:
         return False
@@ -179,10 +179,34 @@ def is_persistent(launch, age_feat='f60'):
 
 
 def has_prior_buyer_selling(launch, age_feat='f60'):
-    """Check whether launch exhibits prior-buyer selling or active secondary selling."""
+    """Check whether launch exhibits prior-buyer selling (PBS) specifically.
+    
+    Uses repeat.prior_buyer_sell metrics exclusively (distinct from any gross secondary sells).
+    """
     tot = launch[age_feat].get('total', {})
-    pbs = tot.get('repeat', {}).get('prior_buyer_sell', {})
-    return pbs.get('instructions', 0) > 0 or pbs.get('sells', 0) > 0 or tot.get('sells', 0) > 0
+    rep = tot.get('repeat') or launch[age_feat].get('repeat', {})
+    pbs = rep.get('prior_buyer_sell', {})
+    return pbs.get('instructions', 0) > 0 or pbs.get('lamports', 0) > 0
+
+
+def has_secondary_selling(launch, age_feat='f60'):
+    """Check whether launch exhibits any secondary selling (gross sells > 0)."""
+    tot = launch[age_feat].get('total', {})
+    return tot.get('sells', 0) > 0 or tot.get('sell_lamports', 0) > 0
+
+
+def get_pbs_proceeds_sol(launch, age_feat='f60'):
+    """Get gross SOL proceeds extracted by prior buyers specifically."""
+    tot = launch[age_feat].get('total', {})
+    rep = tot.get('repeat') or launch[age_feat].get('repeat', {})
+    pbs = rep.get('prior_buyer_sell', {})
+    return pbs.get('lamports', 0) / 1e9
+
+
+def get_total_sell_proceeds_sol(launch, age_feat='f60'):
+    """Get total gross sell proceeds (SOL) from all sellers."""
+    tot = launch[age_feat].get('total', {})
+    return tot.get('sell_lamports', 0) / 1e9
 
 
 def compute_cross_track_metrics(root_dir=None):
@@ -214,11 +238,16 @@ def compute_cross_track_metrics(root_dir=None):
     t1_cr_dump = sum(1 for v in t1_cr_sol if v < 0)
     t2_cr_dump = sum(1 for v in t2_cr_sol if v < 0)
 
-    # 5. Prior-buyer selling & Gross Sell proceeds (SOL)
+    # 5. Prior-buyer selling (PBS) vs Total Gross Selling
     t1_pbs_count = sum(1 for x in t1 if has_prior_buyer_selling(x, 'f60'))
     t2_pbs_count = sum(1 for x in t2 if has_prior_buyer_selling(x, 'f60'))
-    t1_sell_sol = [x['f60']['total']['sell_lamports'] / 1e9 for x in t1]
-    t2_sell_sol = [x['f60']['total']['sell_lamports'] / 1e9 for x in t2]
+    t1_pbs_sol = [get_pbs_proceeds_sol(x, 'f60') for x in t1]
+    t2_pbs_sol = [get_pbs_proceeds_sol(x, 'f60') for x in t2]
+
+    t1_total_sells_count = sum(1 for x in t1 if has_secondary_selling(x, 'f60'))
+    t2_total_sells_count = sum(1 for x in t2 if has_secondary_selling(x, 'f60'))
+    t1_total_sell_sol = [get_total_sell_proceeds_sol(x, 'f60') for x in t1]
+    t2_total_sell_sol = [get_total_sell_proceeds_sol(x, 'f60') for x in t2]
 
     # 6. Gross Buy volume (SOL)
     t1_buy_sol = [x['f60']['total']['buy_lamports'] / 1e9 for x in t1]
@@ -297,10 +326,15 @@ def compute_cross_track_metrics(root_dir=None):
             'cliff_delta': cliffs_delta(t2_cr_sol, t1_cr_sol),
             'mw_p': mann_whitney_u(t1_cr_sol, t2_cr_sol)[3],
         },
-        'sell_proceeds_sol': {
-            't1': stats(t1_sell_sol), 't2': stats(t2_sell_sol),
-            'cliff_delta': cliffs_delta(t2_sell_sol, t1_sell_sol),
-            'mw_p': mann_whitney_u(t1_sell_sol, t2_sell_sol)[3],
+        'pbs_proceeds_sol': {
+            't1': stats(t1_pbs_sol), 't2': stats(t2_pbs_sol),
+            'cliff_delta': cliffs_delta(t2_pbs_sol, t1_pbs_sol),
+            'mw_p': mann_whitney_u(t1_pbs_sol, t2_pbs_sol)[3],
+        },
+        'total_sell_proceeds_sol': {
+            't1': stats(t1_total_sell_sol), 't2': stats(t2_total_sell_sol),
+            'cliff_delta': cliffs_delta(t2_total_sell_sol, t1_total_sell_sol),
+            'mw_p': mann_whitney_u(t1_total_sell_sol, t2_total_sell_sol)[3],
         },
         'buy_volume_sol': {
             't1': stats(t1_buy_sol), 't2': stats(t2_buy_sol),
@@ -309,20 +343,37 @@ def compute_cross_track_metrics(root_dir=None):
         },
     }
 
-    # Batch breakdowns for persistent flow in Track 2
-    t2_batches = {}
+    # Stratified batch breakdowns for both tracks
+    stratified_batches = {}
     for b in ['batch-100-01', 'batch-100-02', 'batch-100-03']:
-        b_launches = [x for x in t2 if x['batch'] == b]
-        b_pers = [x for x in b_launches if is_persistent(x, 'f60')]
-        b_base = [x for x in b_launches if not is_persistent(x, 'f60')]
-        t2_batches[b] = {
-            'total': len(b_launches),
-            'pers_count': len(b_pers),
-            'base_count': len(b_base),
-            '60+60_pers': stats([x['outcomes']['60+60'] for x in b_pers if x['outcomes'].get('60+60') is not None]),
-            '60+60_base': stats([x['outcomes']['60+60'] for x in b_base if x['outcomes'].get('60+60') is not None]),
-            '60+180_pers': stats([x['outcomes']['60+180'] for x in b_pers if x['outcomes'].get('60+180') is not None]),
-            '60+180_base': stats([x['outcomes']['60+180'] for x in b_base if x['outcomes'].get('60+180') is not None]),
+        t1_b = [x for x in t1 if x['batch'] == b]
+        t2_b = [x for x in t2 if x['batch'] == b]
+        p1_b = [x for x in t1_b if is_persistent(x, 'f60')]
+        p2_b = [x for x in t2_b if is_persistent(x, 'f60')]
+        b1_b = [x for x in t1_b if not is_persistent(x, 'f60')]
+        b2_b = [x for x in t2_b if not is_persistent(x, 'f60')]
+
+        stratified_batches[b] = {
+            't1_total': len(t1_b),
+            't2_total': len(t2_b),
+            't1_inactivity_60': sum(1 for x in t1_b if x['f60']['total']['buys'] + x['f60']['total']['sells'] == 0),
+            't2_inactivity_60': sum(1 for x in t2_b if x['f60']['total']['buys'] + x['f60']['total']['sells'] == 0),
+            't1_trades_60': stats([x['f60']['total']['buys'] + x['f60']['total']['sells'] for x in t1_b]),
+            't2_trades_60': stats([x['f60']['total']['buys'] + x['f60']['total']['sells'] for x in t2_b]),
+            't1_pbs_count': sum(1 for x in t1_b if has_prior_buyer_selling(x, 'f60')),
+            't2_pbs_count': sum(1 for x in t2_b if has_prior_buyer_selling(x, 'f60')),
+            't1_pbs_sol': stats([get_pbs_proceeds_sol(x, 'f60') for x in t1_b]),
+            't2_pbs_sol': stats([get_pbs_proceeds_sol(x, 'f60') for x in t2_b]),
+            't1_total_sell_sol': stats([get_total_sell_proceeds_sol(x, 'f60') for x in t1_b]),
+            't2_total_sell_sol': stats([get_total_sell_proceeds_sol(x, 'f60') for x in t2_b]),
+            't1_pers_count': len(p1_b),
+            't2_pers_count': len(p2_b),
+            't1_60+60_pers': stats([x['outcomes']['60+60'] for x in p1_b if x['outcomes'].get('60+60') is not None]),
+            't2_60+60_pers': stats([x['outcomes']['60+60'] for x in p2_b if x['outcomes'].get('60+60') is not None]),
+            't1_60+180_pers': stats([x['outcomes']['60+180'] for x in p1_b if x['outcomes'].get('60+180') is not None]),
+            't2_60+180_pers': stats([x['outcomes']['60+180'] for x in p2_b if x['outcomes'].get('60+180') is not None]),
+            't1_60+180_base': stats([x['outcomes']['60+180'] for x in b1_b if x['outcomes'].get('60+180') is not None]),
+            't2_60+180_base': stats([x['outcomes']['60+180'] for x in b2_b if x['outcomes'].get('60+180') is not None]),
         }
 
     return {
@@ -340,11 +391,16 @@ def compute_cross_track_metrics(root_dir=None):
             't1_count': t1_pbs_count, 't1_pct': t1_pbs_count / len(t1) if t1 else 0.0,
             't2_count': t2_pbs_count, 't2_pct': t2_pbs_count / len(t2) if t2 else 0.0,
         },
+        'total_sells': {
+            't1_count': t1_total_sells_count, 't1_pct': t1_total_sells_count / len(t1) if t1 else 0.0,
+            't2_count': t2_total_sells_count, 't2_pct': t2_total_sells_count / len(t2) if t2 else 0.0,
+        },
         'persistent': {
             't1_count': len(t1_pers), 't1_pct': len(t1_pers) / len(t1) if t1 else 0.0,
             't2_count': len(t2_pers), 't2_pct': len(t2_pers) / len(t2) if t2 else 0.0,
         },
         'features': feat_tests,
         'outcomes': outcome_comparisons,
-        't2_batches': t2_batches,
+        'stratified_batches': stratified_batches,
+        't2_batches': {b: {'60+180_pers': stratified_batches[b]['t2_60+180_pers']} for b in stratified_batches},
     }

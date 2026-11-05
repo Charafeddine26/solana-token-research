@@ -162,7 +162,7 @@ def cumulative_view(query):
             '<p><a href="#summary-table">Cross-batch accounting</a> · '
             '<a href="#feature-outcomes">Feature versus outcome evaluation</a> · '
             '<a href="#comparable-launches">Browse Track 1 benchmark (N = 103)</a> · '
-            '<a href="#track-2-recovery">Track 2 Recovered Cohort (N = 84)</a> · '
+            '<a href="#track-2-recovery">Track 2 Recovered Cohort (N = 87)</a> · '
             '<a href="#cross-track-comparison">Track 1 vs Track 2 empirical comparison</a> · '
             '<a href="/reports/cross-track-comparison">Read cross-track comparison report</a> · '
             '<a href="/reports/research-backlog">View research backlog</a> · '
@@ -278,19 +278,19 @@ def cumulative_view(query):
 
     # Track 2 Recovered Cohort Section
     body += ('<h2 id="track-2-recovery">Track 2: Recovered Active & Multi-Epoch Cohort (piecewise-v1.0)</h2>'
-             '<p class="notice"><strong>Track Isolation Guarantee:</strong> Track 1 (N = 103 standard benchmark) and Track 2 (N = 84 recovered active cohort) are decoupled and strictly separated. '
+             '<p class="notice"><strong>Track Isolation Guarantee:</strong> Track 1 (N = 103 standard benchmark) and Track 2 (N = 87 recovered active cohort) are decoupled and strictly separated. '
              'Recovered multi-epoch cases are not pooled with the clean standard-Pump benchmark until a predefined cross-track comparison design is approved. '
              'Live scoring is strictly prohibited for both tracks.</p>')
 
     t2_headers = ['Population & Recovery Metric', 'batch-100-01', 'batch-100-02', 'batch-100-03', 'Track 2 Total']
     t2_rows = [
         ('Partial launches evaluated', '28 partials', '62 partials', '10 partials', '100 partials (100% audited)'),
-        ('Fully recovered (behavior + 4 outcomes)', '22 (78.57%)', '55 (88.71%)', '7 (70.00%)', '<strong>84 recovered (84.00%)</strong>'),
-        ('Behavior-verified launches (age 30 & 60)', '22 (78.57%)', '56 (90.32%)', '8 (80.00%)', '86 verified (86.00%)'),
-        ('Outcome-verified launches (all 4 horizons)', '27 (96.43%)', '61 (98.39%)', '9 (90.00%)', '97 verified (97.00%)'),
-        ('Remaining partial / unrecovered cases', '6 (3 migrations, 1 cap, 2 barriers)', '7 (1 migration, 4 caps, 2 barriers)', '3 (2 caps, 1 barrier)', '16 remaining'),
+        ('Fully recovered (behavior + 4 outcomes)', '23 (82.14%)', '56 (90.32%)', '8 (80.00%)', '<strong>87 recovered (87.00%)</strong>'),
+        ('Behavior-verified launches (age 30 & 60)', '24 (85.71%)', '59 (95.16%)', '10 (100.00%)', '93 verified (93.00%)'),
+        ('Outcome-verified launches (all 4 horizons)', '23 (82.14%)', '56 (90.32%)', '8 (80.00%)', '87 verified (87.00%)'),
+        ('Remaining partial / unrecovered cases', '5 (3 migrations, 1 cap, 1 barrier)', '6 (1 migration, 4 caps, 1 barrier)', '2 (2 caps)', '13 remaining (4 migrations, 7 caps, 2 barriers)'),
         ('Recovery model version', 'piecewise-v1.0', 'piecewise-v1.0', 'piecewise-v1.0', 'piecewise-v1.0'),
-        ('Retrospective suitability', '22 suitable', '55 suitable', '7 suitable', '84 suitable with documented uncertainty'),
+        ('Retrospective suitability', '23 suitable', '56 suitable', '8 suitable', '87 suitable with documented uncertainty'),
         ('Live scoring suitability', '0 (Prohibited)', '0 (Prohibited)', '0 (Prohibited)', '<strong>STRICTLY PROHIBITED (0%)</strong>'),
     ]
     body += table(t2_headers, t2_rows, 'No Track 2 recovery data available.')
@@ -300,40 +300,41 @@ def cumulative_view(query):
 
     # Cross-Track Empirical Comparison Section
     body += ('<h2 id="cross-track-comparison">Cross-Track Comparison: Selection Bias & Signal Reversal</h2>'
-             '<p class="notice"><strong>Decisive Finding — Falsification of Persistent Flow & Selection Bias Unveiled:</strong> '
-             'Restricting evaluation to standard single-curve launches (Track 1, N=103) created an artificial survivorship bias '
-             'toward dormant launches (39.81% zero trades, 1.0 median trades). In the recovered active market (Track 2, N=84), '
-             'persistent flow is accompanied by aggressive creator dumping (67.86%) and universal prior-buyer selling (98.81%), '
-             'resulting in severe subsequent price collapse (median <strong>-6,304.54 bps / -63.05%</strong> at +180s). '
-             'Across all three batches, persistent flow produces negative average returns at both +60s and +180s. '
+             '<p class="notice"><strong>Empirical Comparison Finding — Negative Association with Persistent Flow in Active Cohort:</strong> '
+             'Restricting evaluation to standard single-curve launches (Track 1, N=103) resulted in an intake composition '
+             'weighted toward dormant launches (39.81% zero trades, 1.0 median trades). In the recovered active cohort (Track 2, N=87), '
+             'launches exhibit elevated creator net selling (66.67%) and widespread prior-buyer selling (98.85%), '
+             'with persistent flow associated with negative average returns (mean <strong>-4,306.95 bps</strong>, median <strong>-5,888.15 bps</strong> at 60+180s). '
+             'Across all three batches in Track 2, persistent flow returns are negative at both +60s and +180s. '
              'Live buying scores remain strictly prohibited.</p>')
 
-    comp_feat_headers = ['Microstructure Metric', 'Track 1 Benchmark (N=103)', 'Track 2 Recovered (N=84)', "Cliff's Delta / Test", 'Microstructure Finding']
+    comp_feat_headers = ['Microstructure Metric', 'Track 1 Benchmark (N=103)', 'Track 2 Recovered (N=87)', "Cliff's Delta / Test", 'Microstructure Finding']
     comp_feat_rows = [
-        ('Trades at Age 30s', 'Median: 1.0 (mean: 3.57, max: 74)', 'Median: 67.0 (mean: 89.13, max: 355)', '+0.812 (p < 1e-20)', 'Track 2 volume 67x higher'),
-        ('Trades at Age 60s', 'Median: 1.0 (mean: 4.96, max: 108)', 'Median: 67.5 (mean: 142.36, max: 691)', '+0.796 (p < 1e-20)', 'Massive trade count disparity'),
-        ('Inactivity Rate (0 trades)', '39.81% (41 of 103)', '<strong>0.00% (0 of 84)</strong>', 'chi2 = 42.17 (p < 1e-10)', 'Track 1 selected dormant tokens'),
-        ('Non-Creator Buyers (60s)', 'Median: 0.0 (mean: 2.41, max: 67)', 'Median: 20.0 (mean: 68.45, max: 395)', '+0.691 (p < 1e-15)', 'Track 2 has broad retail participation'),
-        ('Top Buyer Fraction', 'Median: 0.897 (mean: 0.778)', 'Median: 0.269 (mean: 0.391)', '-0.598 (p < 1e-9)', 'Track 1 volume concentrated in single buyer'),
-        ('Creator Selling Rate', '9.71% (10 of 103)', '<strong>67.86% (57 of 84)</strong>', 'chi2 = 68.14 (p < 1e-15)', '7x higher creator dumping in Track 2'),
-        ('Creator Net Lamports', 'Mean: +0.117 SOL (median: 0.000)', 'Mean: -1.066 SOL (median: -0.402)', '-0.597 (p < 1e-11)', 'Heavy net extraction by creators'),
-        ('Prior-Buyer Selling (PBS)', '40.78% (42 of 103)', '<strong>98.81% (83 of 84)</strong>', 'chi2 = 72.88 (p < 1e-16)', 'Secondary dumping is nearly universal'),
-        ('Gross Sell Proceeds (SOL)', 'Median: 0.00 SOL (mean: 0.97 SOL)', 'Median: 21.32 SOL (mean: 24.27 SOL)', '+0.813 (p < 1e-20)', '21+ SOL extracted per active launch'),
-        ('Gross Buy Volume (SOL)', 'Median: 0.03 SOL (mean: 1.71 SOL)', 'Median: 21.41 SOL (mean: 31.86 SOL)', '+0.746 (p < 1e-18)', '18x higher buy volume in Track 2'),
-        ('Persistent Inflow Rate', '9.71% (10 of 103)', '<strong>22.62% (19 of 84)</strong>', 'OR = 2.72 (p = 0.018)', '2.3x higher persistent flow prevalence'),
+        ('Trades at Age 30s', 'Median: 1.0 (mean: 3.57, max: 74)', 'Median: 59.0 (mean: 86.36, max: 396)', '+0.817 (p < 1e-20)', 'Track 2 volume 59x higher median'),
+        ('Trades at Age 60s', 'Median: 1.0 (mean: 4.96, max: 108)', 'Median: 64.0 (mean: 130.92, max: 691)', '+0.801 (p < 1e-20)', 'Substantial trade count disparity'),
+        ('Inactivity Rate (0 trades)', '39.81% (41 of 103)', '<strong>0.00% (0 of 87)</strong>', 'chi2 = 44.52 (p < 1e-10)', 'Track 1 selected dormant tokens'),
+        ('Non-Creator Buyers (60s)', 'Median: 0.0 (mean: 2.41, max: 67)', 'Median: 19.0 (mean: 55.30, max: 332)', '+0.699 (p < 1e-15)', 'Track 2 has broad non-creator participation'),
+        ('Top Buyer Fraction', 'Median: 0.897 (mean: 0.778)', 'Median: 0.263 (mean: 0.391)', '-0.605 (p < 1e-9)', 'Track 1 volume concentrated in single buyer'),
+        ('Creator Selling Rate (sells > 0)', '9.71% (10 of 103)', '<strong>66.67% (58 of 87)</strong>', 'chi2 = 68.61 (p < 1e-15)', 'Higher creator selling rate in Track 2'),
+        ('Creator Net Lamports', 'Mean: +0.117 SOL (median: 0.000)', 'Mean: -0.960 SOL (median: -0.389)', '-0.566 (p < 1e-10)', 'Net lamport extraction by creators'),
+        ('Prior-Buyer Selling (PBS Rate)', '40.78% (42 of 103)', '<strong>98.85% (86 of 87)</strong>', 'chi2 = 74.84 (p < 1e-16)', 'PBS present in nearly all active launches'),
+        ('Prior-Buyer Selling Proceeds (SOL)', 'Median: 0.00 SOL (mean: 0.97 SOL)', 'Median: 11.20 SOL (mean: 15.89 SOL)', '+0.802 (p < 1e-20)', 'Proceeds specifically from prior buyers'),
+        ('Gross Secondary Sell Volume (SOL)', 'Median: 0.00 SOL (mean: 0.97 SOL)', 'Median: 20.25 SOL (mean: 23.25 SOL)', '+0.818 (p < 1e-20)', 'Total secondary sell volume across all sellers'),
+        ('Gross Buy Volume (SOL)', 'Median: 0.03 SOL (mean: 1.71 SOL)', 'Median: 21.30 SOL (mean: 27.86 SOL)', '+0.753 (p < 1e-18)', 'Higher buy volume in Track 2'),
+        ('Persistent Inflow Rate', '9.71% (10 of 103)', '<strong>18.39% (16 of 87)</strong>', 'OR = 2.10 (p = 0.089)', 'Persistent flow prevalence in cohort'),
     ]
     body += table(comp_feat_headers, comp_feat_rows, 'No feature comparison data available.')
 
-    comp_out_headers = ['Horizon / Subgroup', 'Track 1 Benchmark (N=103)', 'Track 2 Recovered (N=84)', 'Directional Contrast / Outcome Finding']
+    comp_out_headers = ['Horizon / Subgroup', 'Track 1 Benchmark (N=103)', 'Track 2 Recovered (N=87)', 'Directional Contrast / Outcome Finding']
     comp_out_rows = [
-        ('Age 30s +60s (All)', 'Mean: -5.14 bps (med: 0.00 bps)', 'Mean: -1,103.45 bps (med: 0.00 bps)', 'T1: 64.1% Flat vs T2: 46.4% Down (Cliff delta -0.202)'),
-        ('Age 30s +180s (All)', 'Mean: -184.94 bps (med: 0.00 bps)', 'Mean: -1,665.93 bps (med: -48.61 bps)', 'T1: 61.2% Flat vs T2: 61.9% Down (Cliff delta -0.385)'),
-        ('Age 60s +60s (All)', 'Mean: +18.06 bps (med: 0.00 bps)', 'Mean: -822.23 bps (med: 0.00 bps)', 'T1: 75.7% Flat vs T2: 39.3% Down (Cliff delta -0.196)'),
-        ('Age 60s +60s (Persistent)', 'Mean: +748.75 bps (med: +8.43 bps, N=10)', 'Mean: <strong>-2,768.81 bps</strong> (med: -65.40 bps, N=19)', 'Severe immediate negative return in active persistent tokens'),
-        ('Age 60s +60s (Baseline)', 'Mean: -60.50 bps (med: 0.00 bps, N=93)', 'Mean: -253.23 bps (med: 0.00 bps, N=65)', 'Baseline non-persistent tokens decay significantly less'),
-        ('Age 60s +180s (All)', 'Mean: -114.00 bps (med: 0.00 bps)', 'Mean: -1,101.94 bps (med: -12.52 bps)', 'T1: 71.8% Flat vs T2: 51.2% Down (Cliff delta -0.330)'),
-        ('Age 60s +180s (Persistent)', 'Mean: -844.59 bps (med: -130.12 bps, N=10)', 'Mean: <strong>-3,878.60 bps</strong> (med: <strong>-6,304.54 bps</strong>, N=19)', '<strong>Catastrophic median -63.05% collapse</strong> at +180s'),
-        ('Age 60s +180s (Baseline)', 'Mean: -35.44 bps (med: 0.00 bps, N=93)', 'Mean: -290.30 bps (med: 0.00 bps, N=65)', 'Active baseline tokens show modest negative drift'),
+        ('Age 30s +60s (All)', 'Mean: -5.14 bps (med: 0.00 bps)', 'Mean: -1,439.48 bps (med: 0.00 bps)', 'T1: 64.1% Flat vs T2: 48.3% Down (Cliff delta -0.219)'),
+        ('Age 30s +180s (All)', 'Mean: -184.94 bps (med: 0.00 bps)', 'Mean: -1,788.16 bps (med: -30.95 bps)', 'T1: 61.2% Flat vs T2: 63.2% Down (Cliff delta -0.395)'),
+        ('Age 60s +60s (All)', 'Mean: +18.06 bps (med: 0.00 bps)', 'Mean: -811.49 bps (med: 0.00 bps)', 'T1: 75.7% Flat vs T2: 39.1% Down (Cliff delta -0.226)'),
+        ('Age 60s +60s (Persistent)', 'Mean: +748.75 bps (med: +8.43 bps, N=10)', 'Mean: <strong>-3,351.80 bps</strong> (med: -1,128.40 bps, N=16)', 'Negative average return in active persistent tokens'),
+        ('Age 60s +60s (Baseline)', 'Mean: -60.50 bps (med: 0.00 bps, N=93)', 'Mean: -239.03 bps (med: 0.00 bps, N=71)', 'Baseline non-persistent tokens show modest decline'),
+        ('Age 60s +180s (All)', 'Mean: -114.00 bps (med: 0.00 bps)', 'Mean: -1,020.34 bps (med: -12.79 bps)', 'T1: 71.8% Flat vs T2: 50.6% Down (Cliff delta -0.363)'),
+        ('Age 60s +180s (Persistent)', 'Mean: -844.59 bps (med: -130.12 bps, N=10)', 'Mean: <strong>-4,306.95 bps</strong> (med: <strong>-5,888.15 bps</strong>, N=16)', 'Persistent tokens show -58.88% median return at +180s'),
+        ('Age 60s +180s (Baseline)', 'Mean: -35.44 bps (med: 0.00 bps, N=93)', 'Mean: -279.70 bps (med: 0.00 bps, N=71)', 'Baseline tokens decay less steeply than persistent'),
     ]
     body += table(comp_out_headers, comp_out_rows, 'No outcome comparison data available.')
 

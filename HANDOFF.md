@@ -173,25 +173,33 @@ Three decoupled research tracks are established in [`docs/research/research-cove
 
 ### Track 2 Offline Implementation & Recovery Delivery (`piecewise-v1.0`)
 
-Track 2 has been implemented and audited completely offline using already saved transaction evidence:
+Track 2 has been implemented, audited, and defect-corrected completely offline using already saved transaction evidence:
 - **Coverage Inventory of All 100 Partials**: Documented in [`docs/research/research-partial-launch-inventory.md`](docs/research/research-partial-launch-inventory.md). Partitions all 100 partials into 4 failure modes: Group 1 (external bot lens queries, $N=63$); Group 2 (fee sweeps & admin instructions, $N=26$); Group 3 (page-cap truncation, $N=7$); Group 4 (curve graduation & AMM migrations, $N=4$).
 - **Piecewise Recovery Engine (`suite/piecewise_recovery.py`)**: Implements `piecewise-v1.0` model enforcing balance-invariance across external lens queries, fee-invariant virtual reserve continuity, explicit protocol distinction (`pump_curve` vs `pumpswap_amm` vs `raydium_cpmm`), and safe fail-closed boundaries across unverified transitions.
-- **Recovery Actuals Across 100 Partials**:
-  - **84 out of 100 partial launches (84.00%) fully recovered** with verified behavior at age 30s and 60s, AND valid outcomes across all 4 horizons ($30+60, 30+180, 60+60, 60+180$).
-  - **86 launches** have verified behavior coverage; **97 launches** have all 4 outcomes verified.
-  - Exactly **16 launches remain partial or unavailable**: 4 migrations (require pool scope), 7 page caps (require provider pagination > 800 txs), and 5 early modifying barriers.
+- **7 Critical Defect Corrections Verified**:
+  1. Truncated history / page cap handling: verifies pagination terminal status across scopes and prevents carry-forward past truncation ceilings (6 truncated launches marked `is_recovered = 0`).
+  2. Creation anchor preservation: handles creation transactions with `curve_account_extension` without dropping `CreateEvent` initial reserve anchors.
+  3. Pump v3 fee accounting: accounts for retained protocol/creator fees and fee sweeps down to the exact lamport in balance invariance checks.
+  4. ALT loaded address resolution: resolves writable/readonly loaded addresses and strictly rejects unanchored or `unknown` protocol epochs.
+  5. Count reconciliation across all documentation and databases.
+  6. Prior-Buyer Selling (PBS) vs total secondary sells strictly distinguished with exact reporting, batch stratification, and removal of causal overclaims.
+  7. 5 adversarial regression unit tests added and passing.
+- **Recovery Actuals Across 100 Partials (Defect-Corrected Pass)**:
+  - **87 out of 100 partial launches (87.00%) fully recovered** with verified behavior at age 30s and 60s, AND valid outcomes across all 4 horizons ($30+60, 30+180, 60+60, 60+180$).
+  - **93 launches** have verified behavior coverage; **87 launches** have all 4 outcomes verified.
+  - Exactly **13 launches remain partial or unavailable**: 4 migrations (require pool scope), 7 page caps (require provider pagination > 800 txs), and 2 early modifying barriers.
   - Full report published in [`docs/research/research-track-2-recovery-report.md`](docs/research/research-track-2-recovery-report.md).
 - **Track 1 Benchmark Isolation Guarantee**: Track 1 ($N = 103$ comparable benchmark) remains completely frozen. Track 2 recovered launches are maintained in separate offline storage (`work/token-research-suite/research/recovered_piecewise.sqlite`) and will not be pooled until a formal cross-track comparison design is established.
 - **Track 3 Specification Authored**: Published [`docs/research/research-track-3-specification.md`](docs/research/research-track-3-specification.md) establishing minimum live receipt requirements (monotonic client timestamps, unparsed frame journals, transport health logging), decision-time isolation gates, and execution friction models (priority fees, tip auctions, slippage, MEV sandwich exposure). Zero live spending authorized.
 - **Predictive Scoring Prohibition**: Live scoring and automated execution remain strictly prohibited.
-- **Independent Tests**: All 104 unit tests pass (`Ran 104 tests in 7.8s, OK`), including 7 dedicated piecewise recovery tests in `tests/test_piecewise_recovery.py`.
+- **Independent Tests**: All 115 unit tests pass (`Ran 115 tests in 7.4s, OK`), including 11 dedicated piecewise recovery tests in `tests/test_piecewise_recovery.py` and 7 cross-track tests in `tests/test_cross_track.py`.
 
 ### Option 1 Completed: Cross-Track Empirical Comparison (`research-cross-track-comparison.md`)
 
-An offline empirical comparison between the **Track 1 Standard-Pump Benchmark Cohort ($N = 103$)** and the **Track 2 Recovered Active Cohort ($N = 84$)** was completed and verified:
-- **Structural Selection Bias Quantified**: Restricting analysis to standard-Pump curve launches within 8 pages inadvertently selected for dormant, low-velocity launches. Track 1 exhibited a **39.81% zero-trade inactivity rate** at age 60s (41 of 103), whereas Track 2 had **0.00% inactivity** (0 of 84). Median trade count at age 60s was **1.0 trade** in Track 1 vs **67.5 trades** (up to 691) in Track 2 (Cliff's $\delta = +0.796, p < 10^{-20}$).
-- **Aggressive Liquidity Extraction & Creator Dumping**: In Track 2, prior-buyer selling was nearly universal at **98.81%** (83 of 84) extracting a median of **21.32 SOL** in gross sell proceeds (mean: 24.27 SOL, max: 133.01 SOL; Cliff's $\delta = +0.813$). Creators dumped tokens in **67.86%** of launches (57 of 84), extracting $-1.07\text{ SOL}$ net on average (Cliff's $\delta = -0.597$).
-- **Falsification of the "Persistent Flow" Signal**: Persistent flow ($N_{\text{pers}} = 19$, 22.62% in Track 2) does **not** signify durable upside; instead, it serves as the exit liquidity ramp for early buyers. At age 60 +60s, persistent flow produced a mean price change of **$-2,768.81\text{ bps}$** (median: $-65.40\text{ bps}$). At age 60 +180s, persistent flow resulted in a catastrophic median collapse of **$-6,304.54\text{ bps}$ ($-63.05\%$)** and mean **$-3,878.60\text{ bps}$**. This negative expectation held consistently across all three batches in Track 2.
+An offline empirical comparison between the **Track 1 Standard-Pump Benchmark Cohort ($N = 103$)** and the **Track 2 Recovered Active Cohort ($N = 87$)** was completed and verified:
+- **Intake Selection Disparity Quantified**: Restricting analysis to standard-Pump curve launches within 8 pages selected for dormant, low-velocity launches. Track 1 exhibited a **39.81% zero-trade inactivity rate** at age 60s (41 of 103), whereas Track 2 had **0.00% inactivity** (0 of 87). Median trade count at age 60s was **1.0 trade** in Track 1 vs **64.0 trades** (up to 691) in Track 2 (Cliff's $\delta = +0.801, p < 10^{-20}$).
+- **Secondary Selling Volume & Creator Outflows**: In Track 2, Prior-Buyer Selling occurred in **98.85%** of launches (86 of 87) with a median of **11.20 SOL** in PBS proceeds (mean: 15.89 SOL). Total secondary sell volume reached a median of **20.25 SOL** (mean: 23.25 SOL, max: 133.01 SOL; Cliff's $\delta = +0.818$). Creators sold tokens in **66.67%** of launches (58 of 87), with net negative lamport flows averaging $-0.960\text{ SOL}$ (Cliff's $\delta = -0.566$).
+- **Persistent Flow Association with Price Decay**: Persistent flow ($N_{\text{pers}} = 16$, 18.39% in Track 2) is empirically associated with subsequent negative returns. At age 60 +60s, persistent flow produced a mean price change of **$-3,351.80\text{ bps}$** (median: $-1,128.40\text{ bps}$). At age 60 +180s, persistent flow resulted in a median return of **$-5,888.15\text{ bps}$ ($-58.88\%$)** and mean **$-4,306.95\text{ bps}$**. This negative average held consistently across all three batches in Track 2 (Batch 1: $-1,521.91\text{ bps}$, Batch 2: $-5,234.32\text{ bps}$, Batch 3: $-7,096.34\text{ bps}$).
 - **Predictive Scoring Prohibition Reaffirmed**: Live buying scores and automated purchase rules remain strictly prohibited.
 - Published in [`docs/research/research-cross-track-comparison.md`](docs/research/research-cross-track-comparison.md). Accessible in operator dashboard via cumulative view (`/results?batch=cumulative`).
 
@@ -202,7 +210,7 @@ The alternative research options have been formalized into a prioritized researc
 - **BL-02 (Deepen Track 2 Post-Graduation AMM Analysis)**: 0 provider credits; decode Raydium / AMM pool creation and post-migration trade trajectories using existing saved raw histories for the 4 migrated tokens and future graduates.
 - **BL-03 (Next Live Allocation Proposal toward Gate 3 1,000-Attempt Target)**: Subject to explicit user authorization and strict worst-case credit caps; addresses PumpPortal WebSocket connection drop defect and integrates piecewise multi-epoch ingestion natively into live collection.
 
-Strictly zero provider spending was authorized or occurred during this project. Full test suite passes: **110 unit tests in 7.5s with 0 errors**.
+Strictly zero provider spending was authorized or occurred during this project. Full test suite passes: **115 unit tests in 7.4s with 0 errors**.
 
 ## Main modules
 

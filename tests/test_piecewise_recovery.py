@@ -287,6 +287,118 @@ class PiecewiseRecoveryTests(unittest.TestCase):
         self.assertEqual(feat_30['status'], 'unavailable')
         self.assertEqual(feat_30['reason'], 'curve_epoch_terminated_before_window')
 
+    def test_page_cap_at_194s_fails_outcome_at_210_and_240(self):
+        """A launch hitting page_cap at 194s succeeds on pre-cap horizons (90s, 120s) but fails at 210s and 240s."""
+        creation_anchor = dict(instruction='0', reserves=(30_000_000_000, 1_073_000_000_000_000), kind='creation', delta=(0, 0))
+        trade_anchor = dict(instruction='1', reserves=(31_000_000_000, 1_038_387_096_774_193), kind='buy', delta=(1_000_000_000, -34_612_903_225_807))
+        transactions = [
+            (0, 'sig_create', {}, [creation_anchor], None, 'creation', {}),
+            (20, 'sig_trade', {}, [trade_anchor], None, 'standard_or_invariant_trade', {})
+        ]
+        # Scopes hit page_cap at 194s
+        history_limit = 194
+        epochs, transitions, timeline_anchors = reconstruct_piecewise_epochs(transactions, self.token, history_end=history_limit)
+
+        # Pre-cap horizons (end_age <= 194s): valid!
+        out_90 = evaluate_piecewise_outcomes(epochs, transitions, timeline_anchors, 30, 90, history_coverage_limit=history_limit)
+        self.assertEqual(out_90['status'], 'verified_single_epoch')
+        self.assertIsNotNone(out_90['change_bps'])
+
+        out_120 = evaluate_piecewise_outcomes(epochs, transitions, timeline_anchors, 60, 120, history_coverage_limit=history_limit)
+        self.assertEqual(out_120['status'], 'verified_single_epoch')
+        self.assertIsNotNone(out_120['change_bps'])
+
+        # Post-cap horizons (end_age > 194s): MUST FAIL CLOSED!
+        out_210 = evaluate_piecewise_outcomes(epochs, transitions, timeline_anchors, 30, 210, history_coverage_limit=history_limit)
+        self.assertEqual(out_210['status'], 'unavailable')
+        self.assertIn('history_truncated_by_page_cap', out_210['reason'])
+        self.assertIsNone(out_210['change_bps'])
+
+        out_240 = evaluate_piecewise_outcomes(epochs, transitions, timeline_anchors, 60, 240, history_coverage_limit=history_limit)
+        self.assertEqual(out_240['status'], 'unavailable')
+        self.assertIn('history_truncated_by_page_cap', out_240['reason'])
+        self.assertIsNone(out_240['change_bps'])
+
+    def test_creation_with_curve_account_extension_preserves_anchor(self):
+        """Creation transaction with curve_account_extension preserves CreateEvent initial reserve anchor."""
+        import sqlite3
+        con = sqlite3.connect('work/token-research-suite/research/batch-100-02/pipeline.sqlite')
+        con.row_factory = sqlite3.Row
+        # batch-100-02 Ordinal 89 creation tx
+        job = con.execute('SELECT * FROM research_jobs WHERE ordinal=89').fetchone()
+        ident = json.loads(job['identity'])
+        tx_row = con.execute('SELECT * FROM research_transactions WHERE signature=? LIMIT 1', (ident['signature'],)).fetchone()
+        raw = con.execute('SELECT result FROM cache WHERE key=?', (tx_row['cache_key'],)).fetchone()[0]
+        tx = json.loads(raw)['data'][tx_row['position']]
+        con.close()
+
+        anchors, barrier, cat, detail = classify_piecewise_tx(ident, tx, curve_signature=True)
+        self.assertIsNone(barrier)
+        self.assertEqual(len(anchors), 1)
+        self.assertEqual(anchors[0]['kind'], 'creation')
+        self.assertEqual(anchors[0]['reserves'], (30000000000, 1073000000000000))
+
+    def test_pump_v3_retained_fees_and_loaded_addresses(self):
+        """Pump v3 trade accounts for retained fees and resolves curve from meta.loadedAddresses."""
+        tx = {
+            'transaction': {
+                'signatures': ['sig_v3_trade'],
+                'message': {
+                    'accountKeys': [
+                        {'pubkey': 'UserSigner1111111111111111111111111111111111', 'writable': True},
+                        {'pubkey': 'FeeProgram1111111111111111111111111111111111', 'writable': False}
+                    ]
+                }
+            },
+            'meta': {
+                'loadedAddresses': {
+                    'writable': [self.curve, self.curve_ata],
+                    'readonly': []
+                },
+                'preBalances': [100_000_000, 50_000_000, 30_000_000_000, 2_039_280],
+                # Curve gained 10_000_000 reserve + 80_000 retained fee = +10_080_000
+                'postBalances': [89_910_000, 50_000_000, 30_010_080_000, 2_039_280],
+                'preTokenBalances': [{'accountIndex': 3, 'uiTokenAmount': {'amount': '1073000000000000'}}],
+                'postTokenBalances': [{'accountIndex': 3, 'uiTokenAmount': {'amount': '1072000000000000'}}]
+            }
+        }
+        # Expected: reserve_delta (10_000_000) + retained_fee (80_000) = 10_080_000
+        expected_deltas = {10_080_000}
+        expected_ata = -1_000_000_000_000
+
+        is_inv, reason, c_delta, ata_delta = check_balance_invariance(
+            tx, self.curve, self.curve_ata, expected_deltas, expected_ata
+        )
+        self.assertTrue(is_inv, f"Invariance check failed: {reason}")
+        self.assertEqual(c_delta, 10_080_000)
+        self.assertEqual(ata_delta, expected_ata)
+
+    def test_post_barrier_unknown_epoch_cannot_produce_verified_outcomes(self):
+        """Epochs with protocol == 'unknown' or unverified reserves cannot produce verified_single_epoch outcomes."""
+        creation_anchor = dict(instruction='0', reserves=(30_000_000_000, 1_073_000_000_000_000), kind='creation', delta=(0, 0))
+        trade_unanchored0 = dict(instruction='1', reserves=(31_000_000_000, 1_030_000_000_000_000), kind='buy', delta=(1_000_000_000, -30_000_000_000_000))
+        trade_unanchored1 = dict(instruction='2', reserves=(32_000_000_000, 1_000_000_000_000_000), kind='buy', delta=(1_000_000_000, -30_000_000_000_000))
+        trade_unanchored2 = dict(instruction='3', reserves=(33_000_000_000, 970_000_000_000_000), kind='buy', delta=(1_000_000_000, -30_000_000_000_000))
+
+        transactions = [
+            (0, 'sig_create', {}, [creation_anchor], None, 'creation', {}),
+            (20, 'sig_barrier', {}, [], ('transition', 'unsupported_curve_account_reference'), 'barrier', {}),
+            (30, 'sig_trade0', {}, [trade_unanchored0], None, 'standard_or_invariant_trade', {}),
+            (40, 'sig_trade1', {}, [trade_unanchored1], None, 'standard_or_invariant_trade', {}),
+            (60, 'sig_trade2', {}, [trade_unanchored2], None, 'standard_or_invariant_trade', {})
+        ]
+
+        epochs, transitions, timeline_anchors = reconstruct_piecewise_epochs(transactions, self.token, history_end=246)
+        self.assertEqual(len(epochs), 2)
+        self.assertEqual(epochs[1]['protocol'], 'unknown')
+        self.assertFalse(epochs[1]['is_anchored'])
+
+        # An outcome interval inside the post-barrier unknown epoch [40s, 60s] MUST FAIL CLOSED
+        out = evaluate_piecewise_outcomes(epochs, transitions, timeline_anchors, 40, 60)
+        self.assertEqual(out['status'], 'unavailable')
+        self.assertIn('unverified_or_unknown_protocol_epoch', out['reason'])
+        self.assertIsNone(out['change_bps'])
+
 
 if __name__ == '__main__':
     unittest.main()
