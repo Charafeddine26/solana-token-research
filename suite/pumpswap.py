@@ -44,9 +44,15 @@ def token_transfer(ix):
 
 
 def token_balances(tx):
-    keys=[k['pubkey'] if isinstance(k,dict) else k for k in tx['transaction']['message']['accountKeys']]
-    return tuple({keys[b['accountIndex']]:(b['mint'],b['uiTokenAmount']['decimals'],int(b['uiTokenAmount']['amount']))
-                  for b in tx['meta'].get(phase,[])} for phase in ('preTokenBalances','postTokenBalances'))
+    msg = tx['transaction']['message']
+    account_keys = msg['accountKeys']
+    loaded = (tx.get('meta') or {}).get('loadedAddresses') or {}
+    loaded_writable = loaded.get('writable') or []
+    loaded_readonly = loaded.get('readonly') or []
+    keys = [k['pubkey'] if isinstance(k, dict) else k for k in account_keys] + loaded_writable + loaded_readonly
+    return tuple({keys[b['accountIndex']]: (b['mint'], b['uiTokenAmount']['decimals'], int(b['uiTokenAmount']['amount']))
+                  for b in (tx.get('meta') or {}).get(phase) or [] if b['accountIndex'] < len(keys)}
+                 for phase in ('preTokenBalances', 'postTokenBalances'))
 
 
 def validate_swap(name, accounts, event, local, all_transfers, before, after, mint):

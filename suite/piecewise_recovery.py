@@ -138,12 +138,16 @@ def classify_piecewise_tx(token, tx, curve_signature):
         return [], ('insufficient', 'swap_missing_from_curve_history'), 'barrier', {}
 
     # Check for Migration / Graduation
-    if kinds & {'migration', 'migration_instruction', 'curve_complete', 'unsupported_pool_fill'}:
-        migration_details = {}
-        for _, _, k, d in decoded:
-            if k in ('curve_complete', 'migration', 'migration_instruction', 'unsupported_pool_fill'):
-                migration_details[k] = d
-        return [], ('transition', 'migration_or_curve_completion'), 'migration_transition', migration_details
+    if 'migration' in kinds:
+        migration_details = {k: d for _, _, k, d in decoded if k in ('curve_complete', 'migration', 'migration_instruction', 'unsupported_pool_fill')}
+        return [], None, 'migration_handoff', migration_details
+
+    if 'migration_instruction' in kinds and 'curve_complete' not in kinds:
+        migration_details = {k: d for _, _, k, d in decoded if k in ('curve_complete', 'migration', 'migration_instruction', 'unsupported_pool_fill')}
+        return [], None, 'migration_setup', migration_details
+
+    if 'unsupported_pool_fill' in kinds:
+        return [], ('transition', 'unsupported_pool_fill'), 'barrier', {}
 
     # Calculate expected trade and fee deltas
     # In Pump v3 (TradeEvent v321), protocol and creator fees (net of buyback_fee) remain on bonding_curve PDA until swept:
@@ -274,7 +278,13 @@ def classify_piecewise_tx(token, tx, curve_signature):
                             delta=(direction * int(detail['curve_lamports']), -direction * int(detail['token_raw']))))
 
     positions = {path: i for i, (path, _, _) in enumerate(tree)}
-    return sorted(anchors, key=lambda row: positions[row['instruction']]), None, 'standard_or_invariant_trade', {}
+    sorted_anchors = sorted(anchors, key=lambda row: positions[row['instruction']])
+
+    if 'curve_complete' in kinds:
+        migration_details = {k: d for _, _, k, d in decoded if k in ('curve_complete', 'migration', 'migration_instruction', 'unsupported_pool_fill')}
+        return sorted_anchors, ('transition', 'curve_completed_graduation'), 'curve_complete', migration_details
+
+    return sorted_anchors, None, 'standard_or_invariant_trade', {}
 
 
 def reconstruct_piecewise_epochs(transactions, token, history_end=246):
@@ -292,6 +302,100 @@ def reconstruct_piecewise_epochs(transactions, token, history_end=246):
     is_anchored = False
 
     for age, signature, tx, anchors, barrier, category, detail in transactions:
+        if category == 'curve_complete':
+            # Apply any trade anchors in this completion transaction to Epoch 0 (pump_curve)
+            for anchor in anchors:
+                row = dict(anchor, age=age, signature=signature, epoch=current_epoch_idx, protocol=current_protocol)
+                previous = state or pending
+                if anchor['kind'] == 'creation':
+                    state = row
+                    is_anchored = True
+                    epoch_anchors.append(row)
+                    timeline_anchors.append(row)
+                elif previous is None:
+                    pending = row
+                elif tuple(a + b for a, b in zip(previous['reserves'], anchor['delta'])) == anchor['reserves']:
+                    state = row
+                    pending = None
+                    epoch_anchors.append(row)
+                    timeline_anchors.append(row)
+                else:
+                    epochs.append(dict(
+                        epoch_index=current_epoch_idx,
+                        protocol=current_protocol,
+                        start_age=epoch_start_age,
+                        end_age=age,
+                        anchors_count=len(epoch_anchors),
+                        is_anchored=is_anchored,
+                        terminal_barrier=dict(kind='insufficient', reason='reserve_delta_mismatch', signature=signature, age=age)
+                    ))
+                    transitions.append(dict(
+                        from_epoch=current_epoch_idx,
+                        to_epoch=current_epoch_idx + 1,
+                        transition_type='reserve_mismatch',
+                        transition_time=age,
+                        source_transaction=signature,
+                        handling='epoch_break_discontinuous',
+                        reason='reserve_delta_mismatch',
+                        continuity_proof=None
+                    ))
+                    current_epoch_idx += 1
+                    epoch_start_age = age
+                    epoch_anchors = []
+                    state = None
+                    is_anchored = False
+                    pending = dict(row, epoch=current_epoch_idx)
+
+            # Close pump_curve epoch with graduation terminal barrier
+            epochs.append(dict(
+                epoch_index=current_epoch_idx,
+                protocol=current_protocol,
+                start_age=epoch_start_age,
+                end_age=age,
+                anchors_count=len(epoch_anchors),
+                is_anchored=is_anchored,
+                terminal_barrier=dict(kind='graduation', reason='curve_completed_graduation', signature=signature, age=age)
+            ))
+            # Create single consolidated curve_graduation transition to pumpswap_amm
+            transitions.append(dict(
+                from_epoch=current_epoch_idx,
+                to_epoch=current_epoch_idx + 1,
+                transition_type='curve_graduation',
+                transition_time=age,
+                source_transaction=signature,
+                handling='epoch_break_discontinuous',
+                reason='bonding_curve_completed',
+                continuity_proof=None
+            ))
+            current_epoch_idx += 1
+            epoch_start_age = age
+            epoch_anchors = []
+            state = pending = None
+            is_anchored = False
+            current_protocol = 'pumpswap_amm'
+            continue
+
+        if category == 'migration_handoff':
+            # Attach handoff proof to the curve_graduation transition
+            mig_data = detail.get('migration') or {}
+            proof = dict(
+                pool=mig_data.get('pool'),
+                sol_amount=int(mig_data.get('sol_amount') or 0),
+                mint_amount=int(mig_data.get('mint_amount') or 0),
+                pool_migration_fee=int(mig_data.get('pool_migration_fee') or 0),
+                timestamp=mig_data.get('timestamp') or (tx.get('blockTime') if isinstance(tx, dict) else None),
+                signature=signature
+            )
+            for t in reversed(transitions):
+                if t['transition_type'] == 'curve_graduation':
+                    t['continuity_proof'] = proof
+                    break
+            continue
+
+        if category == 'migration_setup':
+            current_protocol = 'pumpswap_amm'
+            continue
+
         if barrier:
             # An unrecoverable barrier breaks the epoch
             barrier_kind, barrier_reason = barrier
@@ -657,10 +761,95 @@ def recover_launch(pipeline_db, job_row):
 
     supported_horizons = [k for k, v in recovered_outcomes.items() if v['status'].startswith('verified')]
 
+    # Post-Graduation AMM Pool Decoding & Vault Continuity Analysis
+    graduation_transition = next((t for t in transitions if t['transition_type'] == 'curve_graduation'), None)
+    amm_analysis = None
+    if graduation_transition and graduation_transition.get('continuity_proof'):
+        proof = graduation_transition['continuity_proof']
+        pool = proof.get('pool')
+        if pool:
+            tx_swaps = []
+            all_verified_swaps = []
+            for sig_str, (tx, scopes, _) in ordered:
+                res = decode_pool(tx, mint, pool)
+                verified = [r for r in res if r.get('verification') == 'verified']
+                if verified:
+                    tx_swaps.append((sig_str, tx, verified))
+                    all_verified_swaps.extend(verified)
+
+            matches = 0
+            gaps = 0
+            prior_base_post = None
+            prior_quote_post = None
+            gap_details = []
+
+            for idx, (sig_str, tx, swaps) in enumerate(tx_swaps):
+                first_vb = swaps[0].get('vault_balances') or {}
+                last_vb = swaps[-1].get('vault_balances') or {}
+                cur_base_pre = int(first_vb.get('base', {}).get('pre_raw') or 0)
+                cur_base_post = int(last_vb.get('base', {}).get('post_raw') or 0)
+                cur_quote_pre = int(first_vb.get('quote', {}).get('pre_raw') or 0)
+                cur_quote_post = int(last_vb.get('quote', {}).get('post_raw') or 0)
+
+                if prior_base_post is not None:
+                    if cur_base_pre == prior_base_post and cur_quote_pre == prior_quote_post:
+                        matches += 1
+                    else:
+                        gaps += 1
+                        gap_details.append(dict(
+                            tx_idx=idx,
+                            signature=sig_str,
+                            expected_base=prior_base_post,
+                            actual_base=cur_base_pre,
+                            expected_quote=prior_quote_post,
+                            actual_quote=cur_quote_pre
+                        ))
+                prior_base_post = cur_base_post
+                prior_quote_post = cur_quote_post
+
+            buys = [s for s in all_verified_swaps if s.get('direction') == 'buy']
+            sells = [s for s in all_verified_swaps if s.get('direction') == 'sell']
+            buy_sol = sum(int(s.get('user_quote_raw') or 0) for s in buys) / 1e9
+            sell_sol = sum(int(s.get('user_quote_raw') or 0) for s in sells) / 1e9
+            net_sol = buy_sol - sell_sol
+
+            p_initial = None
+            p_final = None
+            if tx_swaps:
+                first_vb = tx_swaps[0][2][0].get('vault_balances') or {}
+                last_vb = tx_swaps[-1][2][-1].get('vault_balances') or {}
+                b0 = int(first_vb.get('base', {}).get('pre_raw') or 0)
+                q0 = int(first_vb.get('quote', {}).get('pre_raw') or 0)
+                b1 = int(last_vb.get('base', {}).get('post_raw') or 0)
+                q1 = int(last_vb.get('quote', {}).get('post_raw') or 0)
+                if b0 > 0 and b1 > 0:
+                    p_initial = (q0 * 1e6) / (b0 * 1e9)
+                    p_final = (q1 * 1e6) / (b1 * 1e9)
+            price_change_bps = round(((p_final - p_initial) / p_initial) * 10000, 2) if (p_initial and p_final) else 0.0
+
+            amm_analysis = dict(
+                pool=pool,
+                total_transactions_decoded=len(ordered),
+                amm_swap_transactions=len(tx_swaps),
+                verified_swaps_count=len(all_verified_swaps),
+                buys_count=len(buys),
+                sells_count=len(sells),
+                buy_volume_sol=round(buy_sol, 4),
+                sell_volume_sol=round(sell_sol, 4),
+                net_flow_sol=round(net_sol, 4),
+                vault_continuity_matches=matches,
+                vault_continuity_gaps=gaps,
+                vault_continuity_status='verified_continuous' if gaps == 0 else f'vault_gaps_detected({gaps})',
+                initial_amm_price_sol=p_initial,
+                final_amm_price_sol=p_final,
+                amm_price_change_bps=price_change_bps,
+                pool_scope_required=gaps > 0
+            )
+
     remaining_uncertainty = []
     if any(t['transition_type'] == 'fee_sweep_or_admin' for t in transitions):
         remaining_uncertainty.append('fee_sweeps_withdraw_sol_lamports_from_real_reserves_without_altering_virtual_invariants')
-    if any(t['transition_type'] == 'migration' for t in transitions):
+    if any(t['transition_type'] in ('migration', 'curve_graduation') for t in transitions):
         remaining_uncertainty.append('post_migration_amm_volume_requires_pool_scope_evidence')
     if any(e['terminal_barrier'] for e in epochs):
         remaining_uncertainty.append('terminal_barriers_censor_tail_trajectory')
@@ -674,7 +863,7 @@ def recover_launch(pipeline_db, job_row):
         rationale='Live scoring strictly prohibited. Retrospective piecewise recovery models finalized historical chain state; it does not measure prospective RPC latency, tip auction competition, or real-time frontrunning.'
     )
 
-    return dict(
+    result = dict(
         mint=mint,
         ordinal=job_row['ordinal'],
         model_version=MODEL_VERSION,
@@ -687,3 +876,6 @@ def recover_launch(pipeline_db, job_row):
         remaining_uncertainty='; '.join(remaining_uncertainty) if remaining_uncertainty else 'none',
         suitability=suitability
     )
+    if amm_analysis:
+        result['amm_graduation_analysis'] = amm_analysis
+    return result

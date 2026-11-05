@@ -69,9 +69,9 @@ For every recovered launch in the `piecewise-v1.0` dataset:
 
 | # | Batch | Ord | Mint | Recovered? | Epochs | Transitions | Supported Horizons | Behavior (30/60) | Suitability (Retro/Live) |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | `batch-100-01` | 7 | `7C8Up3xn1S5A...` | No | 4 | 3 | None | unavailable/unavailable | False/False |
+| 1 | `batch-100-01` | 7 | `7C8Up3xn1S5A...` | No | 2 | 1 | None | unavailable/unavailable | False/False |
 | 2 | `batch-100-01` | 17 | `9PWNbck73WAs...` | **YES** | 1 | 1 | 30+60, 30+180, 60+60, 60+180 | verified/verified | True/False |
-| 3 | `batch-100-01` | 18 | `XeZDzWwBB2bo...` | No | 4 | 3 | None | unavailable/unavailable | False/False |
+| 3 | `batch-100-01` | 18 | `XeZDzWwBB2bo...` | No | 2 | 1 | None | unavailable/unavailable | False/False |
 | 4 | `batch-100-01` | 23 | `4Qx3Ru4Bd1Q6...` | **YES** | 1 | 1 | 30+60, 30+180, 60+60, 60+180 | verified/verified | True/False |
 | 5 | `batch-100-01` | 26 | `HU6SqUaSUFZ2...` | **YES** | 1 | 1 | 30+60, 30+180, 60+60, 60+180 | verified/verified | True/False |
 | 6 | `batch-100-01` | 28 | `37WtcDWpRmwr...` | **YES** | 1 | 1 | 30+60, 30+180, 60+60, 60+180 | verified/verified | True/False |
@@ -90,7 +90,7 @@ For every recovered launch in the `piecewise-v1.0` dataset:
 | 19 | `batch-100-01` | 109 | `9K5kJsgUm2VP...` | **YES** | 1 | 0 | 30+60, 30+180, 60+60, 60+180 | verified/verified | True/False |
 | 20 | `batch-100-01` | 115 | `CtJ1iEee6ZTk...` | **YES** | 1 | 0 | 30+60, 30+180, 60+60, 60+180 | verified/verified | True/False |
 | 21 | `batch-100-01` | 132 | `5U7cR77y6LXp...` | **YES** | 1 | 1 | 30+60, 30+180, 60+60, 60+180 | verified/verified | True/False |
-| 22 | `batch-100-01` | 137 | `HD3YicTJQ6fe...` | No | 4 | 3 | None | unavailable/unavailable | False/False |
+| 22 | `batch-100-01` | 137 | `HD3YicTJQ6fe...` | No | 2 | 1 | None | unavailable/unavailable | False/False |
 | 23 | `batch-100-01` | 139 | `Dm7yy6xwcARW...` | **YES** | 1 | 1 | 30+60, 30+180, 60+60, 60+180 | verified/verified | True/False |
 | 24 | `batch-100-01` | 143 | `3XVdGiFaLARc...` | **YES** | 1 | 1 | 30+60, 30+180, 60+60, 60+180 | verified/verified | True/False |
 | 25 | `batch-100-01` | 146 | `EhNpLZJc1VXh...` | **YES** | 1 | 0 | 30+60, 30+180, 60+60, 60+180 | verified/verified | True/False |
@@ -123,7 +123,7 @@ For every recovered launch in the `piecewise-v1.0` dataset:
 | 52 | `batch-100-02` | 95 | `7ukenPcyDvHE...` | **YES** | 1 | 1 | 30+60, 30+180, 60+60, 60+180 | verified/verified | True/False |
 | 53 | `batch-100-02` | 100 | `4Fz6URDgzB8n...` | **YES** | 1 | 1 | 30+60, 30+180, 60+60, 60+180 | verified/verified | True/False |
 | 54 | `batch-100-02` | 104 | `7wKghBzA52JD...` | **YES** | 1 | 1 | 30+60, 30+180, 60+60, 60+180 | verified/verified | True/False |
-| 55 | `batch-100-02` | 106 | `3RWWrY7Fcyik...` | No | 4 | 3 | None | unavailable/unavailable | False/False |
+| 55 | `batch-100-02` | 106 | `3RWWrY7Fcyik...` | No | 2 | 1 | None | unavailable/unavailable | False/False |
 | 56 | `batch-100-02` | 108 | `HpzkSoBNwaVi...` | **YES** | 1 | 1 | 30+60, 30+180, 60+60, 60+180 | verified/verified | True/False |
 | 57 | `batch-100-02` | 114 | `9eA6FLNnbFAy...` | **YES** | 1 | 1 | 30+60, 30+180, 60+60, 60+180 | verified/verified | True/False |
 | 58 | `batch-100-02` | 116 | `8ADezsgEMUYm...` | **YES** | 1 | 0 | 30+60, 30+180, 60+60, 60+180 | verified/verified | True/False |

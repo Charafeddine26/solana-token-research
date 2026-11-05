@@ -36,10 +36,14 @@ This backlog formalizes unselected research options and future engineering works
 
 ### BL-02: Deepen Track 2 Post-Graduation AMM Token Flow Analysis
 * **Track**: Track 2 (Active & Multi-Epoch Recovery)
-* **Status**: Backlog / Offline Research
+* **Status**: Completed (Offline Analysis Verified - Zero Provider Spending)
 * **Provider Cost**: Exactly **0 provider credits** (Saved raw transaction histories in batch archives).
 * **Objective**:
-  Deepen the piecewise outcome model to decode and reconstruct post-graduation liquidity pool dynamics for tokens that successfully complete the Pump curve and migrate to Raydium / AMM pools (such as the 4 migrated tokens identified in the 100-partial inventory: `D8...pump`, `G9...pump`, `5v...pump`, `8N...pump`).
+  Deepen the piecewise outcome model to decode and reconstruct post-graduation liquidity pool dynamics for tokens that successfully complete the Pump curve and migrate to Raydium / AMM pools (specifically the 4 graduated launches identified in the 100-partial inventory:
+  * `batch-100-01` Ord 7: `7C8Up3xn1S5AHngdBjY3CRF3tezbe9rR37UvtpRopump` (pool `DaC6odu43iP2Htc94eC5w8e9sbZHxT9Eo6Gh2KoVhdYN`, `mint` page_cap at 51s, 423 saved `PUMPSWAP_AMM` txs)
+  * `batch-100-01` Ord 18: `XeZDzWwBB2boZCY68ggxKL1dp2nBCxXAiEENQYMpump` (pool `CfwaQ5ByFBy386p2XSVYZdZUrpKa2gS67RtxnkUwf9XA`, `mint` page_cap at 84s, 365 saved `PUMPSWAP_AMM` txs)
+  * `batch-100-01` Ord 137: `HD3YicTJQ6feHEWx65Me9zZx4QADnufzgnaRxYrzpump` (pool `HuNZEPHgF1YNRuhnob9NVbmf4aKvpEaWHjCt7rxuWnxo`, `mint` page_cap at 67s, 786 saved `PUMPSWAP_AMM` txs)
+  * `batch-100-02` Ord 106: `3RWWrY7FcyikEb9V2PFxR7PCBJU6ZW9kkE6pTSYqpump` (pool `4oGkmpQintwsBbhyUf6xS5jMzGKcuXn8Ju7qrQC9HzV3`, `mint` page_cap at 193s, 615 saved `PUMPSWAP_AMM` txs)).
 * **Technical Scope**:
   1. **Raydium Migration & AMM Decoder**: Implement decoders for Raydium liquidity pool initialization, LP minting, and initial swap routing.
   2. **Cross-Protocol Liquidity Continuity**: Model liquidity bridging between the bonding curve migration transaction and the first AMM pool swap without assuming seamless price parity.

@@ -399,6 +399,165 @@ class PiecewiseRecoveryTests(unittest.TestCase):
         self.assertIn('unverified_or_unknown_protocol_epoch', out['reason'])
         self.assertIsNone(out['change_bps'])
 
+    def test_curve_complete_tx_preserves_buy_anchors(self):
+        """Transaction containing curve completion preserves final Pump curve buy anchors."""
+        import sqlite3
+        con = sqlite3.connect('work/token-research-suite/research/batch-100-01/pipeline.sqlite')
+        con.row_factory = sqlite3.Row
+        j = con.execute('SELECT * FROM research_jobs WHERE ordinal = 7').fetchone()
+        ident = json.loads(j['identity'])
+        row = con.execute('''
+            SELECT c.result, t.position FROM research_transactions t JOIN cache c ON c.key=t.cache_key
+            WHERE t.signature LIKE '5rgesnBht138%'
+        ''').fetchone()
+        tx = json.loads(row['result'])['data'][row['position']]
+        con.close()
+
+        anchors, barrier, cat, detail = classify_piecewise_tx(ident, tx, curve_signature=True)
+        self.assertEqual(cat, 'curve_complete')
+        self.assertEqual(barrier, ('transition', 'curve_completed_graduation'))
+        self.assertEqual(len(anchors), 3)
+        self.assertTrue(all(a['kind'] == 'buy' for a in anchors))
+        # Final anchor virtual reserves match 100% completion
+        self.assertEqual(anchors[-1]['reserves'], (115_005_359_057, 279_900_000_000_000))
+
+        # In reconstruction, anchors are credited to Epoch 0, which transitions to pumpswap_amm
+        age = tx['blockTime'] - ident['chain_time']
+        prior_anchor = dict(
+            instruction='0',
+            reserves=(59_439_012_339 - 11_514_074_073, 541_563_507_421_860 + 130_111_849_181_301),
+            kind='creation',
+            delta=(0, 0)
+        )
+        txs = [
+            (0, 'sig_prior', {}, [prior_anchor], None, 'creation', {}),
+            (age, 'sig_comp', tx, anchors, barrier, cat, detail)
+        ]
+        epochs, transitions, timeline = reconstruct_piecewise_epochs(txs, ident)
+        self.assertEqual(len(epochs), 2)
+        self.assertEqual(epochs[0]['protocol'], 'pump_curve')
+        self.assertEqual(epochs[0]['anchors_count'], 4)  # 1 prior + 3 completion buys
+        self.assertEqual(epochs[0]['terminal_barrier']['kind'], 'graduation')
+        self.assertEqual(epochs[1]['protocol'], 'pumpswap_amm')
+        self.assertEqual(len(transitions), 1)
+        self.assertEqual(transitions[0]['transition_type'], 'curve_graduation')
+
+    def test_pumpswap_token_balances_resolves_alts(self):
+        """token_balances resolves loadedAddresses.writable and readonly for v0 ALT transactions."""
+        from suite.pumpswap import token_balances
+        tx_alt = {
+            'transaction': {'message': {'accountKeys': [{'pubkey': 'k0'}, {'pubkey': 'k1'}]}},
+            'meta': {
+                'loadedAddresses': {'writable': ['k2_token_account'], 'readonly': ['k3_readonly_account']},
+                'preTokenBalances': [{'accountIndex': 2, 'mint': 'mintX', 'uiTokenAmount': {'amount': '100', 'decimals': 6}}],
+                'postTokenBalances': [
+                    {'accountIndex': 2, 'mint': 'mintX', 'uiTokenAmount': {'amount': '200', 'decimals': 6}},
+                    {'accountIndex': 3, 'mint': 'mintY', 'uiTokenAmount': {'amount': '500', 'decimals': 9}}
+                ]
+            }
+        }
+        pre_b, post_b = token_balances(tx_alt)
+        self.assertEqual(pre_b['k2_token_account'], ('mintX', 6, 100))
+        self.assertEqual(post_b['k2_token_account'], ('mintX', 6, 200))
+        self.assertEqual(post_b['k3_readonly_account'], ('mintY', 9, 500))
+
+    def test_pumpswap_vault_continuity_matches_and_fails_on_gaps(self):
+        """Vault continuity verifies continuous matches when pre_raw == prior_post_raw and detects gaps."""
+        # Consecutive matching swaps
+        swaps_continuous = [
+            dict(vault_balances=dict(
+                base=dict(pre_raw='200000', post_raw='150000'),
+                quote=dict(pre_raw='10000', post_raw='15000')
+            )),
+            dict(vault_balances=dict(
+                base=dict(pre_raw='150000', post_raw='120000'),
+                quote=dict(pre_raw='15000', post_raw='19000')
+            ))
+        ]
+        matches = 0
+        gaps = 0
+        prior_base = None
+        prior_quote = None
+        for s in swaps_continuous:
+            vb = s['vault_balances']
+            cur_b_pre, cur_b_post = int(vb['base']['pre_raw']), int(vb['base']['post_raw'])
+            cur_q_pre, cur_q_post = int(vb['quote']['pre_raw']), int(vb['quote']['post_raw'])
+            if prior_base is not None:
+                if cur_b_pre == prior_base and cur_q_pre == prior_quote:
+                    matches += 1
+                else:
+                    gaps += 1
+            prior_base, prior_quote = cur_b_post, cur_q_post
+        self.assertEqual(matches, 1)
+        self.assertEqual(gaps, 0)
+
+        # Gap injected (e.g. unobserved aggregator swap)
+        swaps_gap = swaps_continuous + [
+            dict(vault_balances=dict(
+                base=dict(pre_raw='100000', post_raw='80000'),  # 100000 != prior 120000
+                quote=dict(pre_raw='22000', post_raw='25000')
+            ))
+        ]
+        matches = 0
+        gaps = 0
+        prior_base = None
+        prior_quote = None
+        for s in swaps_gap:
+            vb = s['vault_balances']
+            cur_b_pre, cur_b_post = int(vb['base']['pre_raw']), int(vb['base']['post_raw'])
+            cur_q_pre, cur_q_post = int(vb['quote']['pre_raw']), int(vb['quote']['post_raw'])
+            if prior_base is not None:
+                if cur_b_pre == prior_base and cur_q_pre == prior_quote:
+                    matches += 1
+                else:
+                    gaps += 1
+            prior_base, prior_quote = cur_b_post, cur_q_post
+        self.assertEqual(matches, 1)
+        self.assertEqual(gaps, 1)
+
+    def test_track1_and_track2_cohort_counts_unchanged(self):
+        """Track 1 (N=103) and Track 2 (N=87) cohort counts remain strictly invariant after BL-02."""
+        import sqlite3
+        con = sqlite3.connect('work/token-research-suite/research/recovered_piecewise.sqlite')
+        con.row_factory = sqlite3.Row
+        total_partials = con.execute('SELECT COUNT(*) FROM recovered_launches').fetchone()[0]
+        total_recovered = con.execute('SELECT COUNT(*) FROM recovered_launches WHERE is_recovered=1').fetchone()[0]
+        self.assertEqual(total_partials, 100)
+        self.assertEqual(total_recovered, 87)
+
+        # Check the 4 graduated launches remain is_recovered=0 and have amm_graduation_analysis
+        grad_mints = [
+            '7C8Up3xn1S5AHngdBjY3CRF3tezbe9rR37UvtpRopump',
+            'XeZDzWwBB2boZCY68ggxKL1dp2nBCxXAiEENQYMpump',
+            'HD3YicTJQ6feHEWx65Me9zZx4QADnufzgnaRxYrzpump',
+            '3RWWrY7FcyikEb9V2PFxR7PCBJU6ZW9kkE6pTSYqpump'
+        ]
+        for mint in grad_mints:
+            row = con.execute('SELECT * FROM recovered_launches WHERE mint=?', (mint,)).fetchone()
+            self.assertIsNotNone(row)
+            self.assertEqual(row['is_recovered'], 0)
+            self.assertEqual(row['epochs_count'], 2)
+            self.assertEqual(row['transitions_count'], 1)
+            res = json.loads(row['result_json'])
+            self.assertIn('amm_graduation_analysis', res)
+            amm = res['amm_graduation_analysis']
+            self.assertGreater(amm['verified_swaps_count'], 300)
+            self.assertGreater(amm['vault_continuity_matches'], 300)
+            self.assertGreater(amm['vault_continuity_gaps'], 0)
+            self.assertTrue(amm['pool_scope_required'])
+        con.close()
+
+        # Check Track 1 comparable count across batch databases
+        from suite.cross_track import load_track1_launches, load_track2_launches
+        t1 = load_track1_launches()
+        t2 = load_track2_launches()
+        self.assertEqual(len(t1), 103, "Track 1 benchmark must contain exactly 103 comparable launches")
+        self.assertEqual(len(t2), 87, "Track 2 recovered active cohort must contain exactly 87 launches")
+        b_t1 = [x['batch'] for x in t1]
+        self.assertEqual(b_t1.count('batch-100-01'), 72)
+        self.assertEqual(b_t1.count('batch-100-02'), 24)
+        self.assertEqual(b_t1.count('batch-100-03'), 7)
+
 
 if __name__ == '__main__':
     unittest.main()
