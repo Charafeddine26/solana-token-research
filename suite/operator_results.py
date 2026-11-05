@@ -111,13 +111,20 @@ def launches(report, features, query):
 def view(query, batch=None):
     if batch is not None and query.get('cohort') != 'pilot':
         from .operator_dashboard import batch_launches, number, opening_activity, population, saved_count
-
-        body = ('<div class="eyebrow">Completed batch evidence</div><h1>Research results · batch-100-01</h1>'
+        name = batch['batch']
+        body = (f'<div class="eyebrow">Completed batch evidence</div><h1>Research results · {e(name)}</h1>'
                 '<p class="lede">Results reconstructed from the saved finalized transaction histories. '
                 'The coverage figures refer to the attempted cohort.</p>'
-                '<p><a href="#batch-launches">Find an attempted launch</a> · '
-                '<a href="/research-batches?batch=batch-100-01#evidence-timing">Recorded timing and limits</a> · '
+                f'<p><a href="#batch-launches">Find an attempted launch</a> · '
+                f'<a href="/research-batches?batch={e(name)}#evidence-timing">Recorded timing and limits</a> · '
                 '<a href="/results?cohort=pilot">Open the separate frozen pilot</a></p>')
+        from .operator_status import snapshot
+        completed_batches = [r['batch'] for r in snapshot()['rows'] if r['reason'] in ('target_drained', 'candidate_cap_drained')]
+        if len(completed_batches) > 1:
+            body += '<p class="actions">Switch batch: ' + ' · '.join(
+                f'<a href="/results?batch={e(b)}"><strong>{e(b)}</strong></a>' if b == name else f'<a href="/results?batch={e(b)}">{e(b)}</a>'
+                for b in completed_batches
+            ) + '</p>'
         body += population(batch) + opening_activity(batch)
         both = saved_count(batch, 'both_covered')
         outcomes_only = saved_count(batch, 'outcome_covered') - both
@@ -126,10 +133,10 @@ def view(query, batch=None):
                  f'{number(outcomes_only)} have all four price outcomes with incomplete behavior coverage. '
                  f'{number(behavior_only)} have verified behavior with fewer than four available outcomes. '
                  'These are marginal curve-price changes. Execution estimates require additional historical evidence.</p>'
-                 '<p><a href="/reports/batch-100-01">Archived descriptive report</a> · '
-                 '<a href="/reports/batch-100-01-reconciliation">Coverage, timing and accounting notes</a></p>'
-                 + batch_launches(batch['batch'], query, results=True))
-        return page('Batch results', body, current='/results')
+                 f'<p><a href="/reports/{e(name)}">Archived descriptive report</a> · '
+                 f'<a href="/reports/{e(name)}-reconciliation">Coverage, timing and accounting notes</a></p>')
+        body += batch_launches(batch['batch'], query, results=True)
+        return page(f'Batch results · {e(name)}', body, current='/results')
     body = ('<div class="eyebrow">Saved research</div><h1>Research results</h1>'
             '<p class="lede">Compare early behavior with later changes in the curve price. '
             'These results are exploratory and cannot establish achievable profit.</p>')

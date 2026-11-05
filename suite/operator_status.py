@@ -122,10 +122,12 @@ def state_for(row, workspace, now):
         if workspace != 'held':
             return 'Waiting', 'supervisor_only'
         return 'Collector lock held', 'processing'
-    if (deadline and pipeline.get('history_attempted', 0) >= row['config']['target']
+    if (deadline and (pipeline.get('history_attempted', 0) >= row['config'].get('target', float('inf'))
+                      or pipeline.get('discovered', 0) >= row['config'].get('candidates', float('inf')))
             and row['coverage'].get('terminal_attempts') == pipeline.get('history_attempted')
             and not pipeline.get('verify_pending') and pipeline.get('next_due') is None):
-        return 'Completed · saved batch', 'target_drained'
+        reason = 'target_drained' if pipeline.get('history_attempted', 0) >= row['config'].get('target', float('inf')) else 'candidate_cap_drained'
+        return 'Completed · saved batch', reason
     if workspace == 'held':
         return 'Needs attention', 'other_collector'
     if not deadline:
@@ -142,7 +144,7 @@ def resume_for(row, workspace, now):
         return 'The collector code differs from the registration. The original definitions need to be restored or reviewed.'
     if row['deadline'] is None:
         return 'This batch has no saved start. A first start needs explicit approval.'
-    if row['reason'] == 'target_drained':
+    if row['reason'] in ('target_drained', 'candidate_cap_drained'):
         return 'This completed batch has no queued work to resume.'
     if row['halt'] or (row['pipeline'] or {}).get('halt'):
         return 'The registered batch has a recorded hard halt. Keep its evidence and ask the coordinator to review it.'

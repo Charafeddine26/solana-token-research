@@ -43,6 +43,8 @@ MESSAGES = {
                           'Check the original worker log and the resume checks below.'),
     'target_drained': ('The attempt target was reached and all attempted jobs are terminal.', 'Some launches have partial evidence.',
                        'Open Results to review coverage and inspect individual launches.'),
+    'candidate_cap_drained': ('The registered candidate cap was reached and all attempted jobs are terminal.', 'Some launches have partial evidence.',
+                              'Open Results to review coverage and inspect individual launches.'),
     'budget_exhausted': ('Collection reached a registered budget limit.', 'Unfinished histories may be partial. The collector blocks new provider requests and keeps reservations.',
                          'Review coverage and the original limits with the coordinator.'),
     'storage_cap': ('Collection reached its database storage limit.', 'Some evidence could not be saved. The collector records a halt.',
@@ -111,7 +113,7 @@ def summary(row, now):
                  f'{number(saved_count(row, "history_attempted"))} / {number(config["target"])}',
                  'Attempts are separate from verified coverage and overall project completion.') +
             card('Last saved evidence', freshness, unavailable(row['last_update'])) +
-            card('Registered deadline' if row['reason'] == 'target_drained' else 'Must stop by',
+            card('Registered deadline' if row['reason'] in ('target_drained', 'candidate_cap_drained') else 'Must stop by',
                  datetime.fromtimestamp(expires).astimezone().strftime('%d %b, %H:%M %Z')
                  if expires is not None else 'Awaiting start',
                  f'{utc(expires)} · Other limits can stop work sooner.' if expires is not None
@@ -198,8 +200,8 @@ def home(status, *, controls):
                  '<a href="#population-counts">Compare coverage counts</a>'
                  f'<a href="/research-batches?batch={e(row["batch"])}#batch-controls">Stop and resume guidance</a>'
                  f'<a href="/">Refresh status</a></p><small>Snapshot as of {utc(status["checked_at"])}.</small>')
-        if row['reason'] == 'target_drained':
-            body += '<p><a href="/results">Open saved batch results</a> · <a href="#evidence-timing">Recorded timing</a></p>'
+        if row['reason'] in ('target_drained', 'candidate_cap_drained'):
+            body += f'<p><a href="/results?batch={e(row["batch"])}">Open saved batch results</a> · <a href="#evidence-timing">Recorded timing</a></p>'
         body += population(row) + opening_activity(row) + evidence_timing(row) + '</section>'
     else:
         state = ('Needs attention' if status['errors'] or status['workspace'] == 'unknown'

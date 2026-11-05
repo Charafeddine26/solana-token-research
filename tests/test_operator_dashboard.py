@@ -25,6 +25,14 @@ class OperatorStatusTests(unittest.TestCase):
         self.assertEqual(operator_status.state_for(row, 'free', 1001),
                          ('Stopped', 'session_deadline'))
 
+    def test_candidate_cap_drained_batch_remains_completed_past_deadline(self):
+        row = dict(config={'target':100, 'candidates':200, 'process_restart_cap':2}, deadline=1000,
+                   pipeline={'history_attempted':86, 'discovered':200, 'next_due':None, 'verify_pending':0},
+                   coverage={'terminal_attempts':86}, halt=None, stop_requested=False,
+                   supervisor='free', process_restarts=0)
+        self.assertEqual(operator_status.state_for(row, 'free', 1001),
+                         ('Completed · saved batch', 'candidate_cap_drained'))
+
     def test_recent_evidence_does_not_attest_worker_activity(self):
         row = dict(pipeline=None, halt=None, stop_requested=False, supervisor='held',
                    deadline=2000, retry_until=0, last_update=999,

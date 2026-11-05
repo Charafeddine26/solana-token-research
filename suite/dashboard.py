@@ -459,15 +459,25 @@ class Handler(BaseHTTPRequestHandler):
             batch = None
             if self.fixture is None:
                 from .operator_status import snapshot
-                batch = next((row for row in snapshot()['rows'] if row['batch'] == 'batch-100-01'
-                              and row['reason'] == 'target_drained'), None)
+                selected = query.get('batch')
+                rows = [row for row in snapshot()['rows'] if row['reason'] in ('target_drained', 'candidate_cap_drained')]
+                if selected:
+                    batch = next((row for row in snapshot()['rows'] if row['batch'] == selected), None)
+                elif rows:
+                    batch = rows[0]
             return view(query, batch),'text/html'
-        if path in (['reports','batch-100-01'], ['reports','batch-100-01-reconciliation']):
-            if self.fixture is not None:
+        if path and path[0] == 'reports':
+            if self.fixture is not None or len(path) != 2:
                 raise LookupError()
-            filename = ('batch-100-01-descriptive-report.md' if path[-1] == 'batch-100-01'
-                        else 'batch-100-01-operator-reconciliation.md')
-            return (ROOT/'docs'/'research'/filename).read_text(),'text/plain'
+            mapping = {
+                'batch-100-01': 'batch-100-01-descriptive-report.md',
+                'batch-100-01-reconciliation': 'batch-100-01-operator-reconciliation.md',
+                'batch-100-02': 'batch-100-02-descriptive-report.md',
+                'batch-100-02-reconciliation': 'batch-100-02-operator-reconciliation.md',
+            }
+            if path[1] in mapping:
+                return (ROOT/'docs'/'research'/mapping[path[1]]).read_text(),'text/plain'
+            raise LookupError()
         if path in (['contract-audit'],['api','contract-audit']):
             from .audit_jobs import token
             from .knowledge_dashboard import data, view
