@@ -456,7 +456,18 @@ class Handler(BaseHTTPRequestHandler):
             return guide(controls=self.controls),'text/html'
         if path==['results']:
             from .operator_results import view
-            return view(query),'text/html'
+            batch = None
+            if self.fixture is None:
+                from .operator_status import snapshot
+                batch = next((row for row in snapshot()['rows'] if row['batch'] == 'batch-100-01'
+                              and row['reason'] == 'target_drained'), None)
+            return view(query, batch),'text/html'
+        if path in (['reports','batch-100-01'], ['reports','batch-100-01-reconciliation']):
+            if self.fixture is not None:
+                raise LookupError()
+            filename = ('batch-100-01-descriptive-report.md' if path[-1] == 'batch-100-01'
+                        else 'batch-100-01-operator-reconciliation.md')
+            return (ROOT/'docs'/'research'/filename).read_text(),'text/plain'
         if path in (['contract-audit'],['api','contract-audit']):
             from .audit_jobs import token
             from .knowledge_dashboard import data, view

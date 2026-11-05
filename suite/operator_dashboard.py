@@ -16,24 +16,17 @@ POPULATIONS = (
     ('Detailed histories attempted', 'history_attempted', 'Eligible launches where detailed history work began.'),
     ('Coins with sufficient behavioral data', 'behavior_covered', 'Evidence supports both registered behavior checkpoints.'),
     ('Coins with sufficient price-outcome data', 'outcome_covered', 'Evidence supports all four registered curve-price comparisons.'),
+    ('Coins with both behavior and outcomes', 'both_covered', 'The same launch has both behavior checkpoints and all four price comparisons.'),
     ('Coins with supported execution estimates', 'execution_supported', 'Historical fees, permissions and reserves support an execution estimate.'),
 )
 
 MESSAGES = {
     'registered': ('Waiting for a first start.', 'This registration contains the limits. No start is recorded.',
                    'Review the named registration and approve its exact limits before starting.'),
-    'capturing': ('Recent launch notices were saved.', 'Saved launch notices feed the eligibility queue.',
-                  'Keep this Mac awake and refresh the status to check for gaps.'),
-    'processing': ('A supervised collector holds the workspace.', 'It may be checking eligibility, reading histories or saving results.',
-                   'Check the coverage counts and refresh to see new saved evidence.'),
-    'connecting': ('The collector is connecting to the launch feed.', 'Launches during a connection gap may be missing.',
-                   'The collector retries within its limits. Refresh to see whether receipts return.'),
-    'scheduled': ('The collector is waiting for its next check.', 'Some coins need later chain data before their histories can be verified.',
-                  'Refresh after the next scheduled check.'),
+    'processing': ('The supervisor and workspace locks are held.', 'The worker phase and health are unknown.',
+                   'Check the original worker log for activity.'),
     'supervisor_only': ('The supervisor is active while its worker does not hold the shared lock.',
                         'Work may be starting, restarting or closing.', 'Refresh before taking any action.'),
-    'stale': ('Saved evidence is stale or missing.', 'There is no current batch heartbeat. A quiet feed, sleep, or a stalled connection can look alike.',
-              'Check the worker log and keep the Mac awake. Confirm the worker’s state before considering a restart.'),
     'operator_stop': ('A stop was requested for this batch.', 'The collector checks for the stop and preserves saved data and reservations.',
                       'Wait until the collector releases the lock, then review the resume checks.'),
     'stop_unconfirmed': ('A stop request is saved for this batch.', 'A collector still holds the workspace, and the dashboard cannot identify it.',
@@ -48,8 +41,8 @@ MESSAGES = {
                      'Check local permissions or ask the coordinator to inspect the lock.'),
     'ended_unconfirmed': ('The batch started and no collector lock is held.', 'There is no saved final receipt. A normal exit, interruption or early stop can leave this state.',
                           'Check the original worker log and the resume checks below.'),
-    'target_drained': ('The attempt target was reached and no scheduled work remains.', 'Some attempts can still have incomplete evidence. The backend does not save a final supervisor receipt.',
-                       'Review the separate coverage counts and the saved research report when it is available.'),
+    'target_drained': ('The attempt target was reached and all attempted jobs are terminal.', 'Some launches have partial evidence.',
+                       'Open Results to review coverage and inspect individual launches.'),
     'budget_exhausted': ('Collection reached a registered budget limit.', 'Unfinished histories may be partial. The collector blocks new provider requests and keeps reservations.',
                          'Review coverage and the original limits with the coordinator.'),
     'storage_cap': ('Collection reached its database storage limit.', 'Some evidence could not be saved. The collector records a halt.',
@@ -83,6 +76,8 @@ def unavailable(value):
 
 
 def saved_count(row, key):
+    if key in row['coverage']:
+        return row['coverage'][key]
     pipeline = row['pipeline']
     if pipeline is not None:
         return pipeline.get(key)
@@ -102,25 +97,22 @@ def health(row):
 def summary(row, now):
     config = row['config']
     expires = row['deadline']
-    # The supervisor persists its deadline at first start. End time is not recorded.
-    elapsed = duration(min(now, expires) - (expires - config['wall_seconds'])) if expires else 'Awaiting start'
     freshness = 'No saved timestamp'
     if row['last_update'] is not None:
         freshness = iso_age(row['last_update'], now=now) + ' ago'
         if row['supervisor'] == 'held' and now - row['last_update'] > SAVED_EVIDENCE_MAX_AGE:
             freshness += ' · Stale'
     return ('<div class="cards compact status-grid">' +
-            card('Activity', row['activity']) +
+            card('Batch record', row['activity'], 'Worker health: Unknown · Exit cause: Unknown') +
             card('Estimated credits reserved / registered ceiling',
                  f'{number(saved_count(row, "estimated_credits"))} / {number(config["credits"])}',
-                 'Failed and interrupted requests can reserve credits. Check provider billing separately.') +
+                 'Local ledger estimate. Provider billing: Unknown.') +
             card('Progress toward 100 attempts' if config['target'] == 100 else 'Progress toward attempt target',
                  f'{number(saved_count(row, "history_attempted"))} / {number(config["target"])}',
                  'Attempts are separate from verified coverage and overall project completion.') +
-            card('Last saved update', freshness, f'{unavailable(row["last_update"])} · Saved evidence, not a heartbeat') +
-            card('Time since registered start', elapsed,
-                 'Through the deadline at most. An end time is not recorded.') +
-            card('Must stop by', datetime.fromtimestamp(expires).astimezone().strftime('%d %b, %H:%M %Z')
+            card('Last saved evidence', freshness, unavailable(row['last_update'])) +
+            card('Registered deadline' if row['reason'] == 'target_drained' else 'Must stop by',
+                 datetime.fromtimestamp(expires).astimezone().strftime('%d %b, %H:%M %Z')
                  if expires is not None else 'Awaiting start',
                  f'{utc(expires)} · Other limits can stop work sooner.' if expires is not None
                  else 'The first start sets the deadline.') + '</div>')
@@ -132,6 +124,42 @@ def population(row):
             'An attempted history may be partial, even when the first minute has usable data.</p>'
             '<div class="cards compact">' + ''.join(card(label, number(row[key] if key in row else saved_count(row, key)), explanation)
               for label, key, explanation in POPULATIONS) + '</div>')
+
+
+def opening_activity(row):
+    coverage = row['coverage']
+    if not coverage:
+        return ''
+    inactive, active = coverage['verified_inactive'], coverage['verified_active']
+    unknown = saved_count(row, 'history_attempted') - inactive - active
+    return (f'<h3>Trading in the first 60 seconds</h3><p><strong>{number(inactive)} verified inactive</strong>, '
+            f'{number(active)} with verified trades and <strong>{number(unknown)} unknown</strong>. '
+            'Inactive means zero decoded buys and sells in the verified curve window from launch through '
+            'just before age 60 seconds, including trades in the creation transaction. '
+            'Insufficient behavior evidence leaves activity unknown.</p>')
+
+
+def evidence_timing(row):
+    timing = row['timing']
+    windows = (
+        ('Supervisor start marker to last saved materialization', 'supervised_start', 'last_materialized'),
+        ('First to last discovery receipt', 'first_receipt', 'last_receipt'),
+        ('First RPC reservation to last saved RPC response', 'first_rpc', 'last_rpc_response'),
+        ('First to last attempted launch by chain timestamp', 'first_launch', 'last_launch'),
+    )
+    rows = []
+    for label, start, end in windows:
+        first, last = timing.get(start), timing.get(end)
+        if first is not None and last is not None and last >= first:
+            minutes, seconds = divmod(round(last - first), 60)
+            rows.append((label, utc(first), utc(last), f'{minutes} min {seconds:02} s'))
+    if not rows:
+        return ''
+    note = ('<p>The archived 24-minute estimate has no recorded endpoints. The roughly 32-minute '
+            'interval measures the supervisor start marker through the last saved materialization. '
+            'Exact worker exit time and cause are unknown.</p>' if row['batch'] == 'batch-100-01' else '')
+    return ('<h3 id="evidence-timing">Recorded timing</h3>' +
+            table(['Interval', 'Start', 'End', 'Elapsed'], rows) + note)
 
 
 def data_notice(status, controls):
@@ -170,7 +198,9 @@ def home(status, *, controls):
                  '<a href="#population-counts">Compare coverage counts</a>'
                  f'<a href="/research-batches?batch={e(row["batch"])}#batch-controls">Stop and resume guidance</a>'
                  f'<a href="/">Refresh status</a></p><small>Snapshot as of {utc(status["checked_at"])}.</small>')
-        body += population(row) + '</section>'
+        if row['reason'] == 'target_drained':
+            body += '<p><a href="/results">Open saved batch results</a> · <a href="#evidence-timing">Recorded timing</a></p>'
+        body += population(row) + opening_activity(row) + evidence_timing(row) + '</section>'
     else:
         state = ('Needs attention' if status['errors'] or status['workspace'] == 'unknown'
                  else 'Activity unconfirmed' if status['workspace'] == 'held' else 'Idle')
@@ -214,9 +244,9 @@ def technical(row):
     interruptions = [gap for gap in gaps if 'interrupted' in gap['reason']]
     body = ''
     if interruptions:
-        body += ('<p class="notice"><strong>Discovery connection interrupted.</strong> Launches in the gap may be missing. '
-                 'The collector saved the interruption and can retry within the registered connection limit. '
-                 'Expand details to check whether later receipts closed the gap.</p>')
+        body += ('<p class="notice"><strong>Discovery gap recorded.</strong> Launches during a gap may be missing. '
+                 'A journal entry alone leaves the cause and any recovery unknown. '
+                 'Expand details to see the timestamps and saved reason.</p>')
     body += ('<details><summary>Technical details and evidence</summary>'
              f'<p>Saved state <code>{e(STATE / "research" / row["batch"])}</code>.</p>'
              f'<p>Backend reason <code>{e(row["reason"])}</code>. '
@@ -238,8 +268,9 @@ def registered_limits(row):
         ('Eligibility and detailed histories', f'Check at most {number(cfg["candidates"])} candidates. Attempt up to {number(cfg["target"])} histories.'),
         ('History pages per address scope', number(cfg.get('page_cap') or PAGE_CAP)),
         ('Estimated credit reservations', f'{number(saved_count(row, "estimated_credits"))} of {number(cfg["credits"])}'),
-        ('Counted operations, including an upper bound for discovery',
-         f'{operations} of {number(cfg["operations"])}'),
+        ('Pipeline RPC reservations', f'{number(used)} of {number(cfg["operations"] - cfg["discovery_operation_reserve"])}'),
+        ('Discovery operation upper bound', f'{number(row["discovery_operations_upper_bound"])} of {number(cfg["discovery_operation_reserve"])} reserved'),
+        ('Combined operation upper bound', f'{operations} of {number(cfg["operations"])}'),
         ('Pipeline database', f'{number(cfg["storage_bytes"])} bytes'),
         ('Discovery storage per segment', f'{number(DISCOVERY_STORAGE)} bytes'),
         ('Knowledge index, total ceiling', f'{number(cfg["index_storage_bytes"])} bytes'),
@@ -263,7 +294,7 @@ def proposal():
             '<a href="/start-here#collection">Read the collection guide</a>.</p></section>')
 
 
-def batch_launches(batch, query):
+def batch_launches(batch, query, *, results=False):
     try:
         rows = launch_rows(batch)
     except (OSError, ValueError, sqlite3.Error):
@@ -272,9 +303,12 @@ def batch_launches(batch, query):
         return '<p>No launches are queued in the saved pipeline for this batch.</p>'
     q = query.get('q', '').strip()[:100]
     coverage = query.get('coverage', '')
+    action = '/results' if results else '/research-batches'
+    description = ('This table shows the saved attempted histories, including partial cases.' if results
+                   else 'This table shows the pipeline queue. A launch can appear before its evidence is published to Coin audit.')
     body = ('<h3 id="batch-launches">Browse this batch’s launches</h3>'
-            '<p>This table shows the pipeline queue. A launch can appear before its evidence has been published to Coin audit.</p>'
-            '<form action="/research-batches#batch-launches" method="get">'
+            f'<p>{description}</p>'
+            f'<form action="{action}#batch-launches" method="get">'
             f'<input type="hidden" name="batch" value="{e(batch)}">'
             f'<label>Coin name or contract<input type="search" name="q" value="{e(q)}" maxlength="100"></label>'
             '<label>Evidence filter<select name="coverage"><option value="">All launches</option>'
@@ -292,7 +326,8 @@ def batch_launches(batch, query):
          evidence(row['behavior']), evidence(row['outcomes']),
          ', '.join(label for present, label in ((row['capped'], 'Page limit'), (row['barriers'], 'Recorded barrier'))
                    if present) or 'None recorded')
-        for row in rows if (coverage != 'limited' or row['capped'] or row['barriers'])
+        for row in rows if (not results or row['history_attempted'])
+        and (coverage != 'limited' or row['capped'] or row['barriers'])
         and (not q or q.casefold() in f'{row["name"] or ""} {row["mint"]}'.casefold())],
         'No launches match these filters.')
 
@@ -331,7 +366,7 @@ def batches(status, query, *, controls, token):
         body += (f'<p>{e(row["resume"])}</p>'
                  '<p>Registered batch starts and resumes use the authorized Terminal command. A collector launched directly '
                  'from Terminal also uses the named stop command. <a href="/start-here#collection">See the steps</a>.</p>')
-        body += population(row) + technical(row) + batch_launches(row['batch'], query)
+        body += population(row) + opening_activity(row) + evidence_timing(row) + technical(row) + batch_launches(row['batch'], query)
     if not any(item['batch'] == 'batch-100-01' for item in rows):
         body += proposal()
     body += ('<p class="muted">Recovery has been tested offline. The supervised operational checkout had zero '
@@ -409,8 +444,8 @@ def walkthrough():
         <p class="lede">The batch on these screens is an example. Coin audit can also show real, older evidence from
         the bundled frozen pilot, with its cohort identified.</p>
         <ol>
-        <li><a href="/">Open Home</a>. Read <strong>Activity</strong>, <strong>Last saved update</strong> and
-        <strong>Must stop by</strong>. A saved update is a timestamp on evidence. It does not confirm a healthy live connection.</li>
+        <li><a href="/">Open Home</a>. Read <strong>Batch record</strong>, <strong>Last saved evidence</strong> and
+        the deadline. The saved timestamp shows when evidence was recorded. Worker health is listed separately.</li>
         <li>Compare <strong>Estimated credits reserved</strong> with the registered ceiling on the same card.
         Reservations can include failed requests. The provider records billing separately.</li>
         <li><a href="/#population-counts">Compare coverage counts</a>. Start with discoveries, then check attempts,

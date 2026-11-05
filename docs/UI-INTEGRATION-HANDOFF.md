@@ -63,3 +63,11 @@ The walkthrough follow-up re-ran all 93 Python tests. Chromium verified the fixe
 4. If the dashboard regresses, close its local server and use the prior dashboard checkout or revert only the UI commits. The prior dashboard can still open the same original runtime data. If a named stop was requested, retain the stop marker and handle resume under the original registration. Keep all raw state, deadlines, budgets and ledgers intact during rollback.
 
 There is no data migration or rollback step for a view-only preview.
+
+## Integrated local dashboard
+
+The owner URL is [port 8876](http://127.0.0.1:8876/). Start the merged checkout with the original runtime, read-only, using `scripts/Open-Solana-Research.command`. The separate practice server labels its synthetic data and keeps its own temporary workspace. The [operator reconciliation](research/batch-100-01-operator-reconciliation.md) records the corrected coverage, inactivity window, timeline and proposed pending allocation limits.
+
+Integration acceptance passed 95 Python tests. The UI agent and independent reviewer verified the desktop and mobile owner workflow against the completed runtime. The registration, timing markers, discovery journal, pipeline and knowledge index matched their pre-integration SHA-256 values.
+
+For local rollback, identify and stop only the read-only dashboard server. To preview the previous owner UI, use a separate checkout at `7fb3bad` and start its dashboard in read-only mode with the same runtime path. Use a free port until the prior UI has been checked, then assign port 8876 if needed. Restore the current checkout and repeat the owner walkthrough to switch back. Code rollback uses the normal Git revert process for the integration commits. Keep the original runtime path, ledgers, evidence files and any worker stop marker in place.

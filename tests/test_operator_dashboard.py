@@ -13,6 +13,27 @@ from urllib.parse import urlencode
 from suite import dashboard, operator_status, research_run
 
 
+class OperatorStatusTests(unittest.TestCase):
+    def test_terminal_batch_remains_completed_past_deadline(self):
+        row = dict(config={'target':100, 'process_restart_cap':2}, deadline=1000,
+                   pipeline={'history_attempted':100, 'next_due':None, 'verify_pending':0},
+                   coverage={'terminal_attempts':100}, halt=None, stop_requested=False,
+                   supervisor='free', process_restarts=0)
+        self.assertEqual(operator_status.state_for(row, 'free', 1001),
+                         ('Completed · saved batch', 'target_drained'))
+        row['coverage']['terminal_attempts'] = 99
+        self.assertEqual(operator_status.state_for(row, 'free', 1001),
+                         ('Stopped', 'session_deadline'))
+
+    def test_recent_evidence_does_not_attest_worker_activity(self):
+        row = dict(pipeline=None, halt=None, stop_requested=False, supervisor='held',
+                   deadline=2000, retry_until=0, last_update=999,
+                   discovery=[{'status':'capturing', 'deadline':1200, 'last_seen':999}])
+        expected = ('Collector lock held', 'processing')
+        self.assertEqual(operator_status.state_for(row, 'held', 1000), expected)
+        self.assertEqual(operator_status.state_for(row, 'held', 1400), expected)
+
+
 class OperatorStopTests(unittest.TestCase):
     def test_stop_requires_local_consent_and_matching_supervisor(self):
         with TemporaryDirectory() as folder, ThreadingHTTPServer(('127.0.0.1', 0), dashboard.Handler) as server:

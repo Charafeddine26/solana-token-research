@@ -29,6 +29,7 @@ def lock_state(path):
 
 def batch_details(path, row):
     pipeline_path = path / 'pipeline.sqlite'
+    coverage, timing = {}, {}
     if pipeline_path.is_file():
         with closing(Pipeline(pipeline_path, readonly=True)) as pipeline:
             db = pipeline.db
@@ -43,17 +44,60 @@ def batch_details(path, row):
             barriers = db.execute("""SELECT count(*) FROM research_jobs
                 WHERE json_array_length(result, '$.coverage.barriers') > 0""").fetchone()[0]
             retry = float(setting(db, 'retry_until') or 0)
+            coverage = dict(db.execute("""
+                SELECT count(*) FILTER (WHERE stage='done') terminal_attempts,
+                       count(*) FILTER (WHERE behavior AND outcomes) both_covered,
+                       count(*) FILTER (WHERE verified_window AND buys=0 AND sells=0) verified_inactive,
+                       count(*) FILTER (WHERE verified_window AND buys>=0 AND sells>=0
+                                             AND (buys>0 OR sells>0)) verified_active
+                FROM (
+                    SELECT stage, json_extract(result, '$.coverage.behavior_complete') behavior,
+                           json_extract(result, '$.coverage.outcomes_complete') outcomes,
+                           json_extract(result, '$.coverage.behavior_complete')=1
+                             AND json_extract(result, '$.features[1].age')=60
+                             AND json_extract(result, '$.features[1].status')='verified'
+                             AND json_extract(result, '$.features[1].windows')='[[0,30],[30,60]]'
+                             AND json_type(result, '$.features[1].features.total.buys')='integer'
+                             AND json_type(result, '$.features[1].features.total.sells')='integer' verified_window,
+                           json_extract(result, '$.features[1].features.total.buys') buys,
+                           json_extract(result, '$.features[1].features.total.sells') sells
+                    FROM research_jobs WHERE history_attempted=1
+                )
+            """).fetchone())
+            timing = dict(db.execute("""
+                SELECT min(json_extract(identity, '$.chain_time')) first_launch,
+                       max(json_extract(identity, '$.chain_time')) last_launch,
+                       max(json_extract(result, '$.features[0].recorded_at')) last_materialized
+                FROM research_jobs WHERE history_attempted=1
+            """).fetchone())
+            timing['first_rpc'] = db.execute('SELECT min(started) FROM usage').fetchone()[0]
+            timing['last_rpc_response'] = db.execute('SELECT max(received) FROM cache').fetchone()[0]
     else:
         update, scopes, barriers, retry = None, 0, 0, 0
     segments = [segment for segment in row['discovery'] if segment]
     receipts = [segment['last_seen'] for segment in segments if segment['last_seen'] is not None]
     if update is not None:
         receipts.append(update)
+    discovery_receipts = []
+    for index, segment in enumerate(row['discovery'], start=1):
+        if segment:
+            uri = (path / f'discovery-{index:02d}.sqlite').resolve().as_uri()
+            with closing(sqlite3.connect(uri + '?mode=ro', uri=True)) as db:
+                discovery_receipts.extend(
+                    stamp for stamp in db.execute('SELECT min(received), max(received) FROM frames').fetchone()
+                    if stamp is not None)
+    if discovery_receipts:
+        timing.update(first_receipt=min(discovery_receipts), last_receipt=max(discovery_receipts))
+    marker = path / 'supervised-start'
+    if marker.is_file():
+        started = float(marker.read_text())
+        if math.isfinite(started):
+            timing['supervised_start'] = started
     row.update(
         last_update=max(receipts, default=None), page_capped_launches=scopes,
         barrier_launches=barriers, retry_until=retry,
         supervisor=lock_state(path / 'supervisor.lock'),
-        supervised_start=(path / 'supervised-start').is_file(),
+        supervised_start=marker.is_file(), coverage=coverage, timing=timing,
         definitions_match=row['config'].get('source_sha256') == research_run.fingerprints(),
     )
 
@@ -77,19 +121,11 @@ def state_for(row, workspace, now):
             return 'Waiting', 'rate_limit'
         if workspace != 'held':
             return 'Waiting', 'supervisor_only'
-        updated = row['last_update']
-        if updated is None or now - updated > SAVED_EVIDENCE_MAX_AGE:
-            return 'Needs attention', 'stale'
-        segment = next((segment for segment in reversed(row['discovery']) if segment), {})
-        if segment.get('status') == 'connecting':
-            return 'Waiting', 'connecting'
-        if (segment.get('status') == 'capturing' and (segment.get('deadline') or 0) > now
-                and now - (segment.get('last_seen') or 0) <= SAVED_EVIDENCE_MAX_AGE):
-            return 'Collecting', 'capturing'
-        due = pipeline.get('next_due')
-        if due and due > now:
-            return 'Waiting', 'scheduled'
-        return 'Processing', 'processing'
+        return 'Collector lock held', 'processing'
+    if (deadline and pipeline.get('history_attempted', 0) >= row['config']['target']
+            and row['coverage'].get('terminal_attempts') == pipeline.get('history_attempted')
+            and not pipeline.get('verify_pending') and pipeline.get('next_due') is None):
+        return 'Completed · saved batch', 'target_drained'
     if workspace == 'held':
         return 'Needs attention', 'other_collector'
     if not deadline:
@@ -98,8 +134,6 @@ def state_for(row, workspace, now):
         return 'Stopped', 'session_deadline'
     if row['process_restarts'] >= row['config']['process_restart_cap']:
         return 'Needs attention', 'restart_cap'
-    if pipeline.get('history_attempted', 0) >= row['config']['target'] and pipeline.get('next_due') is None:
-        return 'Stopped', 'target_drained'
     return 'Needs attention', 'ended_unconfirmed'
 
 
@@ -108,6 +142,8 @@ def resume_for(row, workspace, now):
         return 'The collector code differs from the registration. The original definitions need to be restored or reviewed.'
     if row['deadline'] is None:
         return 'This batch has no saved start. A first start needs explicit approval.'
+    if row['reason'] == 'target_drained':
+        return 'This completed batch has no queued work to resume.'
     if row['halt'] or (row['pipeline'] or {}).get('halt'):
         return 'The registered batch has a recorded hard halt. Keep its evidence and ask the coordinator to review it.'
     pipe = row['pipeline'] or {}
@@ -120,8 +156,6 @@ def resume_for(row, workspace, now):
         return 'All supervised starts have been used. The supervisor cannot resume this registration.'
     if row['supervisor'] != 'free' or workspace != 'free':
         return 'Resume needs a confirmed free collector and supervisor lock.'
-    if row['reason'] == 'target_drained':
-        return 'The recorded attempt target was reached and no queued work remains.'
     return ('The saved deadline, collector definitions and locks pass the displayed checks. '
             'Ask the coordinator to verify remaining work, original run mode and authorization before resuming '
             'under the same registration. Saved reservations and the deadline carry forward.')

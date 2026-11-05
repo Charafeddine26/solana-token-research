@@ -1,4 +1,4 @@
-"""Render the frozen pilot exports. No study groups or outcome statistics are recomputed."""
+"""Render saved batch coverage and the frozen pilot exports."""
 from functools import lru_cache
 import json
 import math
@@ -108,7 +108,28 @@ def launches(report, features, query):
                         rows, 'No launches match these filters.')
 
 
-def view(query):
+def view(query, batch=None):
+    if batch is not None and query.get('cohort') != 'pilot':
+        from .operator_dashboard import batch_launches, number, opening_activity, population, saved_count
+
+        body = ('<div class="eyebrow">Completed batch evidence</div><h1>Research results · batch-100-01</h1>'
+                '<p class="lede">Results reconstructed from the saved finalized transaction histories. '
+                'The coverage figures refer to the attempted cohort.</p>'
+                '<p><a href="#batch-launches">Find an attempted launch</a> · '
+                '<a href="/research-batches?batch=batch-100-01#evidence-timing">Recorded timing and limits</a> · '
+                '<a href="/results?cohort=pilot">Open the separate frozen pilot</a></p>')
+        body += population(batch) + opening_activity(batch)
+        both = saved_count(batch, 'both_covered')
+        outcomes_only = saved_count(batch, 'outcome_covered') - both
+        behavior_only = saved_count(batch, 'behavior_covered') - both
+        body += (f'<p>Of the attempted launches, {number(both)} have both types of coverage. '
+                 f'{number(outcomes_only)} have all four price outcomes with incomplete behavior coverage. '
+                 f'{number(behavior_only)} have verified behavior with fewer than four available outcomes. '
+                 'These are marginal curve-price changes. Execution estimates require additional historical evidence.</p>'
+                 '<p><a href="/reports/batch-100-01">Archived descriptive report</a> · '
+                 '<a href="/reports/batch-100-01-reconciliation">Coverage, timing and accounting notes</a></p>'
+                 + batch_launches(batch['batch'], query, results=True))
+        return page('Batch results', body, current='/results')
     body = ('<div class="eyebrow">Saved research</div><h1>Research results</h1>'
             '<p class="lede">Compare early behavior with later changes in the curve price. '
             'These results are exploratory and cannot establish achievable profit.</p>')
@@ -150,9 +171,10 @@ def view(query):
              f'{e(persistence["down"])} launches fell and {e(persistence["unchanged"])} were unchanged by +60 seconds. '
              'A partial history can also leave the price outcome unavailable when the evidence ends before that point.</p>')
     body += launches(report, features, query)
-    body += ('<h2>Other research batches</h2><p>Collection status is available on the '
-             '<a href="/research-batches">batch page</a>. Published cohort comparisons require a saved, versioned analysis '
-             'with counts, missing outcomes and evidence for each launch.</p>'
+    body += '<h2>Other research batches</h2><p>'
+    if batch is not None:
+        body += '<a href="/results">Latest completed batch results</a> · '
+    body += ('<a href="/research-batches">Batch records</a>.</p>'
              '<p class="muted">Source versions: frozen pilot opening measurements and reconstructed outcomes '
              '(<code>pilot-opening-v1</code>, <code>pilot-reconstructed-v1</code>).</p>')
     return page('Research results', body, current='/results')

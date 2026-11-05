@@ -6,6 +6,8 @@ The bounded collector works for the supported Pump SOL launch format. The superv
 
 ## Open the dashboard
 
+Use the [owner dashboard](http://127.0.0.1:8876/) for the actual saved workspace. The installed dashboard is view only. Home identifies completed records, shows the local ledger estimate separately from provider billing, and displays unknown worker health and exit cause when the worker has no saved receipt.
+
 To learn the interface while collection is active, use the [separate practice preview](http://127.0.0.1:8878/) when it is running. If it is closed, open a Terminal in the UI worktree and run:
 
 ```sh
@@ -33,9 +35,9 @@ An installed operator dashboard can also run with the standard `serve` command a
 
 ## A normal day
 
-1. Open **Home**. Check the batch name, activity and **Last saved update**. Refresh to check for more recent evidence. A timestamp on saved evidence is different from a heartbeat. **Must stop by** shows the hard deadline in the dashboard Mac's local time, with UTC below. The worker can stop sooner at an operation, credit, storage or restart limit, or after a stop request.
+1. Open **Home**. Check the batch name, record status and **Last saved evidence**. The **Recorded timing** table shows which timestamps define each interval. The deadline appears in the Mac's local time and UTC. The worker can stop sooner at an operation, credit, storage or restart limit, or after a stop request.
 2. Read **Estimated credits reserved / registered ceiling** as the amount set aside out of the saved maximum for this batch. Failed or interrupted requests may reserve credits. Billing is separate. Select **Compare coverage counts** to see discoveries, eligibility checks, attempts and usable outcomes. A discovered coin can go unchecked, and a started history can end before its outcome can be verified.
-3. Open **Results** for the frozen pilot. Look at the sample sizes, missing outcomes and counterexamples before interpreting a pattern. Search the launch table and open a coin. Results for other batches need a published analysis export.
+3. Open **Results** for the actual completed batch. Compare 100 attempted histories with 75 behavior-covered, 78 with all four outcomes, 72 with both and zero execution-supported. In the first 60-second curve window, 41 were verified inactive, 34 had verified trades and 25 had unknown activity. Search for **Catecoin** to inspect a partial history. Use **Open the separate frozen pilot** for the earlier study.
 4. Use **Coin audit** for a specific address. Use **Experimental signals** to inspect the separately registered research rule and see which inputs were available on time. Keep retrospective findings separate from what the system could observe live.
 
 ## Look up a coin

@@ -193,7 +193,7 @@ def view(payload, *, queue_token=None, controls=True, batch=''):
         if payload.get('index_missing'):
             body += '<p>The local evidence index has not been built. See the owner guide for how to restore the saved index.</p>'
         body += '<p>One-off contract audits are tracked separately from research enrollment.</p>'
-        body += table(['Cohort','Known contracts','Enrolled','With saved decisions','Recorded gaps'], [
+        body += table(['Cohort','Known contracts','With saved identity','With saved decisions','Recorded gaps'], [
             (e(row['cohort']),e(row['known_contracts']),e(row['enrolled']),e(row['with_recorded_decisions']),
              e(row['gap_evidence_records'])) for row in payload['population']])
     else:

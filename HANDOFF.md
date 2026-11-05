@@ -105,13 +105,14 @@ We propose the registration of the second 100-attempt cohort, **`batch-100-02`**
 - **Temporal Diversification**: `batch-100-01` was captured during a single 17.35-minute continuous window (2026-11-05 13:39 to 13:57 UTC). `batch-100-02` should be scheduled during a distinctly different market window (e.g., evening UTC or US market hours) to evaluate whether inactivity rates and barrier frequencies generalize across varying network load conditions.
 - **Hard Resource Ceilings**:
   - **Estimated Helius Credits**: **18,000 credits** (2.4× the 7,482 credits consumed in batch 1; hard stop)
-  - **Counted RPC Operations**: **2,500 operations** (2.3× the 1,092 ops consumed in batch 1; hard stop)
-  - **Discovery Reservation**: **36 operations** (unchanged reserve)
+  - **Total Counted Operations**: **2,500 operations**, including **36 discovery reservations** and **2,464 pipeline RPC operations**. This narrower interpretation is pending approval. See the [operator reconciliation](docs/research/batch-100-01-operator-reconciliation.md).
   - **Discovery Segments**: Up to 6 segments (1,200s each)
   - **Candidate Evaluation Cap**: Up to 200 candidates
   - **Detailed-History Attempt Target**: **Up to 100 attempts**
   - **Page Cap per Scope**: 8 pages (frozen)
   - **Pipeline Database Ceiling**: 600 MB (2.2× the 275.5 MB consumed in batch 1)
+  - **Discovery Database Ceiling**: 32,000,000 bytes per segment and 192,000,000 bytes across six segments
+  - **Knowledge Index Ceiling**: Registration-time size plus 100,000,000 bytes of growth. Record the exact total before requesting approval.
   - **Execution Time Limit**: 2.5 hours (9,000s)
 - **Explicit Shortfall Stipulation**:
   These resource ceilings are strict hard bounds, not commitments to achieve exactly 100 attempts. If candidate intake is lower than anticipated, if market activity generates unusually deep pagination, or if the time limit is reached, **the pipeline will halt cleanly and report the shortfall without automatic extension or difficult-case replacement**.
