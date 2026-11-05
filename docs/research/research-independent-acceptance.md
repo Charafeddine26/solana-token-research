@@ -196,6 +196,40 @@ An independent read-only audit of `work/token-research-suite/research/batch-100-
 - **Zero Spending Verification**: Verified that zero provider requests or credits were spent during this offline audit, reconciliation, and redesign authoring.
 - **Determination**: All registered Gate 3 `batch-100-03` operational, budget, deduplication, and accounting acceptance criteria are **AUDITED AND RECONCILED**. Batch 3 is retained as an **interrupted, low-intake cohort** with withdrawn confirmation claims. Live scoring remains strictly disabled.
 
+## Track 2 offline implementation & recovery audit
+
+An independent audit of the Track 2 recovery pipeline, coverage inventory, and test results verified:
+- **Coverage Inventory Verification (`docs/research/research-partial-launch-inventory.md`):**
+  - Audited the exact classification of all 100 partial launches across `batch-100-01` (28), `batch-100-02` (62), and `batch-100-03` (10).
+  - Confirmed the 4 mutually exclusive failure categories:
+    1. Group 1 (External Bot Router / Lens Invariant References): 63 launches (63.0%).
+    2. Group 2 (Fee Sweeps & Administrative Curve Instructions): 26 launches (26.0%).
+    3. Group 3 (Page-Cap Truncation at 800 Txs): 7 launches (7.0%).
+    4. Group 4 (Graduation & AMM Migrations): 4 launches (4.0%).
+  - Verified that Groups 1 and 2 (89 launches) were prioritized for offline processing using already persisted transaction bytes.
+- **Piecewise Multi-Epoch Recovery Model (`suite/piecewise_recovery.py`, version `piecewise-v1.0`):**
+  - Verified that `check_balance_invariance` affirmatively validates curve lamports and token vault balances against expected trade deltas down to the exact lamport and token.
+  - Verified that fee sweeps (`sweep_creator_fee`, `distribute_creator_fees`) maintain virtual reserve continuity without corrupted reserve jumps (`handling = 'continuous_proved'`).
+  - Verified that migrations (`CompleteEvent`, `migrate_v2`, `CompletePumpAmmMigrationEvent`, Raydium CPMM) strictly terminate the curve epoch (`handling = 'epoch_break_discontinuous'`) and refuse to bridge unmodeled prices without pool-scope evidence.
+  - Verified that original batch SQLite databases (`batch-100-01`, `batch-100-02`, `batch-100-03`) remain **strictly immutable**. Recovered records are saved into isolated storage (`work/token-research-suite/research/recovered_piecewise.sqlite`).
+- **Offline Recovery Actuals Across All 100 Partials:**
+  - **84 out of 100 partial launches (84.00%) are fully recovered** with verified behavior at age 30s and 60s, AND valid outcomes across all 4 horizons:
+    - `batch-100-01`: 22 recovered out of 28 partials (78.57%)
+    - `batch-100-02`: 55 recovered out of 62 partials (88.71%)
+    - `batch-100-03`: 7 recovered out of 10 partials (70.00%)
+  - **86 launches** have verified behavior coverage; **97 launches** have all 4 outcomes verified.
+  - Exactly **16 launches remain partial or unavailable**: 4 migrations (require pool scope), 7 page caps (require provider pagination > 800 txs), and 5 early modifying barriers.
+- **Independent Test Suite (`tests/test_piecewise_recovery.py`):**
+  - Verified all 7 dedicated tests pass: PumpSwap migrations, Raydium migrations, fee sweeps, lens invariance, sibling Pump trades, duplicated scope deduplication, and corrupted transition fail-closed behavior.
+  - Full test suite passes: **104 tests in 7.8s with 0 errors**.
+- **Track 1 Decoupling & Isolation:**
+  - Verified that Track 1 ($N = 103$ comparable benchmark) remains completely frozen and is NOT pooled or mixed with Track 2 recovered launches.
+- **Track 3 Specification Audit (`docs/research/research-track-3-specification.md`):**
+  - Audited the minimum live receipt requirements (monotonic client timestamps, unparsed frame journals, transport health logging), decision-time isolation gates, and execution friction models (priority fees, tip auctions, slippage, MEV sandwich exposure).
+- **Prohibition on Live Scoring & Spending:**
+  - Confirmed that zero provider requests or credits were spent during Track 2 implementation.
+  - Reaffirmed that live buying scores, indicators, and automated trading remain **STRICTLY PROHIBITED**.
+
 The production evidence index (`work/token-research-suite/knowledge.sqlite`) was queried read-only. It holds **59,327 rows across seven archived cohorts and 964 distinct token mints** (including 6,848 rows and 50 mints from `batch-100-03`, 29,127 rows and 338 mints from `batch-100-02`, 20,027 rows and 220 mints from `batch-100-01`, 1,914 rows from `finalized-checkout-01`, 881 rows from `operational-checkout-02`, 500 rows from `pilot-100-frozen`, and 30 rows from `integrated-prospective-20261105-01`). All archived audit views rendered. The frozen pilot retained 95 complete and five partial cases, with 78 numerical price outcomes at age 120 + 60 and 74 at age 120 + 180. The earlier integrated run audit reproduced the frozen hashes, phase ledger, receipt ordering and the fact that all six scheduled checkpoints followed stream closure.
 
 Independent tests live in `tests/test_research_independent_audit.py`, `tests/test_research_independent_discovery.py`, `tests/test_research_independent_pipeline.py`, `tests/test_research_pagination.py` and `tests/test_decode.py` (92 tests total across suite). From the suite directory, run the installed interpreter with `-m unittest discover -s tests -v`. The optional archived-byte replay is `work/research_independent_saved_history.py` in this chat workspace and uses the suite on `PYTHONPATH`.

@@ -482,6 +482,9 @@ class Handler(BaseHTTPRequestHandler):
                 'cross-batch-validation': 'research-cross-batch-validation.md',
                 'batch-100-03-proposal': 'research-batch-100-03-proposal.md',
                 'coverage-redesign': 'research-coverage-redesign-proposal.md',
+                'partial-inventory': 'research-partial-launch-inventory.md',
+                'track-2-recovery': 'research-track-2-recovery-report.md',
+                'track-3-specification': 'research-track-3-specification.md',
             }
             if path[1] in mapping:
                 return (ROOT/'docs'/'research'/mapping[path[1]]).read_text(),'text/plain'

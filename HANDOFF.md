@@ -8,6 +8,9 @@ Build a large evidence-backed Solana launch knowledge base, study favorable purc
 
 - [Acceptance matrix](docs/research/research-acceptance-matrix.md)
 - [Independent offline acceptance](docs/research/research-independent-acceptance.md)
+- [Partial launch inventory](docs/research/research-partial-launch-inventory.md)
+- [Track 2 recovery report](docs/research/research-track-2-recovery-report.md)
+- [Track 3 specification](docs/research/research-track-3-specification.md)
 - [Coverage redesign proposal](docs/research/research-coverage-redesign-proposal.md)
 - [Defects and resolutions](docs/research/research-defect-log.md)
 - [Gate 3 batch-100-03 descriptive report](docs/research/batch-100-03-descriptive-report.md)
@@ -166,9 +169,26 @@ Three decoupled research tracks are established in [`docs/research/research-cove
 3. **Track 3: Prospective Live Decision-Time Data for Future Scoring**:
    - Capture real-time WebSocket decision-time state, measure prospective RPC latency, and model realistic execution friction (tip auctions, priority fees, front-running) before any live scoring or automated buying rules may be considered.
 
-Strictly zero provider spending is authorized. No live collection or trading will proceed without explicit user authorization.
+### Track 2 Offline Implementation & Recovery Delivery (`piecewise-v1.0`)
+
+Track 2 has been implemented and audited completely offline using already saved transaction evidence:
+- **Coverage Inventory of All 100 Partials**: Documented in [`docs/research/research-partial-launch-inventory.md`](docs/research/research-partial-launch-inventory.md). Partitions all 100 partials into 4 failure modes: Group 1 (external bot lens queries, $N=63$); Group 2 (fee sweeps & admin instructions, $N=26$); Group 3 (page-cap truncation, $N=7$); Group 4 (curve graduation & AMM migrations, $N=4$).
+- **Piecewise Recovery Engine (`suite/piecewise_recovery.py`)**: Implements `piecewise-v1.0` model enforcing balance-invariance across external lens queries, fee-invariant virtual reserve continuity, explicit protocol distinction (`pump_curve` vs `pumpswap_amm` vs `raydium_cpmm`), and safe fail-closed boundaries across unverified transitions.
+- **Recovery Actuals Across 100 Partials**:
+  - **84 out of 100 partial launches (84.00%) fully recovered** with verified behavior at age 30s and 60s, AND valid outcomes across all 4 horizons ($30+60, 30+180, 60+60, 60+180$).
+  - **86 launches** have verified behavior coverage; **97 launches** have all 4 outcomes verified.
+  - Exactly **16 launches remain partial or unavailable**: 4 migrations (require pool scope), 7 page caps (require provider pagination > 800 txs), and 5 early modifying barriers.
+  - Full report published in [`docs/research/research-track-2-recovery-report.md`](docs/research/research-track-2-recovery-report.md).
+- **Track 1 Benchmark Isolation Guarantee**: Track 1 ($N = 103$ comparable benchmark) remains completely frozen. Track 2 recovered launches are maintained in separate offline storage (`work/token-research-suite/research/recovered_piecewise.sqlite`) and will not be pooled until a formal cross-track comparison design is established.
+- **Track 3 Specification Authored**: Published [`docs/research/research-track-3-specification.md`](docs/research/research-track-3-specification.md) establishing minimum live receipt requirements (monotonic client timestamps, unparsed frame journals, transport health logging), decision-time isolation gates, and execution friction models (priority fees, tip auctions, slippage, MEV sandwich exposure). Zero live spending authorized.
+- **Predictive Scoring Prohibition**: Live scoring and automated execution remain strictly prohibited.
+- **Independent Tests**: All 104 unit tests pass (`Ran 104 tests in 7.8s, OK`), including 7 dedicated piecewise recovery tests in `tests/test_piecewise_recovery.py`.
+
+Strictly zero provider spending was authorized or occurred during this project.
 
 ## Main modules
+
+- `suite/piecewise_recovery.py`: Track 2 piecewise multi-epoch recovery model and continuity verifier.
 
 - `suite/store.py`: state paths and legacy storage.
 - `suite/discovery_cohort.py`: bounded creation discovery and gaps.

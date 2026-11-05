@@ -161,10 +161,13 @@ def cumulative_view(query):
             'Feature-versus-outcome evaluations are restricted exclusively to comparable zero-barrier launches (N = 103 across 3 cohorts).</p>'
             '<p><a href="#summary-table">Cross-batch accounting</a> · '
             '<a href="#feature-outcomes">Feature versus outcome evaluation</a> · '
-            '<a href="#comparable-launches">Browse comparable-complete launches</a> · '
+            '<a href="#comparable-launches">Browse Track 1 benchmark (N = 103)</a> · '
+            '<a href="#track-2-recovery">Track 2 Recovered Cohort (N = 84)</a> · '
             '<a href="/reports/cross-batch-validation">Read cross-batch report</a> · '
-            '<a href="/reports/batch-100-03">Read batch-100-03 report</a> · '
-            '<a href="/reports/coverage-redesign">Read coverage redesign proposal</a></p>')
+            '<a href="/reports/coverage-redesign">Read redesign proposal</a> · '
+            '<a href="/reports/partial-inventory">Partial inventory</a> · '
+            '<a href="/reports/track-2-recovery">Track 2 recovery report</a> · '
+            '<a href="/reports/track-3-specification">Track 3 spec</a></p>')
 
     from .operator_status import snapshot
     completed_batches = [r['batch'] for r in snapshot()['rows'] if r['reason'] in ('target_drained', 'candidate_cap_drained', 'segments_drained')]
@@ -260,23 +263,6 @@ def cumulative_view(query):
              f'<button type="submit">Filter</button> '
              f'<a href="/results?batch=cumulative">Clear</a></form>')
 
-    body += (f'<form class="controls" method="get" action="/results">'
-             f'<input type="hidden" name="batch" value="cumulative">'
-             f'<label>Search: <input type="text" name="q" value="{e(q)}" placeholder="Search name or mint"></label> '
-             f'<label>Batch: <select name="batch_filter">'
-             f'<option value="all"{b_all}>All batches</option>'
-             f'<option value="batch-100-01"{b_b1}>batch-100-01 (N=72)</option>'
-             f'<option value="batch-100-02"{b_b2}>batch-100-02 (N=24)</option>'
-             f'</select></label> '
-             f'<label>Pattern: <select name="pattern">'
-             f'<option value="all"{p_all}>All patterns</option>'
-             f'<option value="persistent"{p_pers}>Persistent flow only (N=9)</option>'
-             f'<option value="non_persistent"{p_nonpers}>Non-persistent baseline (N=87)</option>'
-             f'<option value="pbs"{p_pbs}>With prior-buyer selling (N=36)</option>'
-             f'</select></label> '
-             f'<button type="submit">Filter</button> '
-             f'<a href="/results?batch=cumulative">Clear</a></form>')
-
     launch_rows = []
     for l in filtered:
         coin = f'<a href="/contract-audit?mint={e(l["mint"])}">{e(l["name"])}</a><br><code>{e(l["mint"][:4])}...{e(l["mint"][-4:])}</code>'
@@ -286,6 +272,28 @@ def cumulative_view(query):
 
     launch_headers = ['Coin', 'Batch', 'Trades (0..60s)', 'Persistent inflow', 'Prior-buyer sell', '+60 s price change', '+180 s price change']
     body += table(launch_headers, launch_rows, 'No comparable launches match these filters.')
+
+    # Track 2 Recovered Cohort Section
+    body += ('<h2 id="track-2-recovery">Track 2: Recovered Active & Multi-Epoch Cohort (piecewise-v1.0)</h2>'
+             '<p class="notice"><strong>Track Isolation Guarantee:</strong> Track 1 (N = 103 standard benchmark) and Track 2 (N = 84 recovered active cohort) are decoupled and strictly separated. '
+             'Recovered multi-epoch cases are not pooled with the clean standard-Pump benchmark until a predefined cross-track comparison design is approved. '
+             'Live scoring is strictly prohibited for both tracks.</p>')
+
+    t2_headers = ['Population & Recovery Metric', 'batch-100-01', 'batch-100-02', 'batch-100-03', 'Track 2 Total']
+    t2_rows = [
+        ('Partial launches evaluated', '28 partials', '62 partials', '10 partials', '100 partials (100% audited)'),
+        ('Fully recovered (behavior + 4 outcomes)', '22 (78.57%)', '55 (88.71%)', '7 (70.00%)', '<strong>84 recovered (84.00%)</strong>'),
+        ('Behavior-verified launches (age 30 & 60)', '22 (78.57%)', '56 (90.32%)', '8 (80.00%)', '86 verified (86.00%)'),
+        ('Outcome-verified launches (all 4 horizons)', '27 (96.43%)', '61 (98.39%)', '9 (90.00%)', '97 verified (97.00%)'),
+        ('Remaining partial / unrecovered cases', '6 (3 migrations, 1 cap, 2 barriers)', '7 (1 migration, 4 caps, 2 barriers)', '3 (2 caps, 1 barrier)', '16 remaining'),
+        ('Recovery model version', 'piecewise-v1.0', 'piecewise-v1.0', 'piecewise-v1.0', 'piecewise-v1.0'),
+        ('Retrospective suitability', '22 suitable', '55 suitable', '7 suitable', '84 suitable with documented uncertainty'),
+        ('Live scoring suitability', '0 (Prohibited)', '0 (Prohibited)', '0 (Prohibited)', '<strong>STRICTLY PROHIBITED (0%)</strong>'),
+    ]
+    body += table(t2_headers, t2_rows, 'No Track 2 recovery data available.')
+    body += ('<p><a href="/reports/partial-inventory">View comprehensive 100-launch inventory</a> · '
+             '<a href="/reports/track-2-recovery">View Track 2 recovery report</a> · '
+             '<a href="/reports/track-3-specification">View Track 3 specification</a></p>')
 
     return page('Research results · Cumulative & Comparable', body, current='/results')
 
