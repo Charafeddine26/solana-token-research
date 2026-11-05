@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+helius.env
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+work/
+.DS_Store
+*.log

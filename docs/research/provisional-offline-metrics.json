@@ -1,0 +1,1322 @@
+{
+  "mode": "archived_receipt_replay",
+  "source": "/Users/charafeddine/Documents/Codex/2026-11-03/th/work/token-research-suite/provisional-1793818071.jsonl",
+  "persisted_journal": "/Users/charafeddine/Documents/Codex/2026-11-03/th/work/token-research-suite/offline-provisional-kd2gdc01.jsonl",
+  "generated_at": 1793826674.9591548,
+  "capture_cutoff": 1793818165.0337868,
+  "warmup_seconds": 5,
+  "frame_seconds": 5,
+  "freshness_seconds": 10,
+  "parameters_experimental": true,
+  "transport_heartbeats_recorded": 0,
+  "ingest_frames": 1717,
+  "notifications_failed_on_chain": 1658,
+  "subscriptions_acknowledged": 12,
+  "persisted_provisional_events": 31,
+  "pipeline_failures": [],
+  "processing_ms": {
+    "persist_stream_message": {
+      "n": 1717,
+      "median": 0.0032,
+      "p95": 0.0116
+    },
+    "ingestion": {
+      "n": 1717,
+      "median": 0.009,
+      "p95": 0.0107
+    },
+    "decode": {
+      "n": 39,
+      "median": 0.092,
+      "p95": 0.1581
+    },
+    "persist_provisional_event": {
+      "n": 31,
+      "median": 0.005,
+      "p95": 0.0116
+    },
+    "journal_final_fsync": {
+      "n": 1,
+      "median": 0.3817,
+      "p95": 0.3817
+    },
+    "feature_frame": {
+      "n": 30,
+      "median": 0.0235,
+      "p95": 0.0364
+    }
+  },
+  "enrolled_launches": 3,
+  "planned_frames": 30,
+  "frame_activity": {
+    "quiet_observed": 24,
+    "trades_observed": 3,
+    "unknown": 3
+  },
+  "reference_coverage": {
+    "terminal": 3
+  },
+  "availability": {
+    "provisional": {
+      "launches_with_features": 3,
+      "available_frames": 27,
+      "healthy_frames": 0
+    },
+    "finalized": {
+      "launches_with_features": 3,
+      "available_frames": 12,
+      "healthy_frames": 0
+    }
+  },
+  "launches": [
+    {
+      "mint": "AfmwH9SFbKH8dDBYPyC9bu3PFJy1bS9VyczzpTH3pump",
+      "subscription": "acknowledged_archived",
+      "acknowledged_at": 1793818078.50823,
+      "provisional_eligible_at": 1793818078.452895,
+      "verified_at": 1793818110.75882,
+      "warmup_end": 1793818083.50823,
+      "comparison_cutoff": 1793818138,
+      "planned_frames": 10,
+      "availability": {
+        "provisional": {
+          "eligible_frames": 10,
+          "available_frames": 10,
+          "healthy_frames": 0,
+          "first_available_at": 1793818088.50823,
+          "first_available_age_s": 10.508
+        },
+        "finalized": {
+          "eligible_frames": 5,
+          "available_frames": 5,
+          "healthy_frames": 0,
+          "first_available_at": 1793818113.50823,
+          "first_available_age_s": 35.508
+        }
+      },
+      "reference_coverage": "terminal",
+      "last_notification": 1793818081.554972,
+      "last_successful_notification": 1793818081.554972,
+      "last_trade_receipt": 1793818081.554972,
+      "decode_failures": 0,
+      "pipeline_gaps": 0,
+      "startup_misses": 0,
+      "startup_ambiguous": 6,
+      "startup_finalized_only": [
+        {
+          "address": "Dt92i69LsNkMmxAFpf3c49cQ6djL7J9v3nLaQKxsXyMP",
+          "mint": "AfmwH9SFbKH8dDBYPyC9bu3PFJy1bS9VyczzpTH3pump",
+          "curve": "3qysvfLV4dr87251LioZwb8Ye7vWfqPGCdLeiaKBu96P",
+          "instruction": "buy_v2",
+          "parent": "4",
+          "token_raw": "30000000000000",
+          "decimals": 6,
+          "quote": "SOL",
+          "curve_lamports": "862895494",
+          "protocol_fee_lamports": "8197508",
+          "creator_fee_lamports": "2588687",
+          "buyback_fee_lamports": "4098754",
+          "quote_with_protocol_fees_lamports": "873681689",
+          "virtual_sol_lamports": "30862895494",
+          "virtual_token_raw": "1043000000000000",
+          "real_sol_lamports": "862895494",
+          "real_token_raw": "763100000000000",
+          "creator": "Dt92i69LsNkMmxAFpf3c49cQ6djL7J9v3nLaQKxsXyMP",
+          "is_launch_creator": true,
+          "event_timestamp": 1793818077,
+          "source": "Pump TradeEvent CPI",
+          "kind": "buy",
+          "signature": "2RqRrxNQ3GUAfREZep2k7ui4k9G2JShTe7qXbyevzBURv7cCKugNdoURtPWwsdKuHLVAeq6Qo5HHAphDoEg1FJ96",
+          "slot": 465407911,
+          "block_time": 1793818078,
+          "identity": "4.8"
+        },
+        {
+          "address": "J8DDBCGoXk2zajdgWdWtshkLL1qtY2j6VLRbepU461qG",
+          "mint": "AfmwH9SFbKH8dDBYPyC9bu3PFJy1bS9VyczzpTH3pump",
+          "curve": "3qysvfLV4dr87251LioZwb8Ye7vWfqPGCdLeiaKBu96P",
+          "instruction": "buy_exact_quote_in_v3",
+          "parent": "7",
+          "token_raw": "19649164900662",
+          "decimals": 6,
+          "quote": "SOL",
+          "curve_lamports": "592592592",
+          "protocol_fee_lamports": "5629630",
+          "creator_fee_lamports": "1777778",
+          "buyback_fee_lamports": "2814815",
+          "quote_with_protocol_fees_lamports": "600000000",
+          "virtual_sol_lamports": "31455488086",
+          "virtual_token_raw": "1023350835099338",
+          "real_sol_lamports": "1455488086",
+          "real_token_raw": "743450835099338",
+          "creator": "Dt92i69LsNkMmxAFpf3c49cQ6djL7J9v3nLaQKxsXyMP",
+          "is_launch_creator": false,
+          "event_timestamp": 1793818077,
+          "source": "Pump TradeEvent CPI",
+          "kind": "buy",
+          "signature": "4gm1uEpjqSNBvJw63zkFcJNMJThtXoW3PQhQ8YYKF7Yepz7C3Y1yvvmGpWh1iXXo7D9GhhZ14Vh9qLBZyMEp8d4X",
+          "slot": 465407911,
+          "block_time": 1793818078,
+          "identity": "7.2"
+        },
+        {
+          "address": "4zT7uCnAfZyBaf2GpLzLCGBE7RS4NaNhqCUE5eZp1Dk5",
+          "mint": "AfmwH9SFbKH8dDBYPyC9bu3PFJy1bS9VyczzpTH3pump",
+          "curve": "3qysvfLV4dr87251LioZwb8Ye7vWfqPGCdLeiaKBu96P",
+          "instruction": "buy_exact_quote_in_v3",
+          "parent": "6",
+          "token_raw": "46029593151456",
+          "decimals": 6,
+          "quote": "SOL",
+          "curve_lamports": "1481481480",
+          "protocol_fee_lamports": "14074075",
+          "creator_fee_lamports": "4444445",
+          "buyback_fee_lamports": "7037037",
+          "quote_with_protocol_fees_lamports": "1500000000",
+          "virtual_sol_lamports": "32936969566",
+          "virtual_token_raw": "977321241947882",
+          "real_sol_lamports": "2936969566",
+          "real_token_raw": "697421241947882",
+          "creator": "Dt92i69LsNkMmxAFpf3c49cQ6djL7J9v3nLaQKxsXyMP",
+          "is_launch_creator": false,
+          "event_timestamp": 1793818077,
+          "source": "Pump TradeEvent CPI",
+          "kind": "buy",
+          "signature": "2YrCdvALwcs9Tytw2wKcgQJutv6BJhTQyTGif4NgX3JFkrPTNBr23WdyWsBLri7r7YPoWFLXPHmwLzvr5PBnB52S",
+          "slot": 465407911,
+          "block_time": 1793818078,
+          "identity": "6.2"
+        },
+        {
+          "address": "GZABRwSq3GXmkJa69WC6Smc69EGBMWR7as2dbvoVu7Mu",
+          "mint": "AfmwH9SFbKH8dDBYPyC9bu3PFJy1bS9VyczzpTH3pump",
+          "curve": "3qysvfLV4dr87251LioZwb8Ye7vWfqPGCdLeiaKBu96P",
+          "instruction": "buy_exact_quote_in_v3",
+          "parent": "3",
+          "token_raw": "2921852736765",
+          "decimals": 6,
+          "quote": "SOL",
+          "curve_lamports": "98765431",
+          "protocol_fee_lamports": "938272",
+          "creator_fee_lamports": "296297",
+          "buyback_fee_lamports": "469136",
+          "quote_with_protocol_fees_lamports": "100000000",
+          "virtual_sol_lamports": "33035734997",
+          "virtual_token_raw": "974399389211117",
+          "real_sol_lamports": "3035734997",
+          "real_token_raw": "694499389211117",
+          "creator": "Dt92i69LsNkMmxAFpf3c49cQ6djL7J9v3nLaQKxsXyMP",
+          "is_launch_creator": false,
+          "event_timestamp": 1793818077,
+          "source": "Pump TradeEvent CPI",
+          "kind": "buy",
+          "signature": "3Po3YxSary6n23qc2V9TqXNz9ftKwiTxd3uVeWnSiHVzfP7uED23Jbg2GUApjaGhqGM8pGbovyKpZR3HNP9qWVMC",
+          "slot": 465407911,
+          "block_time": 1793818078,
+          "identity": "3.2"
+        },
+        {
+          "address": "WVtBLV5LH6zavxwi8w5jrHkfzy3GUdpyogZa4uTBJLz",
+          "mint": "AfmwH9SFbKH8dDBYPyC9bu3PFJy1bS9VyczzpTH3pump",
+          "curve": "3qysvfLV4dr87251LioZwb8Ye7vWfqPGCdLeiaKBu96P",
+          "instruction": "buy_exact_quote_in_v3",
+          "parent": "3",
+          "token_raw": "436771697338",
+          "decimals": 6,
+          "quote": "SOL",
+          "curve_lamports": "14814814",
+          "protocol_fee_lamports": "140741",
+          "creator_fee_lamports": "44445",
+          "buyback_fee_lamports": "70370",
+          "quote_with_protocol_fees_lamports": "15000000",
+          "virtual_sol_lamports": "33050549811",
+          "virtual_token_raw": "973962617513779",
+          "real_sol_lamports": "3050549811",
+          "real_token_raw": "694062617513779",
+          "creator": "Dt92i69LsNkMmxAFpf3c49cQ6djL7J9v3nLaQKxsXyMP",
+          "is_launch_creator": false,
+          "event_timestamp": 1793818077,
+          "source": "Pump TradeEvent CPI",
+          "kind": "buy",
+          "signature": "iCRM2uX6YLMmZ4QnyKtAGbjtua95WqPw77pmjZrwvCn4HLiiKZ449ZWzCB2d4Z8kXV35wCrNpiyhHJgfybu7rpB",
+          "slot": 465407911,
+          "block_time": 1793818078,
+          "identity": "3.2"
+        },
+        {
+          "address": "Dt92i69LsNkMmxAFpf3c49cQ6djL7J9v3nLaQKxsXyMP",
+          "mint": "AfmwH9SFbKH8dDBYPyC9bu3PFJy1bS9VyczzpTH3pump",
+          "curve": "3qysvfLV4dr87251LioZwb8Ye7vWfqPGCdLeiaKBu96P",
+          "instruction": "sell",
+          "parent": "2",
+          "token_raw": "30000000000000",
+          "decimals": 6,
+          "quote": "SOL",
+          "curve_lamports": "987603001",
+          "protocol_fee_lamports": "9382229",
+          "creator_fee_lamports": "2962810",
+          "buyback_fee_lamports": "4691114",
+          "quote_with_protocol_fees_lamports": "975257962",
+          "virtual_sol_lamports": "32062946810",
+          "virtual_token_raw": "1003962617513779",
+          "real_sol_lamports": "2062946810",
+          "real_token_raw": "724062617513779",
+          "creator": "Dt92i69LsNkMmxAFpf3c49cQ6djL7J9v3nLaQKxsXyMP",
+          "is_launch_creator": true,
+          "event_timestamp": 1793818078,
+          "source": "Pump TradeEvent CPI",
+          "kind": "sell",
+          "signature": "4ntMPpMSJTucXnh6vb4N79TbtDAe6bBMButdL7mn5eRzFsxnLyL2GwKQpwNg3uefFVNjgoSRTaS8beh5q37tCc9e",
+          "slot": 465407912,
+          "block_time": 1793818078,
+          "identity": "2.2"
+        }
+      ],
+      "provisional_events": 6,
+      "warm_reference_events": 0,
+      "warm_matched_events": 0,
+      "frames": [
+        {
+          "start": 1793818083.50823,
+          "as_of": 1793818088.50823,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 6.953258037567139,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": false,
+          "feature_available": {
+            "provisional": true,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.958273
+        },
+        {
+          "start": 1793818088.50823,
+          "as_of": 1793818093.50823,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 11.953258037567139,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": false,
+          "feature_available": {
+            "provisional": true,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.958299
+        },
+        {
+          "start": 1793818093.50823,
+          "as_of": 1793818098.50823,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 16.95325803756714,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": false,
+          "feature_available": {
+            "provisional": true,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.9583209
+        },
+        {
+          "start": 1793818098.50823,
+          "as_of": 1793818103.50823,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 21.95325803756714,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": false,
+          "feature_available": {
+            "provisional": true,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.9583411
+        },
+        {
+          "start": 1793818103.50823,
+          "as_of": 1793818108.50823,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 26.95325803756714,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": false,
+          "feature_available": {
+            "provisional": true,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.958359
+        },
+        {
+          "start": 1793818108.50823,
+          "as_of": 1793818113.50823,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 31.95325803756714,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": true,
+          "feature_available": {
+            "provisional": true,
+            "finalized": true
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.958379
+        },
+        {
+          "start": 1793818113.50823,
+          "as_of": 1793818118.50823,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 36.95325803756714,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": true,
+          "feature_available": {
+            "provisional": true,
+            "finalized": true
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.9583979
+        },
+        {
+          "start": 1793818118.50823,
+          "as_of": 1793818123.50823,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 41.95325803756714,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": true,
+          "feature_available": {
+            "provisional": true,
+            "finalized": true
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.958418
+        },
+        {
+          "start": 1793818123.50823,
+          "as_of": 1793818128.50823,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 46.95325803756714,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": true,
+          "feature_available": {
+            "provisional": true,
+            "finalized": true
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.9584389
+        },
+        {
+          "start": 1793818128.50823,
+          "as_of": 1793818133.50823,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 51.95325803756714,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": true,
+          "feature_available": {
+            "provisional": true,
+            "finalized": true
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.9584708
+        }
+      ]
+    },
+    {
+      "mint": "BiRFFGCFVszg5RKF5JVE4bxjYec2uqzTrbSZQsuSpump",
+      "subscription": "acknowledged_archived",
+      "acknowledged_at": 1793818088.513731,
+      "provisional_eligible_at": 1793818088.4442618,
+      "verified_at": 1793818120.6236749,
+      "warmup_end": 1793818093.513731,
+      "comparison_cutoff": 1793818148,
+      "planned_frames": 10,
+      "availability": {
+        "provisional": {
+          "eligible_frames": 10,
+          "available_frames": 10,
+          "healthy_frames": 0,
+          "first_available_at": 1793818098.513731,
+          "first_available_age_s": 10.514
+        },
+        "finalized": {
+          "eligible_frames": 5,
+          "available_frames": 5,
+          "healthy_frames": 0,
+          "first_available_at": 1793818123.513731,
+          "first_available_age_s": 35.514
+        }
+      },
+      "reference_coverage": "terminal",
+      "last_notification": 1793818127.826136,
+      "last_successful_notification": 1793818127.826136,
+      "last_trade_receipt": 1793818127.826136,
+      "decode_failures": 0,
+      "pipeline_gaps": 0,
+      "startup_misses": 0,
+      "startup_ambiguous": 2,
+      "startup_finalized_only": [
+        {
+          "address": "DcD7hVYqMuoYT4CNNeEsbkGkedU33RoHRqELatP2JqVH",
+          "mint": "BiRFFGCFVszg5RKF5JVE4bxjYec2uqzTrbSZQsuSpump",
+          "curve": "C5WoHBejrjDRnW1DEjyxPuLieF6jPk3ZqYPfgXqst63b",
+          "instruction": "buy_v2",
+          "parent": "4",
+          "token_raw": "34199203154141",
+          "decimals": 6,
+          "quote": "SOL",
+          "curve_lamports": "987654320",
+          "protocol_fee_lamports": "9382717",
+          "creator_fee_lamports": "2962963",
+          "buyback_fee_lamports": "4691358",
+          "quote_with_protocol_fees_lamports": "1000000000",
+          "virtual_sol_lamports": "30987654320",
+          "virtual_token_raw": "1038800796845859",
+          "real_sol_lamports": "987654320",
+          "real_token_raw": "758900796845859",
+          "creator": "DcD7hVYqMuoYT4CNNeEsbkGkedU33RoHRqELatP2JqVH",
+          "is_launch_creator": true,
+          "event_timestamp": 1793818087,
+          "source": "Pump TradeEvent CPI",
+          "kind": "buy",
+          "signature": "PqvbvMKxaskBETvWKMDEWqVgz9v2qBbga1cFVnFzd4t9NERfjr5yyTwdsdCcKjvUoNSwnR8uVfYo2ryPBxqXGiE",
+          "slot": 465407957,
+          "block_time": 1793818088,
+          "identity": "4.6"
+        },
+        {
+          "address": "WVtBLV5LH6zavxwi8w5jrHkfzy3GUdpyogZa4uTBJLz",
+          "mint": "BiRFFGCFVszg5RKF5JVE4bxjYec2uqzTrbSZQsuSpump",
+          "curve": "C5WoHBejrjDRnW1DEjyxPuLieF6jPk3ZqYPfgXqst63b",
+          "instruction": "buy_exact_quote_in_v3",
+          "parent": "3",
+          "token_raw": "496400447445",
+          "decimals": 6,
+          "quote": "SOL",
+          "curve_lamports": "14814814",
+          "protocol_fee_lamports": "140741",
+          "creator_fee_lamports": "44445",
+          "buyback_fee_lamports": "70370",
+          "quote_with_protocol_fees_lamports": "15000000",
+          "virtual_sol_lamports": "31002469134",
+          "virtual_token_raw": "1038304396398414",
+          "real_sol_lamports": "1002469134",
+          "real_token_raw": "758404396398414",
+          "creator": "DcD7hVYqMuoYT4CNNeEsbkGkedU33RoHRqELatP2JqVH",
+          "is_launch_creator": false,
+          "event_timestamp": 1793818088,
+          "source": "Pump TradeEvent CPI",
+          "kind": "buy",
+          "signature": "3fm396D61bNFd2xFexZNQXxbGcnrvERvZp8ann5bC67rR6YBgpMu5vnpSqwdFMsKbv3dcv3QLVWba93gnw9TZerY",
+          "slot": 465407958,
+          "block_time": 1793818088,
+          "identity": "3.2"
+        }
+      ],
+      "provisional_events": 2,
+      "warm_reference_events": 2,
+      "warm_matched_events": 2,
+      "frames": [
+        {
+          "start": 1793818093.513731,
+          "as_of": 1793818098.513731,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": null,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": false,
+          "feature_available": {
+            "provisional": true,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.9585578
+        },
+        {
+          "start": 1793818098.513731,
+          "as_of": 1793818103.513731,
+          "buy_count": 0,
+          "sell_count": 1,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "14814813",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 4.924706935882568,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "trades_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": false,
+          "feature_available": {
+            "provisional": true,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.9585779
+        },
+        {
+          "start": 1793818103.513731,
+          "as_of": 1793818108.513731,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 9.924706935882568,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": false,
+          "feature_available": {
+            "provisional": true,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.9585972
+        },
+        {
+          "start": 1793818108.513731,
+          "as_of": 1793818113.513731,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 14.924706935882568,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": false,
+          "feature_available": {
+            "provisional": true,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.958616
+        },
+        {
+          "start": 1793818113.513731,
+          "as_of": 1793818118.513731,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 19.92470693588257,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": false,
+          "feature_available": {
+            "provisional": true,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.958636
+        },
+        {
+          "start": 1793818118.513731,
+          "as_of": 1793818123.513731,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 24.92470693588257,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": true,
+          "feature_available": {
+            "provisional": true,
+            "finalized": true
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.9586549
+        },
+        {
+          "start": 1793818123.513731,
+          "as_of": 1793818128.513731,
+          "buy_count": 0,
+          "sell_count": 1,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "987654320",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 0.6875948905944824,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "trades_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": true,
+          "feature_available": {
+            "provisional": true,
+            "finalized": true
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.958677
+        },
+        {
+          "start": 1793818128.513731,
+          "as_of": 1793818133.513731,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 5.687594890594482,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": true,
+          "feature_available": {
+            "provisional": true,
+            "finalized": true
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.9587042
+        },
+        {
+          "start": 1793818133.513731,
+          "as_of": 1793818138.513731,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 10.687594890594482,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": true,
+          "feature_available": {
+            "provisional": true,
+            "finalized": true
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.958736
+        },
+        {
+          "start": 1793818138.513731,
+          "as_of": 1793818143.513731,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 15.687594890594482,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": true,
+          "feature_available": {
+            "provisional": true,
+            "finalized": true
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.95877
+        }
+      ]
+    },
+    {
+      "mint": "8WRxgPJGms1AuKE1AHoVLMGNNnvxtvn7EyCZd8mtpump",
+      "subscription": "acknowledged_archived",
+      "acknowledged_at": 1793818119.197345,
+      "provisional_eligible_at": 1793818119.13601,
+      "verified_at": 1793818151.3072908,
+      "warmup_end": 1793818124.197345,
+      "comparison_cutoff": 1793818165.0337868,
+      "planned_frames": 10,
+      "availability": {
+        "provisional": {
+          "eligible_frames": 10,
+          "available_frames": 7,
+          "healthy_frames": 0,
+          "first_available_at": 1793818129.197345,
+          "first_available_age_s": 11.197
+        },
+        "finalized": {
+          "eligible_frames": 5,
+          "available_frames": 2,
+          "healthy_frames": 0,
+          "first_available_at": 1793818154.197345,
+          "first_available_age_s": 36.197
+        }
+      },
+      "reference_coverage": "terminal",
+      "last_notification": 1793818129.117197,
+      "last_successful_notification": 1793818129.117197,
+      "last_trade_receipt": 1793818129.117197,
+      "decode_failures": 0,
+      "pipeline_gaps": 0,
+      "startup_misses": 2,
+      "startup_ambiguous": 0,
+      "startup_finalized_only": [
+        {
+          "address": "4NMjE3HVxYHmVXYmLEQVUuwh4TGFDNMtvgsXUnHvmuFn",
+          "mint": "8WRxgPJGms1AuKE1AHoVLMGNNnvxtvn7EyCZd8mtpump",
+          "curve": "DkBPGiFEU2cimTNXg3GhqZCWUYujPHMv4rcWMAe7rXa",
+          "instruction": "buy_v2",
+          "parent": "4",
+          "token_raw": "32873145006888",
+          "decimals": 6,
+          "quote": "SOL",
+          "curve_lamports": "948148147",
+          "protocol_fee_lamports": "9007408",
+          "creator_fee_lamports": "2844445",
+          "buyback_fee_lamports": "4503704",
+          "quote_with_protocol_fees_lamports": "960000000",
+          "virtual_sol_lamports": "30948148147",
+          "virtual_token_raw": "1040126854993112",
+          "real_sol_lamports": "948148147",
+          "real_token_raw": "760226854993112",
+          "creator": "4NMjE3HVxYHmVXYmLEQVUuwh4TGFDNMtvgsXUnHvmuFn",
+          "is_launch_creator": true,
+          "event_timestamp": 1793818118,
+          "source": "Pump TradeEvent CPI",
+          "kind": "buy",
+          "signature": "2UFFrNeCASMfZJBfB5CWTUxBCPoV1rv42rdGRVtkcw1bTtjbE6KQE68sehufmHqYwJRhaBHXSogZHfqWiaqVPi2W",
+          "slot": 465408095,
+          "block_time": 1793818118,
+          "identity": "4.8"
+        },
+        {
+          "address": "WVtBLV5LH6zavxwi8w5jrHkfzy3GUdpyogZa4uTBJLz",
+          "mint": "8WRxgPJGms1AuKE1AHoVLMGNNnvxtvn7EyCZd8mtpump",
+          "curve": "DkBPGiFEU2cimTNXg3GhqZCWUYujPHMv4rcWMAe7rXa",
+          "instruction": "buy_exact_quote_in_v3",
+          "parent": "3",
+          "token_raw": "497668290754",
+          "decimals": 6,
+          "quote": "SOL",
+          "curve_lamports": "14814814",
+          "protocol_fee_lamports": "140741",
+          "creator_fee_lamports": "44445",
+          "buyback_fee_lamports": "70370",
+          "quote_with_protocol_fees_lamports": "15000000",
+          "virtual_sol_lamports": "30962962961",
+          "virtual_token_raw": "1039629186702358",
+          "real_sol_lamports": "962962961",
+          "real_token_raw": "759729186702358",
+          "creator": "4NMjE3HVxYHmVXYmLEQVUuwh4TGFDNMtvgsXUnHvmuFn",
+          "is_launch_creator": false,
+          "event_timestamp": 1793818118,
+          "source": "Pump TradeEvent CPI",
+          "kind": "buy",
+          "signature": "BAqNAkTJ8KtW9oPJnNqnf1jFJdhgo4UysW34LAwPu6WGUQVsxsNef7DrFTjg74JcxkQC1S5jan88FuLMdZB4Yxb",
+          "slot": 465408096,
+          "block_time": 1793818118,
+          "identity": "3.2"
+        }
+      ],
+      "provisional_events": 6,
+      "warm_reference_events": 2,
+      "warm_matched_events": 2,
+      "frames": [
+        {
+          "start": 1793818124.197345,
+          "as_of": 1793818129.197345,
+          "buy_count": 0,
+          "sell_count": 2,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "15263613",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 0.08014798164367676,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "trades_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": false,
+          "feature_available": {
+            "provisional": true,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.958818
+        },
+        {
+          "start": 1793818129.197345,
+          "as_of": 1793818134.197345,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 5.080147981643677,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": false,
+          "feature_available": {
+            "provisional": true,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.958849
+        },
+        {
+          "start": 1793818134.197345,
+          "as_of": 1793818139.197345,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 10.080147981643677,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": false,
+          "feature_available": {
+            "provisional": true,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.9588811
+        },
+        {
+          "start": 1793818139.197345,
+          "as_of": 1793818144.197345,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 15.080147981643677,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": false,
+          "feature_available": {
+            "provisional": true,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.9589171
+        },
+        {
+          "start": 1793818144.197345,
+          "as_of": 1793818149.197345,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 20.080147981643677,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": false,
+          "feature_available": {
+            "provisional": true,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.958952
+        },
+        {
+          "start": 1793818149.197345,
+          "as_of": 1793818154.197345,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 25.080147981643677,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": true,
+          "feature_available": {
+            "provisional": true,
+            "finalized": true
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.9589891
+        },
+        {
+          "start": 1793818154.197345,
+          "as_of": 1793818159.197345,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 30.080147981643677,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "quiet_observed",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": true,
+          "feature_available": {
+            "provisional": true,
+            "finalized": true
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.959025
+        },
+        {
+          "start": 1793818159.197345,
+          "as_of": 1793818164.197345,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 35.08014798164368,
+          "transport_health": "telemetry_unavailable",
+          "subscription_health": "acknowledged",
+          "token_activity": "unknown",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": true,
+          "feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [
+            "transport_telemetry_unavailable"
+          ],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.959062
+        },
+        {
+          "start": 1793818164.197345,
+          "as_of": 1793818169.197345,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 40.08014798164368,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "unknown",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": true,
+          "feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [
+            "outside_observed_capture"
+          ],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.9591
+        },
+        {
+          "start": 1793818169.197345,
+          "as_of": 1793818174.197345,
+          "buy_count": 0,
+          "sell_count": 0,
+          "buy_curve_lamports": "0",
+          "sell_curve_lamports": "0",
+          "distinct_buyers": 0,
+          "last_notification_age_s": 45.08014798164368,
+          "transport_health": "recent_traffic",
+          "subscription_health": "acknowledged",
+          "token_activity": "unknown",
+          "verified_coverage": "unverified_as_of",
+          "provisional_eligible": true,
+          "finalized_eligible": true,
+          "feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "healthy_feature_available": {
+            "provisional": false,
+            "finalized": false
+          },
+          "coverage_blockers": [
+            "outside_observed_capture"
+          ],
+          "score": null,
+          "score_status": "suppressed_coverage",
+          "computed_at": 1793826674.959137
+        }
+      ]
+    }
+  ]
+}

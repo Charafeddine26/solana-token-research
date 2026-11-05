@@ -1,0 +1,1923 @@
+{
+  "source": "/Users/charafeddine/Documents/Codex/2026-11-04/research-background-and-intended-use-the-2/outputs/integrated-prospective-result.json",
+  "source_capture_stop": "transport_heartbeat_TimeoutError",
+  "definitions": {
+    "version": "indicator-v1.0.0",
+    "windows": {
+      "30": [
+        [
+          15,
+          29
+        ]
+      ],
+      "60": [
+        [
+          31,
+          45
+        ],
+        [
+          45,
+          59
+        ]
+      ]
+    },
+    "snapshot_lead_seconds": 0.5,
+    "subscription_warmup_seconds": 5,
+    "heartbeat_age_seconds": 10,
+    "rule_30": "watch after verified data eligibility",
+    "rule_60": "paper_entry_candidate if both net flows > 0 and at least 5 distinct non-creator buyers across both windows; avoid if both net flows < 0; watch otherwise",
+    "rationale": "Equal fourteen-second bins leave a one-second delivery and decision margin. Later windows allow data eligibility after an early startup gap while preserving the original opening study.",
+    "paper": {
+      "version": "pump-shadow-v1.0.0",
+      "position_lamports": 50000000,
+      "entry_delay_seconds": 5,
+      "exit_delay_seconds": 5,
+      "horizons": [
+        60,
+        180
+      ],
+      "network_fee_per_leg_lamports": 5000,
+      "priority_fee_lamports": 0,
+      "tip_lamports": 0,
+      "compatible_token_account_assumed": true,
+      "route": "same verified SOL curve",
+      "portfolio": "not simulated",
+      "market_path": "recorded path remains exogenous to the hypothetical fills"
+    }
+  },
+  "enrolled": 3,
+  "historical_decisions": [
+    {
+      "mint": "5fLjyd1fft2rcStJ2GsiYyW8jxVnGYy5NnqTuNGXpump",
+      "name": "PORTAGE - Live on Chrome",
+      "age": 30,
+      "availability": "offline_availability_audit",
+      "signal": "insufficient_data",
+      "reasons": [
+        "v1 did not exist at the recorded deadline",
+        "transport stopped before scheduled assessment",
+        "verified creation arrived after assessment time"
+      ],
+      "opening_startup_censored": true,
+      "scheduled_at": 1793834335,
+      "actual_archived_capture_end": 1793834325.724637,
+      "observed_events_with_original_processing_evidence": 0,
+      "retrospective": {
+        "label": "finalized replay",
+        "features": {
+          "bins": [
+            {
+              "age_start": 15,
+              "age_end": 29,
+              "buy_count": 8,
+              "sell_count": 7,
+              "buying_addresses": 8,
+              "selling_addresses": 6,
+              "buy_lamports": 2082348231,
+              "sell_lamports": 1488279023,
+              "net_lamports": 594069208,
+              "top_buy_address_fraction": 0.2914903477544242,
+              "repeat_buy_addresses": 0,
+              "repeat_buy_lamports": 0,
+              "repeat_buy_count": 0,
+              "prior_buyer_sell_addresses": 0,
+              "prior_buyer_sell_lamports": 0,
+              "prior_buyer_sell_count": 0,
+              "creator_net_lamports": 0
+            }
+          ],
+          "non_creator_buyers": 8,
+          "net_acceleration_lamports": null
+        },
+        "signal": "watch",
+        "reasons": [
+          "eligible descriptive checkpoint"
+        ]
+      },
+      "outcomes": {
+        "60": {
+          "price": {
+            "status": "verified_changed_state",
+            "change_bps": 97.42626951195078,
+            "price_direction": "up",
+            "baseline": {
+              "instruction": "6.6",
+              "reserves": [
+                44583964040,
+                722008478712076
+              ],
+              "kind": "buy",
+              "delta": [
+                493827159,
+                -8086783582836
+              ],
+              "age": 29,
+              "signature": "5keHY5iW9Y5rbKMTnXEGnsjayYNqkxK75vzMh8T2zw2XXge3SsEjaUGTdd9xQdS4ydETLEByxEERN9bkVGor7PVH",
+              "epoch": 48
+            },
+            "endpoint": {
+              "instruction": "1.3",
+              "reserves": [
+                44800620093,
+                718516841895966
+              ],
+              "kind": "buy",
+              "delta": [
+                97777777,
+                -1571599817356
+              ],
+              "age": 87,
+              "signature": "2zVnDoZS7NgndYAPEzBXqydssaoNwUvSgZAv2gamKk9f3qsxEEHYAokMTymTchJK8n63KmKT8bRLLV2UcsCR6cJa",
+              "epoch": 48
+            }
+          },
+          "execution": {
+            "status": "unavailable",
+            "reason": "no_on_time_feature"
+          }
+        },
+        "180": {
+          "price": {
+            "status": "verified_changed_state",
+            "change_bps": -2503.096179086388,
+            "price_direction": "down",
+            "baseline": {
+              "instruction": "6.6",
+              "reserves": [
+                44583964040,
+                722008478712076
+              ],
+              "kind": "buy",
+              "delta": [
+                493827159,
+                -8086783582836
+              ],
+              "age": 29,
+              "signature": "5keHY5iW9Y5rbKMTnXEGnsjayYNqkxK75vzMh8T2zw2XXge3SsEjaUGTdd9xQdS4ydETLEByxEERN9bkVGor7PVH",
+              "epoch": 48
+            },
+            "endpoint": {
+              "instruction": "2.3",
+              "reserves": [
+                38602874937,
+                833875719600098
+              ],
+              "kind": "sell",
+              "delta": [
+                -7593488,
+                163997628872
+              ],
+              "age": 209,
+              "signature": "2bCrA33KLUC8F6JBBVnnwUNcWGtZncBsrQsEtmZk2wvseuTw99d1ofWEbqX4rz8CT16srvXozPrBaoKj7CGezRFe",
+              "epoch": 48
+            }
+          },
+          "execution": {
+            "status": "unavailable",
+            "reason": "no_on_time_feature"
+          }
+        }
+      }
+    },
+    {
+      "mint": "5fLjyd1fft2rcStJ2GsiYyW8jxVnGYy5NnqTuNGXpump",
+      "name": "PORTAGE - Live on Chrome",
+      "age": 60,
+      "availability": "offline_availability_audit",
+      "signal": "insufficient_data",
+      "reasons": [
+        "v1 did not exist at the recorded deadline",
+        "transport stopped before scheduled assessment"
+      ],
+      "opening_startup_censored": true,
+      "scheduled_at": 1793834365,
+      "actual_archived_capture_end": 1793834325.724637,
+      "observed_events_with_original_processing_evidence": 0,
+      "retrospective": {
+        "label": "finalized replay",
+        "features": {
+          "bins": [
+            {
+              "age_start": 31,
+              "age_end": 45,
+              "buy_count": 1,
+              "sell_count": 0,
+              "buying_addresses": 1,
+              "selling_addresses": 0,
+              "buy_lamports": 9832098,
+              "sell_lamports": 0,
+              "net_lamports": 9832098,
+              "top_buy_address_fraction": 1.0,
+              "repeat_buy_addresses": 0,
+              "repeat_buy_lamports": 0,
+              "repeat_buy_count": 0,
+              "prior_buyer_sell_addresses": 0,
+              "prior_buyer_sell_lamports": 0,
+              "prior_buyer_sell_count": 0,
+              "creator_net_lamports": 0
+            },
+            {
+              "age_start": 45,
+              "age_end": 59,
+              "buy_count": 2,
+              "sell_count": 2,
+              "buying_addresses": 2,
+              "selling_addresses": 2,
+              "buy_lamports": 72303931,
+              "sell_lamports": 502471922,
+              "net_lamports": -430167991,
+              "top_buy_address_fraction": 0.9714684669081132,
+              "repeat_buy_addresses": 0,
+              "repeat_buy_lamports": 0,
+              "repeat_buy_count": 0,
+              "prior_buyer_sell_addresses": 0,
+              "prior_buyer_sell_lamports": 0,
+              "prior_buyer_sell_count": 0,
+              "creator_net_lamports": 0
+            }
+          ],
+          "non_creator_buyers": 3,
+          "net_acceleration_lamports": -440000089
+        },
+        "signal": "watch",
+        "reasons": [
+          "v1 participation and flow conditions did not trigger"
+        ]
+      },
+      "outcomes": {
+        "60": {
+          "price": {
+            "status": "verified_changed_state",
+            "change_bps": 210.46593671750043,
+            "price_direction": "up",
+            "baseline": {
+              "instruction": "0.10",
+              "reserves": [
+                44163628147,
+                728880334441978
+              ],
+              "kind": "sell",
+              "delta": [
+                -137937680,
+                2269447164708
+              ],
+              "age": 56,
+              "signature": "8c3KyqkdEwy6abWNQ9WLnZNv1DXDRXtS1Y1eHLq5wieGrXUyazVpHdfr97C1n7rTfihkZHMeg6AFDpR7LZK3SUt",
+              "epoch": 48
+            },
+            "endpoint": {
+              "instruction": "1.2",
+              "reserves": [
+                44625955197,
+                721329099555829
+              ],
+              "kind": "buy",
+              "delta": [
+                39506172,
+                -639139276113
+              ],
+              "age": 119,
+              "signature": "Qf1QGSqVv39CwxWCTy7MCMsEbMbHhbhk1WaHYWPMRrxn49uCbpaFP1fc5dxJtS984cKBHnqhxSLgm5MZ52cVsHt",
+              "epoch": 48
+            }
+          },
+          "execution": {
+            "status": "unavailable",
+            "reason": "no_on_time_feature"
+          }
+        },
+        "180": {
+          "price": {
+            "status": "verified_changed_state",
+            "change_bps": -4568.881366483586,
+            "price_direction": "down",
+            "baseline": {
+              "instruction": "0.10",
+              "reserves": [
+                44163628147,
+                728880334441978
+              ],
+              "kind": "sell",
+              "delta": [
+                -137937680,
+                2269447164708
+              ],
+              "age": 56,
+              "signature": "8c3KyqkdEwy6abWNQ9WLnZNv1DXDRXtS1Y1eHLq5wieGrXUyazVpHdfr97C1n7rTfihkZHMeg6AFDpR7LZK3SUt",
+              "epoch": 48
+            },
+            "endpoint": {
+              "instruction": "2.2",
+              "reserves": [
+                32546882021,
+                989034836098331
+              ],
+              "kind": "sell",
+              "delta": [
+                -1302531411,
+                38058235294117
+              ],
+              "age": 238,
+              "signature": "3YtTtkuEk9YDy1JPjAnycfJCMkmDUabggViLSfFzAr1zNBmddrXvbf6Lm3YJWGY6p7wuaCQrEfnV21pfdCWDem2q",
+              "epoch": 48
+            }
+          },
+          "execution": {
+            "status": "unavailable",
+            "reason": "no_on_time_feature"
+          }
+        }
+      }
+    },
+    {
+      "mint": "6CAyqKi3UkBfFZEH444PZpZoSjXqneHzzw4kFgJEZXmM",
+      "name": "Poll Wojak",
+      "age": 30,
+      "availability": "offline_availability_audit",
+      "signal": "insufficient_data",
+      "reasons": [
+        "v1 did not exist at the recorded deadline",
+        "transport stopped before scheduled assessment",
+        "verified creation arrived after assessment time"
+      ],
+      "opening_startup_censored": true,
+      "scheduled_at": 1793834337,
+      "actual_archived_capture_end": 1793834325.724637,
+      "observed_events_with_original_processing_evidence": 0,
+      "retrospective": {
+        "label": "finalized replay",
+        "features": {
+          "bins": [
+            {
+              "age_start": 15,
+              "age_end": 29,
+              "buy_count": 0,
+              "sell_count": 0,
+              "buying_addresses": 0,
+              "selling_addresses": 0,
+              "buy_lamports": 0,
+              "sell_lamports": 0,
+              "net_lamports": 0,
+              "top_buy_address_fraction": null,
+              "repeat_buy_addresses": 0,
+              "repeat_buy_lamports": 0,
+              "repeat_buy_count": 0,
+              "prior_buyer_sell_addresses": 0,
+              "prior_buyer_sell_lamports": 0,
+              "prior_buyer_sell_count": 0,
+              "creator_net_lamports": 0
+            }
+          ],
+          "non_creator_buyers": 0,
+          "net_acceleration_lamports": null
+        },
+        "signal": "watch",
+        "reasons": [
+          "eligible descriptive checkpoint"
+        ]
+      },
+      "outcomes": {
+        "60": {
+          "price": {
+            "status": "verified_unchanged_state",
+            "change_bps": 0.0,
+            "price_direction": "equal",
+            "baseline": {
+              "instruction": "4.7",
+              "reserves": [
+                30020000000,
+                1072285143237842
+              ],
+              "kind": "buy",
+              "delta": [
+                20000000,
+                -714856762158
+              ],
+              "age": 0,
+              "signature": "2A54Mm4xXg9qnVm9b1Sxw2wkimf5LYdyH8sHdw2WWuJgwsQVcZaCPTJGZRsnUhikBnoARppQbiUwWHgfkkpGzFjU",
+              "epoch": 0
+            },
+            "endpoint": {
+              "instruction": "4.7",
+              "reserves": [
+                30020000000,
+                1072285143237842
+              ],
+              "kind": "buy",
+              "delta": [
+                20000000,
+                -714856762158
+              ],
+              "age": 0,
+              "signature": "2A54Mm4xXg9qnVm9b1Sxw2wkimf5LYdyH8sHdw2WWuJgwsQVcZaCPTJGZRsnUhikBnoARppQbiUwWHgfkkpGzFjU",
+              "epoch": 0
+            }
+          },
+          "execution": {
+            "status": "unavailable",
+            "reason": "no_on_time_feature"
+          }
+        },
+        "180": {
+          "price": {
+            "status": "verified_unchanged_state",
+            "change_bps": 0.0,
+            "price_direction": "equal",
+            "baseline": {
+              "instruction": "4.7",
+              "reserves": [
+                30020000000,
+                1072285143237842
+              ],
+              "kind": "buy",
+              "delta": [
+                20000000,
+                -714856762158
+              ],
+              "age": 0,
+              "signature": "2A54Mm4xXg9qnVm9b1Sxw2wkimf5LYdyH8sHdw2WWuJgwsQVcZaCPTJGZRsnUhikBnoARppQbiUwWHgfkkpGzFjU",
+              "epoch": 0
+            },
+            "endpoint": {
+              "instruction": "4.7",
+              "reserves": [
+                30020000000,
+                1072285143237842
+              ],
+              "kind": "buy",
+              "delta": [
+                20000000,
+                -714856762158
+              ],
+              "age": 0,
+              "signature": "2A54Mm4xXg9qnVm9b1Sxw2wkimf5LYdyH8sHdw2WWuJgwsQVcZaCPTJGZRsnUhikBnoARppQbiUwWHgfkkpGzFjU",
+              "epoch": 0
+            }
+          },
+          "execution": {
+            "status": "unavailable",
+            "reason": "no_on_time_feature"
+          }
+        }
+      }
+    },
+    {
+      "mint": "6CAyqKi3UkBfFZEH444PZpZoSjXqneHzzw4kFgJEZXmM",
+      "name": "Poll Wojak",
+      "age": 60,
+      "availability": "offline_availability_audit",
+      "signal": "insufficient_data",
+      "reasons": [
+        "v1 did not exist at the recorded deadline",
+        "transport stopped before scheduled assessment"
+      ],
+      "opening_startup_censored": true,
+      "scheduled_at": 1793834367,
+      "actual_archived_capture_end": 1793834325.724637,
+      "observed_events_with_original_processing_evidence": 0,
+      "retrospective": {
+        "label": "finalized replay",
+        "features": {
+          "bins": [
+            {
+              "age_start": 31,
+              "age_end": 45,
+              "buy_count": 0,
+              "sell_count": 0,
+              "buying_addresses": 0,
+              "selling_addresses": 0,
+              "buy_lamports": 0,
+              "sell_lamports": 0,
+              "net_lamports": 0,
+              "top_buy_address_fraction": null,
+              "repeat_buy_addresses": 0,
+              "repeat_buy_lamports": 0,
+              "repeat_buy_count": 0,
+              "prior_buyer_sell_addresses": 0,
+              "prior_buyer_sell_lamports": 0,
+              "prior_buyer_sell_count": 0,
+              "creator_net_lamports": 0
+            },
+            {
+              "age_start": 45,
+              "age_end": 59,
+              "buy_count": 0,
+              "sell_count": 0,
+              "buying_addresses": 0,
+              "selling_addresses": 0,
+              "buy_lamports": 0,
+              "sell_lamports": 0,
+              "net_lamports": 0,
+              "top_buy_address_fraction": null,
+              "repeat_buy_addresses": 0,
+              "repeat_buy_lamports": 0,
+              "repeat_buy_count": 0,
+              "prior_buyer_sell_addresses": 0,
+              "prior_buyer_sell_lamports": 0,
+              "prior_buyer_sell_count": 0,
+              "creator_net_lamports": 0
+            }
+          ],
+          "non_creator_buyers": 0,
+          "net_acceleration_lamports": 0
+        },
+        "signal": "watch",
+        "reasons": [
+          "v1 participation and flow conditions did not trigger"
+        ]
+      },
+      "outcomes": {
+        "60": {
+          "price": {
+            "status": "verified_unchanged_state",
+            "change_bps": 0.0,
+            "price_direction": "equal",
+            "baseline": {
+              "instruction": "4.7",
+              "reserves": [
+                30020000000,
+                1072285143237842
+              ],
+              "kind": "buy",
+              "delta": [
+                20000000,
+                -714856762158
+              ],
+              "age": 0,
+              "signature": "2A54Mm4xXg9qnVm9b1Sxw2wkimf5LYdyH8sHdw2WWuJgwsQVcZaCPTJGZRsnUhikBnoARppQbiUwWHgfkkpGzFjU",
+              "epoch": 0
+            },
+            "endpoint": {
+              "instruction": "4.7",
+              "reserves": [
+                30020000000,
+                1072285143237842
+              ],
+              "kind": "buy",
+              "delta": [
+                20000000,
+                -714856762158
+              ],
+              "age": 0,
+              "signature": "2A54Mm4xXg9qnVm9b1Sxw2wkimf5LYdyH8sHdw2WWuJgwsQVcZaCPTJGZRsnUhikBnoARppQbiUwWHgfkkpGzFjU",
+              "epoch": 0
+            }
+          },
+          "execution": {
+            "status": "unavailable",
+            "reason": "no_on_time_feature"
+          }
+        },
+        "180": {
+          "price": {
+            "status": "verified_unchanged_state",
+            "change_bps": 0.0,
+            "price_direction": "equal",
+            "baseline": {
+              "instruction": "4.7",
+              "reserves": [
+                30020000000,
+                1072285143237842
+              ],
+              "kind": "buy",
+              "delta": [
+                20000000,
+                -714856762158
+              ],
+              "age": 0,
+              "signature": "2A54Mm4xXg9qnVm9b1Sxw2wkimf5LYdyH8sHdw2WWuJgwsQVcZaCPTJGZRsnUhikBnoARppQbiUwWHgfkkpGzFjU",
+              "epoch": 0
+            },
+            "endpoint": {
+              "instruction": "4.7",
+              "reserves": [
+                30020000000,
+                1072285143237842
+              ],
+              "kind": "buy",
+              "delta": [
+                20000000,
+                -714856762158
+              ],
+              "age": 0,
+              "signature": "2A54Mm4xXg9qnVm9b1Sxw2wkimf5LYdyH8sHdw2WWuJgwsQVcZaCPTJGZRsnUhikBnoARppQbiUwWHgfkkpGzFjU",
+              "epoch": 0
+            }
+          },
+          "execution": {
+            "status": "unavailable",
+            "reason": "no_on_time_feature"
+          }
+        }
+      }
+    },
+    {
+      "mint": "F4y2HTaULXv6A3SrmcvYhEB2vvBoacX3V1jTUVxxA9Nd",
+      "name": "Digital Slop",
+      "age": 30,
+      "availability": "offline_availability_audit",
+      "signal": "insufficient_data",
+      "reasons": [
+        "v1 did not exist at the recorded deadline",
+        "transport stopped before scheduled assessment",
+        "verified creation arrived after assessment time"
+      ],
+      "opening_startup_censored": true,
+      "scheduled_at": 1793834341,
+      "actual_archived_capture_end": 1793834325.724637,
+      "observed_events_with_original_processing_evidence": 0,
+      "retrospective": {
+        "label": "finalized replay",
+        "features": {
+          "bins": [
+            {
+              "age_start": 15,
+              "age_end": 29,
+              "buy_count": 0,
+              "sell_count": 0,
+              "buying_addresses": 0,
+              "selling_addresses": 0,
+              "buy_lamports": 0,
+              "sell_lamports": 0,
+              "net_lamports": 0,
+              "top_buy_address_fraction": null,
+              "repeat_buy_addresses": 0,
+              "repeat_buy_lamports": 0,
+              "repeat_buy_count": 0,
+              "prior_buyer_sell_addresses": 0,
+              "prior_buyer_sell_lamports": 0,
+              "prior_buyer_sell_count": 0,
+              "creator_net_lamports": 0
+            }
+          ],
+          "non_creator_buyers": 0,
+          "net_acceleration_lamports": null
+        },
+        "signal": "watch",
+        "reasons": [
+          "eligible descriptive checkpoint"
+        ]
+      },
+      "outcomes": {
+        "60": {
+          "price": {
+            "status": "verified_unchanged_state",
+            "change_bps": 0.0,
+            "price_direction": "equal",
+            "baseline": {
+              "instruction": "3.14",
+              "reserves": [
+                30000000000,
+                1073000000000000
+              ],
+              "kind": "creation",
+              "age": 0,
+              "signature": "EkN5f48L9JcZcqZUaQwQ7A9s3yd8NskRnS9by8kjFL36owSr26ogn6phTJe9kk8rtXSuuH8gqBeRA8zuXLP9Jf4",
+              "epoch": 0
+            },
+            "endpoint": {
+              "instruction": "3.14",
+              "reserves": [
+                30000000000,
+                1073000000000000
+              ],
+              "kind": "creation",
+              "age": 0,
+              "signature": "EkN5f48L9JcZcqZUaQwQ7A9s3yd8NskRnS9by8kjFL36owSr26ogn6phTJe9kk8rtXSuuH8gqBeRA8zuXLP9Jf4",
+              "epoch": 0
+            }
+          },
+          "execution": {
+            "status": "unavailable",
+            "reason": "no_on_time_feature"
+          }
+        },
+        "180": {
+          "price": {
+            "status": "verified_unchanged_state",
+            "change_bps": 0.0,
+            "price_direction": "equal",
+            "baseline": {
+              "instruction": "3.14",
+              "reserves": [
+                30000000000,
+                1073000000000000
+              ],
+              "kind": "creation",
+              "age": 0,
+              "signature": "EkN5f48L9JcZcqZUaQwQ7A9s3yd8NskRnS9by8kjFL36owSr26ogn6phTJe9kk8rtXSuuH8gqBeRA8zuXLP9Jf4",
+              "epoch": 0
+            },
+            "endpoint": {
+              "instruction": "3.14",
+              "reserves": [
+                30000000000,
+                1073000000000000
+              ],
+              "kind": "creation",
+              "age": 0,
+              "signature": "EkN5f48L9JcZcqZUaQwQ7A9s3yd8NskRnS9by8kjFL36owSr26ogn6phTJe9kk8rtXSuuH8gqBeRA8zuXLP9Jf4",
+              "epoch": 0
+            }
+          },
+          "execution": {
+            "status": "unavailable",
+            "reason": "no_on_time_feature"
+          }
+        }
+      }
+    },
+    {
+      "mint": "F4y2HTaULXv6A3SrmcvYhEB2vvBoacX3V1jTUVxxA9Nd",
+      "name": "Digital Slop",
+      "age": 60,
+      "availability": "offline_availability_audit",
+      "signal": "insufficient_data",
+      "reasons": [
+        "v1 did not exist at the recorded deadline",
+        "transport stopped before scheduled assessment"
+      ],
+      "opening_startup_censored": true,
+      "scheduled_at": 1793834371,
+      "actual_archived_capture_end": 1793834325.724637,
+      "observed_events_with_original_processing_evidence": 0,
+      "retrospective": {
+        "label": "finalized replay",
+        "features": {
+          "bins": [
+            {
+              "age_start": 31,
+              "age_end": 45,
+              "buy_count": 0,
+              "sell_count": 0,
+              "buying_addresses": 0,
+              "selling_addresses": 0,
+              "buy_lamports": 0,
+              "sell_lamports": 0,
+              "net_lamports": 0,
+              "top_buy_address_fraction": null,
+              "repeat_buy_addresses": 0,
+              "repeat_buy_lamports": 0,
+              "repeat_buy_count": 0,
+              "prior_buyer_sell_addresses": 0,
+              "prior_buyer_sell_lamports": 0,
+              "prior_buyer_sell_count": 0,
+              "creator_net_lamports": 0
+            },
+            {
+              "age_start": 45,
+              "age_end": 59,
+              "buy_count": 0,
+              "sell_count": 0,
+              "buying_addresses": 0,
+              "selling_addresses": 0,
+              "buy_lamports": 0,
+              "sell_lamports": 0,
+              "net_lamports": 0,
+              "top_buy_address_fraction": null,
+              "repeat_buy_addresses": 0,
+              "repeat_buy_lamports": 0,
+              "repeat_buy_count": 0,
+              "prior_buyer_sell_addresses": 0,
+              "prior_buyer_sell_lamports": 0,
+              "prior_buyer_sell_count": 0,
+              "creator_net_lamports": 0
+            }
+          ],
+          "non_creator_buyers": 0,
+          "net_acceleration_lamports": 0
+        },
+        "signal": "watch",
+        "reasons": [
+          "v1 participation and flow conditions did not trigger"
+        ]
+      },
+      "outcomes": {
+        "60": {
+          "price": {
+            "status": "verified_unchanged_state",
+            "change_bps": 0.0,
+            "price_direction": "equal",
+            "baseline": {
+              "instruction": "3.14",
+              "reserves": [
+                30000000000,
+                1073000000000000
+              ],
+              "kind": "creation",
+              "age": 0,
+              "signature": "EkN5f48L9JcZcqZUaQwQ7A9s3yd8NskRnS9by8kjFL36owSr26ogn6phTJe9kk8rtXSuuH8gqBeRA8zuXLP9Jf4",
+              "epoch": 0
+            },
+            "endpoint": {
+              "instruction": "3.14",
+              "reserves": [
+                30000000000,
+                1073000000000000
+              ],
+              "kind": "creation",
+              "age": 0,
+              "signature": "EkN5f48L9JcZcqZUaQwQ7A9s3yd8NskRnS9by8kjFL36owSr26ogn6phTJe9kk8rtXSuuH8gqBeRA8zuXLP9Jf4",
+              "epoch": 0
+            }
+          },
+          "execution": {
+            "status": "unavailable",
+            "reason": "no_on_time_feature"
+          }
+        },
+        "180": {
+          "price": {
+            "status": "verified_unchanged_state",
+            "change_bps": 0.0,
+            "price_direction": "equal",
+            "baseline": {
+              "instruction": "3.14",
+              "reserves": [
+                30000000000,
+                1073000000000000
+              ],
+              "kind": "creation",
+              "age": 0,
+              "signature": "EkN5f48L9JcZcqZUaQwQ7A9s3yd8NskRnS9by8kjFL36owSr26ogn6phTJe9kk8rtXSuuH8gqBeRA8zuXLP9Jf4",
+              "epoch": 0
+            },
+            "endpoint": {
+              "instruction": "3.14",
+              "reserves": [
+                30000000000,
+                1073000000000000
+              ],
+              "kind": "creation",
+              "age": 0,
+              "signature": "EkN5f48L9JcZcqZUaQwQ7A9s3yd8NskRnS9by8kjFL36owSr26ogn6phTJe9kk8rtXSuuH8gqBeRA8zuXLP9Jf4",
+              "epoch": 0
+            }
+          },
+          "execution": {
+            "status": "unavailable",
+            "reason": "no_on_time_feature"
+          }
+        }
+      }
+    }
+  ],
+  "frozen_partial_cases": [
+    {
+      "mint": "FED4vFx3rAxmPNrf9i9cy53rrEEwCaX6UFkbsGL7pump",
+      "name": "SAGAS",
+      "reason": "curve:window: page_cap; mint:window: page_cap",
+      "transition_age": null
+    },
+    {
+      "mint": "1Ygqaw6WD3DLtF6AKHDT6z2JqLEXANYdubTtiZ7pump",
+      "name": "America's Hero Dog",
+      "reason": "curve:window: page_cap; mint:window: page_cap",
+      "transition_age": null
+    },
+    {
+      "mint": "8CsEiMDHGkjpGdbPqohxfqku4kF2FX4dCSUVbQ5Kpump",
+      "name": "pumponomics",
+      "reason": "mint:window: page_cap; Unresolved instructions or transition inside the window",
+      "transition_age": 0
+    },
+    {
+      "mint": "ixHv4q7dzoojdcoMEaJEubvYMJKu8ZHe3Ux4Cu9pump",
+      "name": "Pikachu Strategy",
+      "reason": "mint:window: page_cap; Unresolved instructions or transition inside the window",
+      "transition_age": 0
+    },
+    {
+      "mint": "EuVn8X7oTzNDmyr47XQwLHXQdyAsCGQRSBt8Pm11pump",
+      "name": "Elon Musk",
+      "reason": "mint:window: page_cap; Unresolved instructions or transition inside the window",
+      "transition_age": 0
+    }
+  ],
+  "hypothetical_test_fixtures": [
+    {
+      "label": "quiet covered window",
+      "signal": "watch",
+      "reasons": [
+        "v1 participation and flow conditions did not trigger"
+      ],
+      "features": {
+        "bins": [
+          {
+            "age_start": 31,
+            "age_end": 45,
+            "buy_count": 0,
+            "sell_count": 0,
+            "buying_addresses": 0,
+            "selling_addresses": 0,
+            "buy_lamports": 0,
+            "sell_lamports": 0,
+            "net_lamports": 0,
+            "top_buy_address_fraction": null,
+            "repeat_buy_addresses": 0,
+            "repeat_buy_lamports": 0,
+            "repeat_buy_count": 0,
+            "prior_buyer_sell_addresses": 0,
+            "prior_buyer_sell_lamports": 0,
+            "prior_buyer_sell_count": 0,
+            "creator_net_lamports": 0
+          },
+          {
+            "age_start": 45,
+            "age_end": 59,
+            "buy_count": 0,
+            "sell_count": 0,
+            "buying_addresses": 0,
+            "selling_addresses": 0,
+            "buy_lamports": 0,
+            "sell_lamports": 0,
+            "net_lamports": 0,
+            "top_buy_address_fraction": null,
+            "repeat_buy_addresses": 0,
+            "repeat_buy_lamports": 0,
+            "repeat_buy_count": 0,
+            "prior_buyer_sell_addresses": 0,
+            "prior_buyer_sell_lamports": 0,
+            "prior_buyer_sell_count": 0,
+            "creator_net_lamports": 0
+          }
+        ],
+        "non_creator_buyers": 0,
+        "net_acceleration_lamports": 0
+      }
+    },
+    {
+      "label": "positive flow and five buyers",
+      "signal": "paper_entry_candidate",
+      "reasons": [
+        "positive flow in both v1 bins",
+        "at least five verified non-creator buying addresses"
+      ],
+      "features": {
+        "bins": [
+          {
+            "age_start": 31,
+            "age_end": 45,
+            "buy_count": 3,
+            "sell_count": 0,
+            "buying_addresses": 3,
+            "selling_addresses": 0,
+            "buy_lamports": 300,
+            "sell_lamports": 0,
+            "net_lamports": 300,
+            "top_buy_address_fraction": 0.3333333333333333,
+            "repeat_buy_addresses": 0,
+            "repeat_buy_lamports": 0,
+            "repeat_buy_count": 0,
+            "prior_buyer_sell_addresses": 0,
+            "prior_buyer_sell_lamports": 0,
+            "prior_buyer_sell_count": 0,
+            "creator_net_lamports": 0
+          },
+          {
+            "age_start": 45,
+            "age_end": 59,
+            "buy_count": 2,
+            "sell_count": 0,
+            "buying_addresses": 2,
+            "selling_addresses": 0,
+            "buy_lamports": 200,
+            "sell_lamports": 0,
+            "net_lamports": 200,
+            "top_buy_address_fraction": 0.5,
+            "repeat_buy_addresses": 0,
+            "repeat_buy_lamports": 0,
+            "repeat_buy_count": 0,
+            "prior_buyer_sell_addresses": 0,
+            "prior_buyer_sell_lamports": 0,
+            "prior_buyer_sell_count": 0,
+            "creator_net_lamports": 0
+          }
+        ],
+        "non_creator_buyers": 5,
+        "net_acceleration_lamports": -100
+      }
+    },
+    {
+      "label": "two negative windows",
+      "signal": "avoid",
+      "reasons": [
+        "negative net flow in both v1 bins"
+      ],
+      "features": {
+        "bins": [
+          {
+            "age_start": 31,
+            "age_end": 45,
+            "buy_count": 0,
+            "sell_count": 1,
+            "buying_addresses": 0,
+            "selling_addresses": 1,
+            "buy_lamports": 0,
+            "sell_lamports": 100,
+            "net_lamports": -100,
+            "top_buy_address_fraction": null,
+            "repeat_buy_addresses": 0,
+            "repeat_buy_lamports": 0,
+            "repeat_buy_count": 0,
+            "prior_buyer_sell_addresses": 0,
+            "prior_buyer_sell_lamports": 0,
+            "prior_buyer_sell_count": 0,
+            "creator_net_lamports": 0
+          },
+          {
+            "age_start": 45,
+            "age_end": 59,
+            "buy_count": 0,
+            "sell_count": 1,
+            "buying_addresses": 0,
+            "selling_addresses": 1,
+            "buy_lamports": 0,
+            "sell_lamports": 100,
+            "net_lamports": -100,
+            "top_buy_address_fraction": null,
+            "repeat_buy_addresses": 0,
+            "repeat_buy_lamports": 0,
+            "repeat_buy_count": 0,
+            "prior_buyer_sell_addresses": 0,
+            "prior_buyer_sell_lamports": 0,
+            "prior_buyer_sell_count": 0,
+            "creator_net_lamports": 0
+          }
+        ],
+        "non_creator_buyers": 0,
+        "net_acceleration_lamports": 0
+      }
+    },
+    {
+      "label": "startup gap",
+      "signal": "insufficient_data",
+      "reasons": [
+        "required window startup-censored"
+      ],
+      "features": null
+    }
+  ],
+  "comparison": [
+    {
+      "age": 30,
+      "horizon": 60,
+      "group": "all_enrolled",
+      "enrolled": 3,
+      "count": 3,
+      "directions": {
+        "up": 1,
+        "equal": 2
+      },
+      "price_bps": {
+        "n": 3,
+        "minimum": 0.0,
+        "q1": 0.0,
+        "median": 0.0,
+        "q3": 48.71313475597539,
+        "maximum": 97.42626951195078
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {
+        "no_on_time_feature": 3
+      },
+      "leave_one_out_median_bps": [
+        0.0,
+        48.71313475597539
+      ],
+      "repeated_creators": {
+        "CZCqePL57KBAgi2dC1J5YGDUrbaMrLYf5vioU2rAWSVH": 1,
+        "GkuTXi5GE1Fi9oTzTcjVeKXtH5D1Gc4p58tbsBL8hPPU": 1,
+        "3Xq992BYxftUkuQcxWEfu7u893bc4JVCMRTMEdrMVnsz": 1
+      }
+    },
+    {
+      "age": 30,
+      "horizon": 60,
+      "group": "on_time_baseline",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 30,
+      "horizon": 60,
+      "group": "reference_verified_baseline",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 30,
+      "horizon": 60,
+      "group": "paper_entry_candidate",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 30,
+      "horizon": 60,
+      "group": "reference_verified_paper_entry_candidate",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 30,
+      "horizon": 60,
+      "group": "watch",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 30,
+      "horizon": 60,
+      "group": "reference_verified_watch",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 30,
+      "horizon": 60,
+      "group": "avoid",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 30,
+      "horizon": 60,
+      "group": "reference_verified_avoid",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 30,
+      "horizon": 60,
+      "group": "unavailable",
+      "enrolled": 3,
+      "count": 3,
+      "directions": {
+        "up": 1,
+        "equal": 2
+      },
+      "price_bps": {
+        "n": 3,
+        "minimum": 0.0,
+        "q1": 0.0,
+        "median": 0.0,
+        "q3": 48.71313475597539,
+        "maximum": 97.42626951195078
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {
+        "no_on_time_feature": 3
+      },
+      "leave_one_out_median_bps": [
+        0.0,
+        48.71313475597539
+      ],
+      "repeated_creators": {
+        "CZCqePL57KBAgi2dC1J5YGDUrbaMrLYf5vioU2rAWSVH": 1,
+        "GkuTXi5GE1Fi9oTzTcjVeKXtH5D1Gc4p58tbsBL8hPPU": 1,
+        "3Xq992BYxftUkuQcxWEfu7u893bc4JVCMRTMEdrMVnsz": 1
+      }
+    },
+    {
+      "age": 30,
+      "horizon": 180,
+      "group": "all_enrolled",
+      "enrolled": 3,
+      "count": 3,
+      "directions": {
+        "down": 1,
+        "equal": 2
+      },
+      "price_bps": {
+        "n": 3,
+        "minimum": -2503.096179086388,
+        "q1": -1251.548089543194,
+        "median": 0.0,
+        "q3": 0.0,
+        "maximum": 0.0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {
+        "no_on_time_feature": 3
+      },
+      "leave_one_out_median_bps": [
+        -1251.548089543194,
+        0.0
+      ],
+      "repeated_creators": {
+        "CZCqePL57KBAgi2dC1J5YGDUrbaMrLYf5vioU2rAWSVH": 1,
+        "GkuTXi5GE1Fi9oTzTcjVeKXtH5D1Gc4p58tbsBL8hPPU": 1,
+        "3Xq992BYxftUkuQcxWEfu7u893bc4JVCMRTMEdrMVnsz": 1
+      }
+    },
+    {
+      "age": 30,
+      "horizon": 180,
+      "group": "on_time_baseline",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 30,
+      "horizon": 180,
+      "group": "reference_verified_baseline",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 30,
+      "horizon": 180,
+      "group": "paper_entry_candidate",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 30,
+      "horizon": 180,
+      "group": "reference_verified_paper_entry_candidate",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 30,
+      "horizon": 180,
+      "group": "watch",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 30,
+      "horizon": 180,
+      "group": "reference_verified_watch",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 30,
+      "horizon": 180,
+      "group": "avoid",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 30,
+      "horizon": 180,
+      "group": "reference_verified_avoid",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 30,
+      "horizon": 180,
+      "group": "unavailable",
+      "enrolled": 3,
+      "count": 3,
+      "directions": {
+        "down": 1,
+        "equal": 2
+      },
+      "price_bps": {
+        "n": 3,
+        "minimum": -2503.096179086388,
+        "q1": -1251.548089543194,
+        "median": 0.0,
+        "q3": 0.0,
+        "maximum": 0.0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {
+        "no_on_time_feature": 3
+      },
+      "leave_one_out_median_bps": [
+        -1251.548089543194,
+        0.0
+      ],
+      "repeated_creators": {
+        "CZCqePL57KBAgi2dC1J5YGDUrbaMrLYf5vioU2rAWSVH": 1,
+        "GkuTXi5GE1Fi9oTzTcjVeKXtH5D1Gc4p58tbsBL8hPPU": 1,
+        "3Xq992BYxftUkuQcxWEfu7u893bc4JVCMRTMEdrMVnsz": 1
+      }
+    },
+    {
+      "age": 60,
+      "horizon": 60,
+      "group": "all_enrolled",
+      "enrolled": 3,
+      "count": 3,
+      "directions": {
+        "up": 1,
+        "equal": 2
+      },
+      "price_bps": {
+        "n": 3,
+        "minimum": 0.0,
+        "q1": 0.0,
+        "median": 0.0,
+        "q3": 105.23296835875021,
+        "maximum": 210.46593671750043
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {
+        "no_on_time_feature": 3
+      },
+      "leave_one_out_median_bps": [
+        0.0,
+        105.23296835875021
+      ],
+      "repeated_creators": {
+        "CZCqePL57KBAgi2dC1J5YGDUrbaMrLYf5vioU2rAWSVH": 1,
+        "GkuTXi5GE1Fi9oTzTcjVeKXtH5D1Gc4p58tbsBL8hPPU": 1,
+        "3Xq992BYxftUkuQcxWEfu7u893bc4JVCMRTMEdrMVnsz": 1
+      }
+    },
+    {
+      "age": 60,
+      "horizon": 60,
+      "group": "on_time_baseline",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 60,
+      "horizon": 60,
+      "group": "reference_verified_baseline",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 60,
+      "horizon": 60,
+      "group": "paper_entry_candidate",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 60,
+      "horizon": 60,
+      "group": "reference_verified_paper_entry_candidate",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 60,
+      "horizon": 60,
+      "group": "watch",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 60,
+      "horizon": 60,
+      "group": "reference_verified_watch",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 60,
+      "horizon": 60,
+      "group": "avoid",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 60,
+      "horizon": 60,
+      "group": "reference_verified_avoid",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 60,
+      "horizon": 60,
+      "group": "unavailable",
+      "enrolled": 3,
+      "count": 3,
+      "directions": {
+        "up": 1,
+        "equal": 2
+      },
+      "price_bps": {
+        "n": 3,
+        "minimum": 0.0,
+        "q1": 0.0,
+        "median": 0.0,
+        "q3": 105.23296835875021,
+        "maximum": 210.46593671750043
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {
+        "no_on_time_feature": 3
+      },
+      "leave_one_out_median_bps": [
+        0.0,
+        105.23296835875021
+      ],
+      "repeated_creators": {
+        "CZCqePL57KBAgi2dC1J5YGDUrbaMrLYf5vioU2rAWSVH": 1,
+        "GkuTXi5GE1Fi9oTzTcjVeKXtH5D1Gc4p58tbsBL8hPPU": 1,
+        "3Xq992BYxftUkuQcxWEfu7u893bc4JVCMRTMEdrMVnsz": 1
+      }
+    },
+    {
+      "age": 60,
+      "horizon": 180,
+      "group": "all_enrolled",
+      "enrolled": 3,
+      "count": 3,
+      "directions": {
+        "down": 1,
+        "equal": 2
+      },
+      "price_bps": {
+        "n": 3,
+        "minimum": -4568.881366483586,
+        "q1": -2284.440683241793,
+        "median": 0.0,
+        "q3": 0.0,
+        "maximum": 0.0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {
+        "no_on_time_feature": 3
+      },
+      "leave_one_out_median_bps": [
+        -2284.440683241793,
+        0.0
+      ],
+      "repeated_creators": {
+        "CZCqePL57KBAgi2dC1J5YGDUrbaMrLYf5vioU2rAWSVH": 1,
+        "GkuTXi5GE1Fi9oTzTcjVeKXtH5D1Gc4p58tbsBL8hPPU": 1,
+        "3Xq992BYxftUkuQcxWEfu7u893bc4JVCMRTMEdrMVnsz": 1
+      }
+    },
+    {
+      "age": 60,
+      "horizon": 180,
+      "group": "on_time_baseline",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 60,
+      "horizon": 180,
+      "group": "reference_verified_baseline",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 60,
+      "horizon": 180,
+      "group": "paper_entry_candidate",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 60,
+      "horizon": 180,
+      "group": "reference_verified_paper_entry_candidate",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 60,
+      "horizon": 180,
+      "group": "watch",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 60,
+      "horizon": 180,
+      "group": "reference_verified_watch",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 60,
+      "horizon": 180,
+      "group": "avoid",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 60,
+      "horizon": 180,
+      "group": "reference_verified_avoid",
+      "enrolled": 3,
+      "count": 0,
+      "directions": {},
+      "price_bps": {
+        "n": 0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {},
+      "leave_one_out_median_bps": null,
+      "repeated_creators": {}
+    },
+    {
+      "age": 60,
+      "horizon": 180,
+      "group": "unavailable",
+      "enrolled": 3,
+      "count": 3,
+      "directions": {
+        "down": 1,
+        "equal": 2
+      },
+      "price_bps": {
+        "n": 3,
+        "minimum": -4568.881366483586,
+        "q1": -2284.440683241793,
+        "median": 0.0,
+        "q3": 0.0,
+        "maximum": 0.0
+      },
+      "price_missing": {},
+      "shadow_return": {
+        "n": 0
+      },
+      "shadow_missing": {
+        "no_on_time_feature": 3
+      },
+      "leave_one_out_median_bps": [
+        -2284.440683241793,
+        0.0
+      ],
+      "repeated_creators": {
+        "CZCqePL57KBAgi2dC1J5YGDUrbaMrLYf5vioU2rAWSVH": 1,
+        "GkuTXi5GE1Fi9oTzTcjVeKXtH5D1Gc4p58tbsBL8hPPU": 1,
+        "3Xq992BYxftUkuQcxWEfu7u893bc4JVCMRTMEdrMVnsz": 1
+      }
+    }
+  ],
+  "classifications": {
+    "insufficient_data": 6
+  },
+  "note": "Archive audit and synthetic rule examples only. No v1 decisions existed at the time."
+}

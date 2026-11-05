@@ -1,0 +1,592 @@
+{
+  "as_of": 1793814155.746378,
+  "local_time": "2026-11-04T18:42:35.746378+01:00",
+  "status": {
+    "id": 6,
+    "cohort": "pilot",
+    "started": 1793812198.314131,
+    "heartbeat": 1793813981.312948,
+    "ended": 1793813981.314195,
+    "state": "stopped",
+    "reason": "cohort_finished",
+    "requests": 1187,
+    "estimated_credits_reserved": 9575,
+    "credit_ceiling": 10000,
+    "request_ceiling": 1500,
+    "halt": null,
+    "cohorts": [
+      {
+        "name": "smoke",
+        "target": 5,
+        "discovered": 27,
+        "admitted": 5,
+        "complete_curve": 5,
+        "partial": 0,
+        "unknown": 0
+      },
+      {
+        "name": "pilot",
+        "target": 100,
+        "discovered": 511,
+        "admitted": 100,
+        "complete_curve": 95,
+        "partial": 5,
+        "unknown": 0
+      }
+    ],
+    "discovery_decisions": [
+      {
+        "cohort": "pilot",
+        "decision": "admitted",
+        "n": 100
+      },
+      {
+        "cohort": "pilot",
+        "decision": "cohort_full",
+        "n": 194
+      },
+      {
+        "cohort": "pilot",
+        "decision": "unsupported_feed_variant",
+        "n": 75
+      },
+      {
+        "cohort": "pilot",
+        "decision": "unsupported_or_unverified: Curve, token program or mode outside supported population",
+        "n": 1
+      },
+      {
+        "cohort": "pilot",
+        "decision": "unsupported_or_unverified: Expected one Pump create_v2 for exact mint",
+        "n": 2
+      },
+      {
+        "cohort": "pilot",
+        "decision": "unsupported_or_unverified: Unsupported quote/reward variant or create evidence mismatch",
+        "n": 139
+      },
+      {
+        "cohort": "smoke",
+        "decision": "admitted",
+        "n": 5
+      },
+      {
+        "cohort": "smoke",
+        "decision": "cohort_full",
+        "n": 9
+      },
+      {
+        "cohort": "smoke",
+        "decision": "unsupported_feed_variant",
+        "n": 5
+      },
+      {
+        "cohort": "smoke",
+        "decision": "unsupported_or_unverified: Unsupported quote/reward variant or create evidence mismatch",
+        "n": 8
+      }
+    ],
+    "event_counts": {
+      "burn": 76,
+      "buy": 3189,
+      "creation": 105,
+      "curve_account_extension": 33,
+      "curve_complete": 3,
+      "curve_creator_config": 20,
+      "failed": 54139,
+      "fee_collection": 126,
+      "fee_instruction": 120,
+      "migration": 3,
+      "migration_instruction": 9,
+      "mint_supply": 105,
+      "other": 2316,
+      "sell": 2635,
+      "transfer": 18895
+    },
+    "lag": [
+      {
+        "cohort": "pilot",
+        "mean_feed_lag_s": 1.12,
+        "mean_creation_rpc_lag_s": 306.04,
+        "mean_final_delay_s": 235.06
+      },
+      {
+        "cohort": "smoke",
+        "mean_feed_lag_s": 0.93,
+        "mean_creation_rpc_lag_s": 41.18,
+        "mean_final_delay_s": 48.58
+      }
+    ],
+    "requests_by_status": {
+      "ok": 1186,
+      "retry": 1
+    },
+    "gaps": [
+      {
+        "id": 7,
+        "run": 6,
+        "started": 1793813786.972299,
+        "ended": 1793813806.127132,
+        "reason": "Disconnect; launches during gap are unobserved"
+      },
+      {
+        "id": 6,
+        "run": 6,
+        "started": 1793812198.3159401,
+        "ended": 1793812199.048426,
+        "reason": "Connecting to discovery feed"
+      },
+      {
+        "id": 5,
+        "run": 6,
+        "started": 1793812198.118905,
+        "ended": 1793812198.314131,
+        "reason": "Collector offline between sessions"
+      },
+      {
+        "id": 4,
+        "run": 5,
+        "started": 1793811955.584855,
+        "ended": 1793811956.131437,
+        "reason": "Connecting to discovery feed"
+      },
+      {
+        "id": 3,
+        "run": 2,
+        "started": 1793811244.5726159,
+        "ended": 1793811245.082425,
+        "reason": "Connecting to discovery feed"
+      },
+      {
+        "id": 2,
+        "run": 2,
+        "started": 1793811213.688819,
+        "ended": 1793811244.57133,
+        "reason": "Collector offline between sessions"
+      },
+      {
+        "id": 1,
+        "run": 1,
+        "started": 1793811163.410686,
+        "ended": 1793811163.949108,
+        "reason": "Connecting to discovery feed"
+      }
+    ],
+    "partial_cases": [
+      {
+        "cohort": "pilot",
+        "mint": "FED4vFx3rAxmPNrf9i9cy53rrEEwCaX6UFkbsGL7pump",
+        "name": "SAGAS",
+        "state": "finished",
+        "coverage": "partial",
+        "reason": "curve:window: page_cap; mint:window: page_cap"
+      },
+      {
+        "cohort": "pilot",
+        "mint": "1Ygqaw6WD3DLtF6AKHDT6z2JqLEXANYdubTtiZ7pump",
+        "name": "America's Hero Dog",
+        "state": "finished",
+        "coverage": "partial",
+        "reason": "curve:window: page_cap; mint:window: page_cap"
+      },
+      {
+        "cohort": "pilot",
+        "mint": "8CsEiMDHGkjpGdbPqohxfqku4kF2FX4dCSUVbQ5Kpump",
+        "name": "pumponomics",
+        "state": "finished",
+        "coverage": "partial",
+        "reason": "mint:window: page_cap; Unresolved instructions or transition inside the window"
+      },
+      {
+        "cohort": "pilot",
+        "mint": "ixHv4q7dzoojdcoMEaJEubvYMJKu8ZHe3Ux4Cu9pump",
+        "name": "Pikachu Strategy",
+        "state": "finished",
+        "coverage": "partial",
+        "reason": "mint:window: page_cap; Unresolved instructions or transition inside the window"
+      },
+      {
+        "cohort": "pilot",
+        "mint": "EuVn8X7oTzNDmyr47XQwLHXQdyAsCGQRSBt8Pm11pump",
+        "name": "Elon Musk",
+        "state": "finished",
+        "coverage": "partial",
+        "reason": "mint:window: page_cap; Unresolved instructions or transition inside the window"
+      }
+    ]
+  },
+  "timing": {
+    "transport/creation_verification": {
+      "n": 242,
+      "median": 0.16531,
+      "p95": 0.72125
+    },
+    "transport/curve:first60": {
+      "n": 100,
+      "median": 0.27387,
+      "p95": 1.37926
+    },
+    "transport/curve:window": {
+      "n": 243,
+      "median": 0.41189,
+      "p95": 5.00955
+    },
+    "transport/mint:window": {
+      "n": 277,
+      "median": 0.47767,
+      "p95": 6.59916
+    },
+    "transport/failed:curve": {
+      "n": 210,
+      "median": 0.22402,
+      "p95": 1.50233
+    },
+    "transport/pool:*": {
+      "n": 36,
+      "median": 0.74357,
+      "p95": 9.24184
+    },
+    "discovery": {
+      "n": 100,
+      "median": 0.98765,
+      "p95": 2.10245
+    },
+    "creation_receipt": {
+      "n": 100,
+      "median": 37.00193,
+      "p95": 821.82839
+    },
+    "admission_ready_to_send": {
+      "n": 100,
+      "median": 3.50039,
+      "p95": 788.44521
+    },
+    "admission_ready_to_send/earlier_half": {
+      "n": 50,
+      "median": 0.26147,
+      "p95": 0.61036
+    },
+    "transport/admitted_creations": {
+      "n": 100,
+      "median": 0.18013,
+      "p95": 0.68105
+    },
+    "curve:first60/creation_gate_overrun": {
+      "n": 100,
+      "median": 0.0,
+      "p95": 716.82839
+    },
+    "curve:first60/planned_to_send": {
+      "n": 100,
+      "median": 21.20549,
+      "p95": 718.73302
+    },
+    "curve:first60/ready_to_send": {
+      "n": 100,
+      "median": 2.49352,
+      "p95": 24.49277
+    },
+    "curve:first60/age_at_response": {
+      "n": 100,
+      "median": 127.22304,
+      "p95": 823.99429
+    },
+    "curve:window/creation_gate_overrun": {
+      "n": 100,
+      "median": 0.0,
+      "p95": 176.82839
+    },
+    "curve:window/planned_to_send": {
+      "n": 100,
+      "median": 28.54869,
+      "p95": 181.21475
+    },
+    "curve:window/ready_to_send": {
+      "n": 100,
+      "median": 14.94846,
+      "p95": 69.51686
+    },
+    "curve:window/age_at_response": {
+      "n": 100,
+      "median": 675.93223,
+      "p95": 826.48084
+    },
+    "final_coverage_available_after_window_end": {
+      "n": 100,
+      "median": 222.48512,
+      "p95": 411.87942
+    },
+    "post_last_response_to_final_coverage": {
+      "n": 100,
+      "median": 0.00477,
+      "p95": 0.2102
+    },
+    "admission_ready_to_send/later_half": {
+      "n": 50,
+      "median": 721.09463,
+      "p95": 817.12316
+    },
+    "checkpoint_trades/nominal_poll_wait": {
+      "n": 1984,
+      "median": 97.0,
+      "p95": 105.0
+    },
+    "offline_json_parse_ms/success": {
+      "n": 2727,
+      "median": 0.02867,
+      "p95": 0.0546
+    },
+    "offline_trade_decoder_ms/success": {
+      "n": 2727,
+      "median": 0.11942,
+      "p95": 0.19382
+    },
+    "offline_json_parse_ms/failed": {
+      "n": 2500,
+      "median": 0.00137,
+      "p95": 0.00183
+    },
+    "offline_trade_decoder_ms/failed": {
+      "n": 2500,
+      "median": 0.00042,
+      "p95": 0.00054
+    }
+  },
+  "trade_receipt_seconds": {
+    "all_observed": {
+      "n": 2727,
+      "median": 249.6981,
+      "p95": 845.27647
+    },
+    "curve:first60": {
+      "n": 1984,
+      "median": 104.42267,
+      "p95": 808.45442
+    },
+    "excluding_creation": {
+      "n": 2641,
+      "median": 252.20637,
+      "p95": 845.30047
+    },
+    "finished_complete_curve": {
+      "n": 2271,
+      "median": 123.44537,
+      "p95": 808.45442
+    },
+    "creation": {
+      "n": 86,
+      "median": 65.81479,
+      "p95": 836.5273
+    },
+    "curve:window": {
+      "n": 657,
+      "median": 670.04434,
+      "p95": 918.75276
+    }
+  },
+  "trade_first_sources": {
+    "curve:first60": 1984,
+    "creation": 86,
+    "curve:window": 657
+  },
+  "trade_token_count": 100,
+  "first_minute_trade_events": 2846,
+  "first_minute_trade_transactions": 2727,
+  "known_trade_receipt_by_token_age": {
+    "120": 1139,
+    "180": 1290,
+    "645": 1587,
+    "60": 43,
+    "90": 43
+  },
+  "overlapping_transport_seconds": {
+    "curve:first60/curve:first60": {
+      "n": 100,
+      "median": 0.0,
+      "p95": 0.6898
+    },
+    "curve:first60/curve:window": {
+      "n": 100,
+      "median": 0.0,
+      "p95": 7.21681
+    },
+    "curve:first60/mint:window": {
+      "n": 100,
+      "median": 0.15521,
+      "p95": 10.20832
+    },
+    "curve:first60/failed:curve": {
+      "n": 100,
+      "median": 0.0,
+      "p95": 1.23733
+    },
+    "curve:first60/pool:*": {
+      "n": 100,
+      "median": 0.0,
+      "p95": 1.83204
+    },
+    "curve:first60/creation_verification": {
+      "n": 100,
+      "median": 0.14039,
+      "p95": 1.22075
+    },
+    "curve:first60/unlinked_history": {
+      "n": 100,
+      "median": 0.0,
+      "p95": 0.0
+    },
+    "curve:first60/all_recorded_transports": {
+      "n": 100,
+      "median": 1.14175,
+      "p95": 24.36472
+    },
+    "curve:window/curve:first60": {
+      "n": 100,
+      "median": 0.40631,
+      "p95": 3.95873
+    },
+    "curve:window/curve:window": {
+      "n": 100,
+      "median": 3.09105,
+      "p95": 16.38267
+    },
+    "curve:window/mint:window": {
+      "n": 100,
+      "median": 3.38458,
+      "p95": 58.38907
+    },
+    "curve:window/failed:curve": {
+      "n": 100,
+      "median": 0.45958,
+      "p95": 14.95956
+    },
+    "curve:window/pool:*": {
+      "n": 100,
+      "median": 0.0,
+      "p95": 3.13447
+    },
+    "curve:window/creation_verification": {
+      "n": 100,
+      "median": 0.31201,
+      "p95": 2.12002
+    },
+    "curve:window/unlinked_history": {
+      "n": 100,
+      "median": 0.0,
+      "p95": 0.0
+    },
+    "curve:window/all_recorded_transports": {
+      "n": 100,
+      "median": 13.26375,
+      "p95": 67.62564
+    }
+  },
+  "pilot_requests": {
+    "creation_verification": 242,
+    "curve:first60": 100,
+    "curve:window": 243,
+    "mint:window": 277,
+    "failed:curve": 210,
+    "pool:*": 36,
+    "unlinked_history": 1
+  },
+  "pilot_reserved_credits": {
+    "creation_verification": 242,
+    "curve:first60": 1000,
+    "curve:window": 2430,
+    "mint:window": 2770,
+    "failed:curve": 2100,
+    "pool:*": 360,
+    "unlinked_history": 10
+  },
+  "archived_log_parity": {
+    "transactions": 2727,
+    "transactions_exact_multiset": 2717,
+    "transactions_with_parser_error": 0,
+    "expected_events": 2846,
+    "matching_events": 2803,
+    "extra_events": 0,
+    "transactions_missing_logs": 0
+  },
+  "archived_log_mismatches": [
+    {
+      "mint": "8CsEiMDHGkjpGdbPqohxfqku4kF2FX4dCSUVbQ5Kpump",
+      "signature": "4RKAa7xMSPPSFhWcW6QMeySXJ45ktGriG5ujHXkMfLmeTcZJio2YfCAWzM25vAubmVvWiD3jv2J7jBgpUSDmc3Z5",
+      "missing_events": 1,
+      "extra_events": 0,
+      "explicit_log_truncation": true
+    },
+    {
+      "mint": "8CsEiMDHGkjpGdbPqohxfqku4kF2FX4dCSUVbQ5Kpump",
+      "signature": "iByD2Zyc1jhe7YgG8DwoAAKHfL9NbCP9q71abM3XrLTxBPvS9CY1doGFbT6zoqi7MWPJUw2zz5L9DvAzAgAxDvJ",
+      "missing_events": 1,
+      "extra_events": 0,
+      "explicit_log_truncation": true
+    },
+    {
+      "mint": "4P69821pW9NTRzrc5PptUEnVJnM6fzjhwuBMZyAgpump",
+      "signature": "4tkuRamXXzwKe1CkT2TiWnDVhxq3V3cuwtyojVKZi3BJ2P7FYLnAXuWRSTjzBvFc64Jfiaqr7o35r217FTJjwFJ2",
+      "missing_events": 6,
+      "extra_events": 0,
+      "explicit_log_truncation": true
+    },
+    {
+      "mint": "4P69821pW9NTRzrc5PptUEnVJnM6fzjhwuBMZyAgpump",
+      "signature": "66xkhokHrSbjnRjnYCgWHwB3SU3pWNUKpLyxoXhCvU5VQiBeWvUkdg9tp3e8kpMnLS1jD9PX2KQrrDw2P812JbSe",
+      "missing_events": 6,
+      "extra_events": 0,
+      "explicit_log_truncation": true
+    },
+    {
+      "mint": "4P69821pW9NTRzrc5PptUEnVJnM6fzjhwuBMZyAgpump",
+      "signature": "3LSGv8W4ETT8cJQA5VYi5yGZth9tzTokfZfnWErrCKrFeQBJAjnBmqf3c2u3eNYemFiNafUPzVdFThk86v2gsfA7",
+      "missing_events": 6,
+      "extra_events": 0,
+      "explicit_log_truncation": true
+    },
+    {
+      "mint": "HQD93q7JXvzkdALSLjhdATNGpd3ieoB5mu8SJHbrpump",
+      "signature": "2ys3TDnBjNnutRLYoXujTZBdFhMLpuq67fC8FGxqGGuW4rS1umDAanujEosAqZ4DXPg88m7dhJG9WHHXeqEEdLL6",
+      "missing_events": 6,
+      "extra_events": 0,
+      "explicit_log_truncation": true
+    },
+    {
+      "mint": "HQD93q7JXvzkdALSLjhdATNGpd3ieoB5mu8SJHbrpump",
+      "signature": "3McSynSPcbGwgjTnTHBhBHFTysJj7QuR6fYMcze2ssFubgCnLwPHPceRikxkUNJN4Q2Yjs8mhj5Xitqj2RmG1L7L",
+      "missing_events": 6,
+      "extra_events": 0,
+      "explicit_log_truncation": true
+    },
+    {
+      "mint": "HQD93q7JXvzkdALSLjhdATNGpd3ieoB5mu8SJHbrpump",
+      "signature": "2no6pjFFTioFkD8PXcuDWYGjs7TkgExjrvGdXRydEg8xCvpXWW5BrNsRo2jvZFeMdSZ7vaTdbb3quagDDf7azLEq",
+      "missing_events": 6,
+      "extra_events": 0,
+      "explicit_log_truncation": true
+    },
+    {
+      "mint": "HQD93q7JXvzkdALSLjhdATNGpd3ieoB5mu8SJHbrpump",
+      "signature": "5z1Kx919983wrhBwX6i1obCMkLxCpipaGoPqN7NQNUWSDghWWGC4rKo4YaAAkHWCzjbRquNaG1yM9Jt5zLGVT55e",
+      "missing_events": 4,
+      "extra_events": 0,
+      "explicit_log_truncation": true
+    },
+    {
+      "mint": "9ouVwdhUz1MSKQtQUTAim9CHjZkv7hZeSj16KNHSq8fT",
+      "signature": "2hXegMzz6QNBbr9mdUs8ow8NKfe93558sdtrxVEw1f4BxhZoyJeMnBfzEeMTfknxvEowKLa7F89h7gTCWUfUXpPE",
+      "missing_events": 1,
+      "extra_events": 0,
+      "explicit_log_truncation": true
+    }
+  ],
+  "first_minute_opening_counts": {
+    "creation_slot": 251,
+    "blocktime_at_or_before_feed_receipt": 419
+  },
+  "archived_success_log_payload_bytes": {
+    "n": 2727,
+    "median": 3057,
+    "p95": 7363.0
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "run_id": "prospective-20261105-01",
+  "recorded_at": 1793834274.956979,
+  "decoder": "pump-639b87f/2",
+  "stream": {
+    "target": 24,
+    "candidates": 72,
+    "pages": 8,
+    "seconds": 1200,
+    "byte_limit": 60000000,
+    "stream_credits": 1300,
+    "pending_limit": 12
+  },
+  "phases": {
+    "stream": [
+      1300,
+      1
+    ],
+    "control": [
+      0,
+      144
+    ],
+    "creation": [
+      72,
+      72
+    ],
+    "delivery": [
+      1920,
+      192
+    ],
+    "diagnostic": [
+      8,
+      8
+    ],
+    "outcome": [
+      1920,
+      192
+    ],
+    "watermark": [
+      8,
+      8
+    ]
+  },
+  "credits": 5228,
+  "operations": 617,
+  "execution": {
+    "position_lamports": 50000000,
+    "entry_delay_seconds": 5,
+    "exit_delay_seconds": 5,
+    "base_fee_lamports_per_leg": 5000,
+    "priority_fee_lamports": 0,
+    "tip_lamports": 0,
+    "include_pump_fees_in_entry_spend": true,
+    "requires_existing_compatible_token_account": true,
+    "route": "same supported curve",
+    "historical_global_fee_config_scan": false
+  },
+  "baseline": {
+    "price": "all enrolled eligible launches at the same checkpoint and horizon",
+    "companion": "same-checkpoint classifiable baseline and separate absent and unavailable strata",
+    "shadow": "same schedule and position across comparable on-time opportunities",
+    "retrospective": "separate descriptive reconstruction only"
+  },
+  "outcomes": {
+    "30": [
+      90,
+      210
+    ],
+    "60": [
+      120,
+      240
+    ]
+  },
+  "checkpoints": [
+    30,
+    60
+  ],
+  "opening_windows": {
+    "30": [
+      [
+        0,
+        30
+      ]
+    ],
+    "60": [
+      [
+        0,
+        30
+      ],
+      [
+        30,
+        60
+      ]
+    ]
+  },
+  "launch_clock": "discovery receipt rounded down as a provisional proxy until finalized creation is available",
+  "definitions": {
+    "participation": ">=5 distinct non-creator buyers in [0,60)",
+    "persistence": "net pre-fee curve SOL strictly positive in [0,30) and [30,60)"
+  },
+  "delivery": {
+    "min_trades": 120,
+    "min_active_launches": 12,
+    "min_recall": 0.95,
+    "max_p95": 5,
+    "unaccounted_false_positives": 0,
+    "warmup": 5,
+    "telemetry_age": 10,
+    "warmup_grid": [
+      0,
+      5,
+      10
+    ],
+    "telemetry_age_grid": [
+      5,
+      10,
+      20
+    ]
+  },
+  "fingerprints": {
+    "prospective.py": "a637a8366f856d80fae6a5d48c70f30b175e47b4a4e518b9cccf6c011c16d791",
+    "decode.py": "6f7d6dc7b8e89545c816458135e05f123814ba620218bfc9ff3dcb0b1487e2e9",
+    "probe.py": "92021c68300fd8fc8eae155d95ca9dafe41b34702521663ff1c19c0c4cd9fe73",
+    "rpc.py": "1d6ca9f8ab28351076edfdab7bb7c9d1d979d3c2a00fc5760f103199f8c49692",
+    "pilot_state_reconstruction.py": "e3101c00a46c566ae9b3265f24eaa8c0895dd9e7d9fdedcd1415442eff519df7"
+  }
+}

@@ -1,0 +1,23 @@
+# Independent offline acceptance
+
+The new pipeline was exercised in temporary SQLite databases. Provider responses, timing, transport interruptions and process failures were simulated. The Pump transaction bodies came from saved fixtures or the frozen pilot database. No provider was contacted.
+
+| Scenario | Evidence and result |
+|---|---|
+| Discovery to contract audit | Replayed saved PUMP10 opening transactions through discovery, finalized creation, a multi-page curve history, vault and mint histories, feature/outcome materialization and indexed contract lookup. The candidate prefix retained the first mint and recorded the out-of-cap mint separately. |
+| Recovery and accounting | Forced an interruption after the verification operation had been reserved, reopened the queue, injected a 429 and then reopened again after the first history page. The original reservation remained in the ledger. The continuation was requested once. Repeated runs made no additional requests and did not duplicate contracts. |
+| Timeout and insufficient evidence | Two synthetic timeout responses consumed the fixed two-attempt bound. The launch remained visible as partial with no numeric outcomes. Restart made no further request. |
+| Zero operation allowance | Verified that the transport function was never invoked. The budget halt persisted across reopen with zero operations and credits reserved. |
+| Transport and disk interruption | Forced a socket disconnect between captured frames and verified the open and close times of the recorded gap. Forced SQLite to reject a frame at its page cap and verified that the raw frame, receipt time and bytes were not credited as captured. |
+| Registration and supervision | Attempted to reregister a batch with larger limits. The original limits and deadline survived re-entry. A fake supervisor terminated after launching its first restart. Re-entry used the final reserved restart, and another invocation was blocked before spawning. An expired deadline also blocked re-entry. |
+| Quiet archived launch | Baby Vance had an opening buy and no subsequent observed activity in the tested window. All three synthetic history scopes terminated, the second 30-second bin had verified zero buys, and four marginal curve changes were verified flat in replay. |
+| Migration and partial history | Saved pumponomics evidence showed migration at age zero. The mint scope reached its four-page cap. The launch remained partial and all four outcomes carried a migration status without numeric price changes. |
+| Unsupported market | A saved Pump creation for mint `FuGkqw1562ZGbzyWcFej3b56JkEZaFmweK4NThur6t4b` proved an SPL quote. The job finished as unsupported after one synthetic verification request and made no history attempt. |
+| Unknown contract acquisition | Wrong token or missing confirmation rejected queueing. Repeated authorized admission used one persistent job and zero requests before worker start. Offline worker replay completed using 6 fixture operations and 42 estimated credits. The HTML status matched the ledger. Existing complete modern research evidence avoided an unnecessary job. |
+| Decision display and comparables | Independently reproduced the old string-version crash for startup-censored, unavailable and late decisions. After the fix, all six tested v1 display states, legacy nested features and unknown records rendered. An observed comparison excluded late decision commits, late outcome publication and mismatched definitions. |
+
+The production evidence index was queried read-only. It held 107 distinct addresses across the two archived cohorts, including 103 enrolled launches. All 107 archived audit views rendered. The frozen pilot retained 95 complete and five partial cases, with 78 numerical price outcomes at age 120 + 60 and 74 at age 120 + 180. The earlier integrated run audit reproduced the frozen hashes, phase ledger, receipt ordering and the fact that all six scheduled checkpoints followed stream closure.
+
+Independent tests live in `tests/test_research_independent_audit.py`, `tests/test_research_independent_discovery.py` and `tests/test_research_independent_pipeline.py`. From the suite directory, run the installed interpreter with `-m unittest discover -s tests -p 'test_research_independent_*.py' -v`. The optional archived-byte replay is `work/research_independent_saved_history.py` in this chat workspace and uses the suite on `PYTHONPATH`.
+
+These checks exercise the software and its handling of missing evidence. Live provider semantics, actual credit billing, unattended recovery after real outages, outcomes for a new research cohort and predictive or executable performance still require separate evidence.

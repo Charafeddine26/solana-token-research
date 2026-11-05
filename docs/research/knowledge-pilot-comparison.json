@@ -1,0 +1,372 @@
+{
+  "method": "exact match on all three frozen age-120 patterns among complete-curve pilot launches, excluding target",
+  "cohort": "pilot-100-frozen",
+  "decision_age": 120,
+  "mode": "retrospective",
+  "profile": null,
+  "pattern_names": [
+    "participation",
+    "persistence",
+    "early_selling"
+  ],
+  "horizon_filter": "For a target, comparator launch age 120 plus its horizon must elapse before target age 120.",
+  "horizons": {
+    "60": {
+      "similar": {
+        "total": 0,
+        "observed": 0,
+        "missing": 0,
+        "up": 0,
+        "flat": 0,
+        "down": 0,
+        "median_bps": null,
+        "range_bps": null,
+        "up_fraction": null,
+        "up_wilson_95_unadjusted": null,
+        "median_leave_one_out_range_bps": null
+      },
+      "baseline": {
+        "total": 95,
+        "observed": 77,
+        "missing": 18,
+        "up": 9,
+        "flat": 49,
+        "down": 19,
+        "median_bps": 0.0,
+        "range_bps": [
+          -3872.602,
+          3285.2183
+        ],
+        "up_fraction": 0.11688311688311688,
+        "up_wilson_95_unadjusted": [
+          0.06272562005649383,
+          0.2074508356793972
+        ],
+        "median_leave_one_out_range_bps": [
+          0.0,
+          0.0
+        ]
+      },
+      "comparable_contracts": [],
+      "patterns": {
+        "participation": {
+          "true": {
+            "total": 45,
+            "observed": 34,
+            "missing": 11,
+            "up": 5,
+            "flat": 18,
+            "down": 11,
+            "median_bps": 0.0,
+            "range_bps": [
+              -3872.602,
+              3285.2183
+            ],
+            "up_fraction": 0.14705882352941177,
+            "up_wilson_95_unadjusted": [
+              0.06449441444782457,
+              0.3012805649545216
+            ],
+            "median_leave_one_out_range_bps": [
+              0.0,
+              0.0
+            ]
+          },
+          "false": {
+            "total": 50,
+            "observed": 43,
+            "missing": 7,
+            "up": 4,
+            "flat": 31,
+            "down": 8,
+            "median_bps": 0.0,
+            "range_bps": [
+              -2143.365,
+              883.5214
+            ],
+            "up_fraction": 0.09302325581395349,
+            "up_wilson_95_unadjusted": [
+              0.036771640631712774,
+              0.21602703641253584
+            ],
+            "median_leave_one_out_range_bps": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "persistence": {
+          "true": {
+            "total": 11,
+            "observed": 11,
+            "missing": 0,
+            "up": 4,
+            "flat": 4,
+            "down": 3,
+            "median_bps": 0.0,
+            "range_bps": [
+              -120.7821,
+              3285.2183
+            ],
+            "up_fraction": 0.36363636363636365,
+            "up_wilson_95_unadjusted": [
+              0.15166471095367573,
+              0.6461988254921511
+            ],
+            "median_leave_one_out_range_bps": [
+              0.0,
+              0.0
+            ]
+          },
+          "false": {
+            "total": 84,
+            "observed": 66,
+            "missing": 18,
+            "up": 5,
+            "flat": 45,
+            "down": 16,
+            "median_bps": 0.0,
+            "range_bps": [
+              -3872.602,
+              883.5214
+            ],
+            "up_fraction": 0.07575757575757576,
+            "up_wilson_95_unadjusted": [
+              0.032792037562960244,
+              0.1653919502061051
+            ],
+            "median_leave_one_out_range_bps": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "early_selling": {
+          "true": {
+            "total": 32,
+            "observed": 26,
+            "missing": 6,
+            "up": 4,
+            "flat": 12,
+            "down": 10,
+            "median_bps": 0.0,
+            "range_bps": [
+              -3872.602,
+              3285.2183
+            ],
+            "up_fraction": 0.15384615384615385,
+            "up_wilson_95_unadjusted": [
+              0.06150033723578355,
+              0.3353119932821348
+            ],
+            "median_leave_one_out_range_bps": [
+              0.0,
+              0.0
+            ]
+          },
+          "false": {
+            "total": 63,
+            "observed": 51,
+            "missing": 12,
+            "up": 5,
+            "flat": 37,
+            "down": 9,
+            "median_bps": 0.0,
+            "range_bps": [
+              -861.7833,
+              883.5214
+            ],
+            "up_fraction": 0.09803921568627451,
+            "up_wilson_95_unadjusted": [
+              0.04260807310761862,
+              0.20978234681080865
+            ],
+            "median_leave_one_out_range_bps": [
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    "180": {
+      "similar": {
+        "total": 0,
+        "observed": 0,
+        "missing": 0,
+        "up": 0,
+        "flat": 0,
+        "down": 0,
+        "median_bps": null,
+        "range_bps": null,
+        "up_fraction": null,
+        "up_wilson_95_unadjusted": null,
+        "median_leave_one_out_range_bps": null
+      },
+      "baseline": {
+        "total": 95,
+        "observed": 73,
+        "missing": 22,
+        "up": 10,
+        "flat": 35,
+        "down": 28,
+        "median_bps": 0.0,
+        "range_bps": [
+          -6149.3889,
+          1090.1183
+        ],
+        "up_fraction": 0.136986301369863,
+        "up_wilson_95_unadjusted": [
+          0.0761438960939413,
+          0.23412427406569902
+        ],
+        "median_leave_one_out_range_bps": [
+          0.0,
+          0.0
+        ]
+      },
+      "comparable_contracts": [],
+      "patterns": {
+        "participation": {
+          "true": {
+            "total": 45,
+            "observed": 31,
+            "missing": 14,
+            "up": 2,
+            "flat": 13,
+            "down": 16,
+            "median_bps": -1.9022,
+            "range_bps": [
+              -6149.3889,
+              1090.1183
+            ],
+            "up_fraction": 0.06451612903225806,
+            "up_wilson_95_unadjusted": [
+              0.017874783521914572,
+              0.20718636736298127
+            ],
+            "median_leave_one_out_range_bps": [
+              -7.1639,
+              -0.9511
+            ]
+          },
+          "false": {
+            "total": 50,
+            "observed": 42,
+            "missing": 8,
+            "up": 8,
+            "flat": 22,
+            "down": 12,
+            "median_bps": 0.0,
+            "range_bps": [
+              -2350.2465,
+              725.6031
+            ],
+            "up_fraction": 0.19047619047619047,
+            "up_wilson_95_unadjusted": [
+              0.09982008281647739,
+              0.3330077401003869
+            ],
+            "median_leave_one_out_range_bps": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "persistence": {
+          "true": {
+            "total": 11,
+            "observed": 9,
+            "missing": 2,
+            "up": 2,
+            "flat": 3,
+            "down": 4,
+            "median_bps": 0.0,
+            "range_bps": [
+              -1889.9967,
+              1090.1183
+            ],
+            "up_fraction": 0.2222222222222222,
+            "up_wilson_95_unadjusted": [
+              0.06322510711784671,
+              0.5474110308930111
+            ],
+            "median_leave_one_out_range_bps": [
+              -46.26935,
+              0.0
+            ]
+          },
+          "false": {
+            "total": 84,
+            "observed": 64,
+            "missing": 20,
+            "up": 8,
+            "flat": 32,
+            "down": 24,
+            "median_bps": 0.0,
+            "range_bps": [
+              -6149.3889,
+              725.6031
+            ],
+            "up_fraction": 0.125,
+            "up_wilson_95_unadjusted": [
+              0.06472242663330453,
+              0.22774561821129946
+            ],
+            "median_leave_one_out_range_bps": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "early_selling": {
+          "true": {
+            "total": 32,
+            "observed": 22,
+            "missing": 10,
+            "up": 2,
+            "flat": 7,
+            "down": 13,
+            "median_bps": -15.969449999999998,
+            "range_bps": [
+              -6149.3889,
+              1090.1183
+            ],
+            "up_fraction": 0.09090909090909091,
+            "up_wilson_95_unadjusted": [
+              0.025295428990995267,
+              0.27814946841605814
+            ],
+            "median_leave_one_out_range_bps": [
+              -18.6254,
+              -13.3135
+            ]
+          },
+          "false": {
+            "total": 63,
+            "observed": 51,
+            "missing": 12,
+            "up": 8,
+            "flat": 28,
+            "down": 15,
+            "median_bps": 0.0,
+            "range_bps": [
+              -2350.2465,
+              725.6031
+            ],
+            "up_fraction": 0.1568627450980392,
+            "up_wilson_95_unadjusted": [
+              0.08169223220048706,
+              0.2801044677298776
+            ],
+            "median_leave_one_out_range_bps": [
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    }
+  },
+  "analysis_note": "Three prespecified frozen patterns. Unadjusted intervals describe observed outcomes and do not account for missingness, related launches, or multiplicity."
+}

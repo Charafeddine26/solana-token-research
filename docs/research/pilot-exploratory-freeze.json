@@ -1,0 +1,164 @@
+{
+  "frozen_at": "2026-11-05T00:08:55+01:00",
+  "role": "Exploratory archive only. Prospective enrollment, thresholds, availability, and outcomes are separate.",
+  "freeze_method": "In-place SHA-256 manifest. Source bytes and reports are unchanged. The SQLite fingerprint covers the main file; its WAL was empty when checked before and after fingerprinting. Only cohort=pilot (not smoke) belongs to the 100 launches.",
+  "enrolled": 100,
+  "complete_pilot_coverage": 95,
+  "partial_pilot_cases": [
+    {
+      "mint": "FED4vFx3rAxmPNrf9i9cy53rrEEwCaX6UFkbsGL7pump",
+      "name": "SAGAS",
+      "reason": "curve:window: page_cap; mint:window: page_cap",
+      "transition_age": null
+    },
+    {
+      "mint": "1Ygqaw6WD3DLtF6AKHDT6z2JqLEXANYdubTtiZ7pump",
+      "name": "America's Hero Dog",
+      "reason": "curve:window: page_cap; mint:window: page_cap",
+      "transition_age": null
+    },
+    {
+      "mint": "8CsEiMDHGkjpGdbPqohxfqku4kF2FX4dCSUVbQ5Kpump",
+      "name": "pumponomics",
+      "reason": "mint:window: page_cap; Unresolved instructions or transition inside the window",
+      "transition_age": 0
+    },
+    {
+      "mint": "ixHv4q7dzoojdcoMEaJEubvYMJKu8ZHe3Ux4Cu9pump",
+      "name": "Pikachu Strategy",
+      "reason": "mint:window: page_cap; Unresolved instructions or transition inside the window",
+      "transition_age": 0
+    },
+    {
+      "mint": "EuVn8X7oTzNDmyr47XQwLHXQdyAsCGQRSBt8Pm11pump",
+      "name": "Elon Musk",
+      "reason": "mint:window: page_cap; Unresolved instructions or transition inside the window",
+      "transition_age": 0
+    }
+  ],
+  "original_pattern_definitions": {
+    "participation": "At least 5 distinct non-creator buyers during the first 60 seconds",
+    "persistence": "Positive net curve SOL flow in both of the first two 30-second windows",
+    "early_selling": "At least one non-creator buyer from the first minute sold on the curve during seconds 60–120"
+  },
+  "reconstructed_age_120_outcome_coverage_by_horizon_seconds": {
+    "60": {
+      "before": 13,
+      "after": 78,
+      "added": 67,
+      "lost": 2,
+      "states": {
+        "verified_changed_curve_state": 29,
+        "migration_or_unsupported_transition": 21,
+        "verified_unchanged_curve_state": 49,
+        "insufficient_history": 1
+      },
+      "reasons": {
+        "unsupported_curve_account_reference": 6,
+        "fee_instruction": 10,
+        "saved_prefix_does_not_cover_endpoint": 1,
+        "recorded_migration_or_curve_completion": 3,
+        "curve_account_extension": 1,
+        "curve_account_extension,curve_creator_config,fee_instruction": 1
+      },
+      "newly_verified_quiet_unchanged": 49
+    },
+    "180": {
+      "before": 6,
+      "after": 74,
+      "added": 70,
+      "lost": 2,
+      "states": {
+        "verified_changed_curve_state": 40,
+        "migration_or_unsupported_transition": 25,
+        "verified_unchanged_curve_state": 34,
+        "insufficient_history": 1
+      },
+      "reasons": {
+        "unsupported_curve_account_reference": 6,
+        "fee_instruction": 14,
+        "saved_prefix_does_not_cover_endpoint": 1,
+        "recorded_migration_or_curve_completion": 3,
+        "curve_account_extension": 1,
+        "curve_account_extension,curve_creator_config,fee_instruction": 1
+      },
+      "newly_verified_quiet_unchanged": 34
+    }
+  },
+  "separate_delivery_validation": {
+    "outcome": "inconclusive",
+    "evaluation_criteria_unchanged": true
+  },
+  "artifacts": [
+    {
+      "path": "/Users/charafeddine/Documents/Codex/2026-11-03/th/work/token-research-suite/pilot.sqlite",
+      "bytes": 780369920,
+      "sha256": "b68eabb0d23b55d220bf3eef67f029d79eb3bf483067d5d10c3662e8543361d4"
+    },
+    {
+      "path": "/Users/charafeddine/Documents/Codex/2026-11-04/research-background-and-intended-use-the-2/outputs/pilot-audit.json",
+      "bytes": 237604,
+      "sha256": "e135f0fbe30c41bb676c5d1ef95183732bca4359249947dc4429f2d03792ab2f"
+    },
+    {
+      "path": "/Users/charafeddine/Documents/Codex/2026-11-04/research-background-and-intended-use-the-2/outputs/partial-pilot-cases.md",
+      "bytes": 5974,
+      "sha256": "11ad98ebbd233ef3a6614559b578e198158c4f87ea198732b09a3196053bc466"
+    },
+    {
+      "path": "/Users/charafeddine/Documents/Codex/2026-11-04/research-background-and-intended-use-the-2/outputs/pilot-exploratory-report.md",
+      "bytes": 8744,
+      "sha256": "bd90f6df87d0f380427ab4875312181b90b4bb5a747b00708675b027dfc237a0"
+    },
+    {
+      "path": "/Users/charafeddine/Documents/Codex/2026-11-04/research-background-and-intended-use-the-2/outputs/pilot-exploratory-metrics.json",
+      "bytes": 5231516,
+      "sha256": "6853c00a9533817fb2f3da0848d75e34549b2ed20cc27c406c28027bfd58cb91"
+    },
+    {
+      "path": "/Users/charafeddine/Documents/Codex/2026-11-04/research-background-and-intended-use-the-2/outputs/pilot-reconstructed-outcome-report.md",
+      "bytes": 8146,
+      "sha256": "130c7eeff66c30b773106b060670f2be772949f582ffa312efb375e7d8a13bfc"
+    },
+    {
+      "path": "/Users/charafeddine/Documents/Codex/2026-11-04/research-background-and-intended-use-the-2/outputs/pilot-reconstructed-outcomes.json",
+      "bytes": 328947,
+      "sha256": "81805ad9640d1014e95c783e86fbb604fa6f5125a75a8244277513830e45b787"
+    },
+    {
+      "path": "/Users/charafeddine/Documents/Codex/2026-11-04/research-background-and-intended-use-the-2/outputs/provisional-validation-plan.md",
+      "bytes": 7355,
+      "sha256": "a7b8eb814ac8dd137d933a161fa4b42d472e72c5576f4fc9fc409855095ceb26"
+    },
+    {
+      "path": "/Users/charafeddine/Documents/Codex/2026-11-04/research-background-and-intended-use-the-2/outputs/provisional-validation-result.json",
+      "bytes": 989953,
+      "sha256": "4d2cf5fe68a08ab2e19e44b909f2ca5589f64243c974c0275b51815063723739"
+    },
+    {
+      "path": "/Users/charafeddine/Documents/Codex/2026-11-04/research-background-and-intended-use-the-2/outputs/provisional-validation-report.md",
+      "bytes": 2090,
+      "sha256": "59da88780fbee4144ca0df4ea0e88752e5598784515357afa93668cb18b51d82"
+    },
+    {
+      "path": "/Users/charafeddine/Documents/Codex/2026-11-04/research-background-and-intended-use-the-2/outputs/provisional-validation-result-availability.json",
+      "bytes": 196809,
+      "sha256": "f05d933374b2b13698f859284002a7267e82b5d65f4c213dd743ad6977f0b899"
+    },
+    {
+      "path": "/Users/charafeddine/Documents/Codex/2026-11-04/research-background-and-intended-use-the-2/outputs/provisional-validation-repeat.md",
+      "bytes": 2998,
+      "sha256": "0b772d027bb27a52e5b8813e9bbdf5570da8b041a0c67ddc22daf2216df52ffe"
+    },
+    {
+      "path": "/Users/charafeddine/Documents/Codex/2026-11-03/th/work/token-research-suite/pilot_exploration.py",
+      "bytes": 11198,
+      "sha256": "897af9f79248e63b220c7e85a1e89575a3cbfe28505829926b416ca792cddb60"
+    },
+    {
+      "path": "/Users/charafeddine/Documents/Codex/2026-11-03/th/work/token-research-suite/pilot_state_reconstruction.py",
+      "bytes": 16495,
+      "sha256": "e3101c00a46c566ae9b3265f24eaa8c0895dd9e7d9fdedcd1415442eff519df7"
+    }
+  ]
+}

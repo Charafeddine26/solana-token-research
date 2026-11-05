@@ -1,0 +1,160 @@
+"""Dashboard admission to fixed, single-contract evidence-acquisition jobs."""
+import argparse
+import asyncio
+from contextlib import closing
+import hmac
+import json
+from pathlib import Path
+import secrets
+import signal
+from threading import Lock
+import time
+
+from . import knowledge
+from .decode import valid
+from .research_pipeline import AUDIT_CREDITS as CREDITS, AUDIT_OPERATIONS as OPERATIONS
+from .research_pipeline import AUDIT_STORAGE_BYTES as STORAGE_BYTES, Pipeline
+from .store import STATE
+
+ROOT = STATE/'research'/'contract-audits'
+
+_TOKEN = secrets.token_urlsafe(32)
+_LOCK = Lock()
+
+
+def token():
+    return _TOKEN
+
+
+def path(mint, root=None):
+    if not valid(mint, 32):
+        raise ValueError('Invalid contract address')
+    return (ROOT if root is None else Path(root))/mint/'pipeline.sqlite'
+
+
+def status(mint, *, root=None, accounting=False):
+    job = path(mint, root)
+    if not job.is_file():
+        return None
+    with closing(Pipeline(job, readonly=True)) as pipeline:
+        result = pipeline.status(mint)
+        if result is not None:
+            result['stop_requested'] = stop_path(job).exists()
+        if accounting:
+            return dict(job=result, pipeline=pipeline.status())
+        return result
+
+
+def queue(mint, supplied_token, confirmed, *, root=None, index_path=None):
+    """Admit a single fixed-cap job without making provider requests."""
+    if not hmac.compare_digest(supplied_token.encode(), _TOKEN.encode()):
+        return 403
+    if not confirmed or not valid(mint, 32):
+        return 400
+    job = path(mint, root)
+    index_path = knowledge.DB if index_path is None else index_path
+    with _LOCK:
+        if index_path.is_file():
+            with closing(knowledge.connect(index_path, readonly=True)) as db:
+                rows = knowledge.records(db, "WHERE mint=? AND kind IN ('identity','features','coverage')", (mint,))
+        else:
+            rows = []
+        if sufficient(rows):
+            return 303
+        job.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with closing(Pipeline(job, cohort='audit-'+mint, credits=CREDITS, operations=OPERATIONS,
+                              storage_bytes=STORAGE_BYTES, target=1, index_path=index_path)) as pipeline:
+            hints = {}
+            for row in rows:
+                evidence = row['payload']
+                signature = evidence.get('signature') or evidence.get('creation_signature')
+                curve = evidence.get('curve')
+                if valid(signature,64) and valid(curve,32):
+                    hints[(signature,curve)] = row['source']
+            pipeline.enqueue(mint, source='local contract audit request')
+            if len(hints)==1:
+                (signature,curve), source = next(iter(hints.items()))
+                pipeline.enqueue(mint, signature=signature, curve=curve, source=source)
+    return 303
+
+
+def sufficient(rows):
+    verified_ages = {}
+    complete = set()
+    for row in rows:
+        payload = row['payload']
+        if row['kind']=='features' and payload.get('coverage')=='complete':
+            return True
+        if row['version']!='finalized-research-v1':
+            continue
+        if row['kind']=='features' and payload.get('status')=='verified':
+            verified_ages.setdefault(row['cohort'], set()).add(row['age'])
+        if row['kind']=='coverage' and payload.get('behavior_complete') and payload.get('outcomes_complete'):
+            complete.add(row['cohort'])
+    return any({30,60} <= verified_ages.get(cohort,set()) for cohort in complete)
+
+
+def stop_path(job):
+    return job.with_name('stop')
+
+
+async def drain(pipeline, stop_file):
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(signum, stop.set)
+    deadline = time.monotonic()+360
+    try:
+        while not stop.is_set() and not stop_file.exists():
+            if time.monotonic()>=deadline:
+                return 'worker_time_limit'
+            if await pipeline.step():
+                continue
+            state = pipeline.status()
+            due = state.get('next_due')
+            now = time.time()
+            if state.get('halt') or due is None or due<=now:
+                return 'drained_or_waiting'
+            try:
+                await asyncio.wait_for(stop.wait(), min(1, due-now))
+            except TimeoutError:
+                pass
+    finally:
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            loop.remove_signal_handler(signum)
+    return 'operator_stop' if stop.is_set() or stop_file.exists() else 'drained_or_waiting'
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('command', choices=('status', 'run', 'stop'))
+    parser.add_argument('mint')
+    parser.add_argument('--authorize-provider', action='store_true')
+    args = parser.parse_args()
+    try:
+        job = path(args.mint)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if args.command == 'status':
+        print(json.dumps(status(args.mint, accounting=True), indent=2))
+        return
+    if not job.is_file():
+        parser.error('queue this contract from the dashboard first')
+    stop_file = stop_path(job)
+    if args.command == 'stop':
+        stop_file.touch()
+        return
+    if not args.authorize_provider:
+        parser.error('provider use requires authorization for this exact audit')
+    from .research_run import collector_lease
+    from .rpc import read_key
+    with collector_lease():
+        stop_file.unlink(missing_ok=True)
+        with closing(Pipeline(job, key=read_key(), index_path=knowledge.DB)) as pipeline:
+            reason = asyncio.run(drain(pipeline, stop_file))
+            print(json.dumps(dict(reason=reason, job=pipeline.status(args.mint),
+                                  pipeline=pipeline.status()), indent=2))
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,561 @@
+{
+  "as_of": 1793811927.564578,
+  "cohort": "smoke",
+  "overview": {
+    "id": 4,
+    "cohort": "smoke",
+    "started": 1793811419.6104372,
+    "heartbeat": 1793811914.2794619,
+    "ended": 1793811914.280362,
+    "state": "stopped",
+    "reason": "cohort_finished",
+    "requests": 78,
+    "estimated_credits_reserved": 663,
+    "credit_ceiling": 10000,
+    "request_ceiling": 1000,
+    "halt": null,
+    "cohorts": [
+      {
+        "name": "smoke",
+        "target": 5,
+        "discovered": 27,
+        "admitted": 5,
+        "complete_curve": 5,
+        "partial": 0,
+        "unknown": 0
+      }
+    ],
+    "discovery_decisions": [
+      {
+        "cohort": "smoke",
+        "decision": "admitted",
+        "n": 5
+      },
+      {
+        "cohort": "smoke",
+        "decision": "cohort_full",
+        "n": 9
+      },
+      {
+        "cohort": "smoke",
+        "decision": "unsupported_feed_variant",
+        "n": 5
+      },
+      {
+        "cohort": "smoke",
+        "decision": "unsupported_or_unverified: Unsupported quote/reward variant or create evidence mismatch",
+        "n": 8
+      }
+    ],
+    "event_counts": {
+      "buy": 155,
+      "creation": 5,
+      "curve_account_extension": 3,
+      "curve_creator_config": 1,
+      "failed": 3241,
+      "fee_collection": 1,
+      "fee_instruction": 2,
+      "mint_supply": 5,
+      "other": 90,
+      "sell": 109,
+      "transfer": 265
+    },
+    "lag": [
+      {
+        "cohort": "smoke",
+        "mean_feed_lag_s": 0.93,
+        "mean_creation_rpc_lag_s": 41.18,
+        "mean_final_delay_s": 48.58
+      }
+    ],
+    "requests_by_status": {
+      "ok": 78
+    },
+    "gaps": [
+      {
+        "id": 3,
+        "run": 2,
+        "started": 1793811244.5726159,
+        "ended": 1793811245.082425,
+        "reason": "Connecting to discovery feed"
+      },
+      {
+        "id": 2,
+        "run": 2,
+        "started": 1793811213.688819,
+        "ended": 1793811244.57133,
+        "reason": "Collector offline between sessions"
+      },
+      {
+        "id": 1,
+        "run": 1,
+        "started": 1793811163.410686,
+        "ended": 1793811163.949108,
+        "reason": "Connecting to discovery feed"
+      }
+    ]
+  },
+  "tokens": [
+    {
+      "mint": "FLnDQnLxRDGGGHDDAiYXburVsPJdR2qLYTWnn8FXAJpk",
+      "name": "Jon Ossoff",
+      "curve": "3YhLEWQaT39y9X8PXpjX2iazyGLdHDAGHaZw7XGuX34K",
+      "creation_signature": "LrgYD1ecVkJCxxsbXKDLBK9QTq3MJP5qNw7UDZ3EtGkQx5Yv81i53DZEn6JVxaVt2wtAdHse2bcbGfhkve7eJGw",
+      "creation_slot": 465375833,
+      "chain_time": 1793811179,
+      "creation_tx_index": 289,
+      "feed_lag_s": 1.469,
+      "finalized_creation_lag_s": 33.748,
+      "observed_trade_median_receipt_lag_s": 80.814,
+      "state": "finished",
+      "coverage": "complete",
+      "reason": "Provider-terminal SOL curve scope; all observed curve trade invocations reconciled. Other venues and holder coverage unverified.",
+      "scopes": {
+        "curve:first60": [
+          "terminal_empty",
+          37
+        ],
+        "curve:window": [
+          "terminal_empty",
+          38
+        ],
+        "mint:window": [
+          "terminal_empty",
+          42
+        ],
+        "failed:curve": [
+          "terminal_empty",
+          1
+        ]
+      },
+      "event_counts": {
+        "transfer": 38,
+        "sell": 17,
+        "buy": 21,
+        "other": 4,
+        "failed": 1,
+        "mint_supply": 1,
+        "creation": 1
+      },
+      "checks": [
+        {
+          "kind": "buy",
+          "signature": "LrgYD1ecVkJCxxsbXKDLBK9QTq3MJP5qNw7UDZ3EtGkQx5Yv81i53DZEn6JVxaVt2wtAdHse2bcbGfhkve7eJGw",
+          "identity": "4.8",
+          "slot": 465375833,
+          "tx_index": 289,
+          "token_raw": "34612903225806",
+          "curve_lamports": "1000000000",
+          "agreeing_spl_transfer": [
+            "4.2"
+          ],
+          "agreeing_native_curve_transfer": true
+        },
+        {
+          "kind": "sell",
+          "signature": "2wSWVSam6VUChxnbRv7o9mAVU7MK8QSsZtyhSkpBSb4TvbaVovp2X116vVgdcSemJ5LBk4DVQdoh8Bg3fwezwWna",
+          "identity": "2.1",
+          "slot": 465375843,
+          "tx_index": 69,
+          "token_raw": "38850947065560",
+          "curve_lamports": "1204938270",
+          "agreeing_spl_transfer": [
+            "2.0"
+          ],
+          "agreeing_native_curve_transfer": null
+        }
+      ]
+    },
+    {
+      "mint": "2nD2Ds3EybqBdz8GwsSUC6z9Jb9ucs1fxb7XbsaVpump",
+      "name": "jackass",
+      "curve": "8P4vcEUR2u1TgYQRNgnRa1EwoF8fLjvP2X2CHYL1z41K",
+      "creation_signature": "28TJFR39vrWjbu8T5iYzS6s9stTogdZZF4B4otKMiswW21ac4deq6ka3DsPENp7Gaj9wZunTnyTNSAHhjQnwknth",
+      "creation_slot": 465375838,
+      "chain_time": 1793811181,
+      "creation_tx_index": 102,
+      "feed_lag_s": 1.456,
+      "finalized_creation_lag_s": 63.672,
+      "observed_trade_median_receipt_lag_s": 82.209,
+      "state": "finished",
+      "coverage": "complete",
+      "reason": "Provider-terminal SOL curve scope; all observed curve trade invocations reconciled. Other venues and holder coverage unverified.",
+      "scopes": {
+        "curve:first60": [
+          "terminal_empty",
+          77
+        ],
+        "curve:window": [
+          "terminal_empty",
+          92
+        ],
+        "mint:window": [
+          "terminal_empty",
+          92
+        ],
+        "failed:curve": [
+          "terminal_empty",
+          10
+        ]
+      },
+      "event_counts": {
+        "failed": 10,
+        "mint_supply": 1,
+        "creation": 1,
+        "curve_account_extension": 1,
+        "transfer": 99,
+        "buy": 69,
+        "sell": 30
+      },
+      "checks": [
+        {
+          "kind": "buy",
+          "signature": "5b8zA8fHiUo2aqRXKuiiojTyF9PjK3x1jPqXvNFyw1411uUKM2YC3F4rWTmVXvRed7oHVivxFXwMas8XmE3pcDGC",
+          "identity": "3.8",
+          "slot": 465375838,
+          "tx_index": 103,
+          "token_raw": "1058707391261",
+          "curve_lamports": "29629629",
+          "agreeing_spl_transfer": [
+            "3.2"
+          ],
+          "agreeing_native_curve_transfer": true
+        },
+        {
+          "kind": "sell",
+          "signature": "3xxPVE1CjtLvNJtkYuiG1sgeFEx4yN8mZXdaSCiE5dkgLPBbNdBR3GeCd62TKEkLBr6c3frbMeuDFHwpTrMbgPTF",
+          "identity": "2.2",
+          "slot": 465375851,
+          "tx_index": 320,
+          "token_raw": "364417102000",
+          "curve_lamports": "10212343",
+          "agreeing_spl_transfer": [
+            "2.1"
+          ],
+          "agreeing_native_curve_transfer": null
+        }
+      ]
+    },
+    {
+      "mint": "9MwtA8ioEasznaEunxen1dFdsV8w4ox4DNfeJzzUpump",
+      "name": "Democracy Inu",
+      "curve": "E5ChvqnsYf3kfB6sDRxq9e9F8AxErWq8dp9SrV9LRzzW",
+      "creation_signature": "5RxE7J3fCZDZnuMvtkxUNiZ8qaFR35ffYdCtNTW7Y3Tpa5f8TE34Mys1Hrbv3KVub3UUKFSMJcw63dZrX9mFYUcG",
+      "creation_slot": 465375943,
+      "chain_time": 1793811204,
+      "creation_tx_index": 551,
+      "feed_lag_s": 0.563,
+      "finalized_creation_lag_s": 42.7,
+      "observed_trade_median_receipt_lag_s": 549.056,
+      "state": "finished",
+      "coverage": "complete",
+      "reason": "Provider-terminal SOL curve scope; all observed curve trade invocations reconciled. Other venues and holder coverage unverified.",
+      "scopes": {
+        "curve:first60": [
+          "page_cap",
+          1200
+        ],
+        "curve:window": [
+          "terminal_empty",
+          124
+        ],
+        "mint:window": [
+          "terminal_empty",
+          131
+        ],
+        "failed:curve": [
+          "terminal_empty",
+          2049
+        ]
+      },
+      "event_counts": {
+        "failed": 2049,
+        "other": 64,
+        "transfer": 67,
+        "sell": 35,
+        "buy": 32,
+        "mint_supply": 1,
+        "creation": 1
+      },
+      "checks": [
+        {
+          "kind": "buy",
+          "signature": "5RxE7J3fCZDZnuMvtkxUNiZ8qaFR35ffYdCtNTW7Y3Tpa5f8TE34Mys1Hrbv3KVub3UUKFSMJcw63dZrX9mFYUcG",
+          "identity": "2.6",
+          "slot": 465375943,
+          "tx_index": 551,
+          "token_raw": "1763077748892",
+          "curve_lamports": "49375009",
+          "agreeing_spl_transfer": [
+            "2.1"
+          ],
+          "agreeing_native_curve_transfer": true
+        },
+        {
+          "kind": "sell",
+          "signature": "4tFCjq9yjBztVQRa75nkf2psscZQC2vXyG9wV9WSi7gusU3AEvjsBf62u6HHXwudXGYCBA7WLNfwj8dMWVsCBkE5",
+          "identity": "1.1",
+          "slot": 465375944,
+          "tx_index": 50,
+          "token_raw": "12168169020295",
+          "curve_lamports": "499165841",
+          "agreeing_spl_transfer": [
+            "1.0"
+          ],
+          "agreeing_native_curve_transfer": null
+        }
+      ]
+    },
+    {
+      "mint": "7ydGgB4hJvzrtmJ8NEwCGWnpB3KvXFnyxcZ2L3ESpump",
+      "name": "Emerald Road",
+      "curve": "65HMRS8prcQQjdbFTcvLPtJQDHSAV9v6MDGemiq2Q4pg",
+      "creation_signature": "5tCbh42Kt73EnEPbtLtnmBWWbgtJbVDg94ZR3Hni8ttx5GKVem2buVzJ7Cp6R2D4pRtVwa5F85EzygAaxdFL3rwe",
+      "creation_slot": 465376188,
+      "chain_time": 1793811257,
+      "creation_tx_index": 95,
+      "feed_lag_s": 0.731,
+      "finalized_creation_lag_s": 32.838,
+      "observed_trade_median_receipt_lag_s": 483.155,
+      "state": "finished",
+      "coverage": "complete",
+      "reason": "Provider-terminal SOL curve scope; all observed curve trade invocations reconciled. Other venues and holder coverage unverified.",
+      "scopes": {
+        "curve:first60": [
+          "terminal_empty",
+          7
+        ],
+        "curve:window": [
+          "terminal_empty",
+          45
+        ],
+        "mint:window": [
+          "terminal_empty",
+          51
+        ],
+        "failed:curve": [
+          "terminal_empty",
+          45
+        ]
+      },
+      "event_counts": {
+        "transfer": 46,
+        "buy": 26,
+        "other": 6,
+        "sell": 19,
+        "failed": 45,
+        "mint_supply": 1,
+        "creation": 1
+      },
+      "checks": [
+        {
+          "kind": "buy",
+          "signature": "5tCbh42Kt73EnEPbtLtnmBWWbgtJbVDg94ZR3Hni8ttx5GKVem2buVzJ7Cp6R2D4pRtVwa5F85EzygAaxdFL3rwe",
+          "identity": "4.6",
+          "slot": 465376188,
+          "tx_index": 95,
+          "token_raw": "20784503577184",
+          "curve_lamports": "592592591",
+          "agreeing_spl_transfer": [
+            "4.1"
+          ],
+          "agreeing_native_curve_transfer": true
+        },
+        {
+          "kind": "sell",
+          "signature": "3rGr3HvKZ74SvVMChEdbCer6VoJ6VUqBzGq1k5cAKub8gMNGT2rt9nQ7okhv1XZvsRQtuHDRd6gtpWAcuEnaX22",
+          "identity": "0.2",
+          "slot": 465376191,
+          "tx_index": 2,
+          "token_raw": "4546298341250",
+          "curve_lamports": "133911925",
+          "agreeing_spl_transfer": [
+            "0.1"
+          ],
+          "agreeing_native_curve_transfer": null
+        }
+      ]
+    },
+    {
+      "mint": "8DRuwLkrciH3q2jzXr79g3fvgC2wGdJRM13rTreLpump",
+      "name": "Adonitology",
+      "curve": "GtxvFRxoG2i7K1w8pbBabTKB1Saw5jbSAzw35b72mFWF",
+      "creation_signature": "4BkJYGSx7tzteXBHKVprXCfqaMJ3i2Hhdb1CZn892aMzU8azmxQN9UuvFrUEVtBzb4EAFgu7n639mkwCtNVi2Kem",
+      "creation_slot": 465376229,
+      "chain_time": 1793811266,
+      "creation_tx_index": 94,
+      "feed_lag_s": 0.429,
+      "finalized_creation_lag_s": 32.963,
+      "observed_trade_median_receipt_lag_s": 94.265,
+      "state": "finished",
+      "coverage": "complete",
+      "reason": "Provider-terminal SOL curve scope; all observed curve trade invocations reconciled. Other venues and holder coverage unverified.",
+      "scopes": {
+        "curve:first60": [
+          "page_cap",
+          1160
+        ],
+        "curve:window": [
+          "terminal_empty",
+          24
+        ],
+        "mint:window": [
+          "terminal_empty",
+          32
+        ],
+        "failed:curve": [
+          "terminal_empty",
+          1136
+        ]
+      },
+      "event_counts": {
+        "failed": 1136,
+        "other": 16,
+        "transfer": 15,
+        "sell": 8,
+        "buy": 7,
+        "mint_supply": 1,
+        "creation": 1,
+        "curve_account_extension": 2,
+        "fee_instruction": 2,
+        "curve_creator_config": 1,
+        "fee_collection": 1
+      },
+      "checks": [
+        {
+          "kind": "buy",
+          "signature": "4BkJYGSx7tzteXBHKVprXCfqaMJ3i2Hhdb1CZn892aMzU8azmxQN9UuvFrUEVtBzb4EAFgu7n639mkwCtNVi2Kem",
+          "identity": "4.6",
+          "slot": 465376229,
+          "tx_index": 94,
+          "token_raw": "99657458526110",
+          "curve_lamports": "3071604938",
+          "agreeing_spl_transfer": [
+            "4.1"
+          ],
+          "agreeing_native_curve_transfer": true
+        },
+        {
+          "kind": "sell",
+          "signature": "LoXWswHqdr7ouH2XNBTbeoCahSVL28VNh5vsEhBA1e28w1vk42joDEBjsJjPDx5cz2qxvX9nZ91xCZrD67L9F87",
+          "identity": "3.3",
+          "slot": 465376234,
+          "tx_index": 112,
+          "token_raw": "12552428890119",
+          "curve_lamports": "493827158",
+          "agreeing_spl_transfer": [
+            "3.1"
+          ],
+          "agreeing_native_curve_transfer": null
+        }
+      ]
+    }
+  ],
+  "pump10_reference": {
+    "name": "PUMP10",
+    "mint": "5swCxtB6Y1kC5EWzrmACxw6qsnJSk3vWdJuWr7qHpump",
+    "creation": {
+      "curve": "wpDoDjCYcfRUMtNcYuvs7MUR2X9jkyTmCs7XLf2w7xq",
+      "curve_ata": "FE6FaW8sD6RyoY3TaCmpL1Agmmu9CwyHdVQRrF9DW4ei",
+      "creator": "4dikGBKjJWpyeuj8g2DPZr71U7vA5B3He63nZsoExVaJ",
+      "chain_time": 1793795735,
+      "slot": 465303931,
+      "tx_index": 77,
+      "decimals": 6,
+      "variant": "Pump create_v2 / standard SPL Token-2022",
+      "quote": "SOL",
+      "mint": "5swCxtB6Y1kC5EWzrmACxw6qsnJSk3vWdJuWr7qHpump"
+    },
+    "buys": [
+      {
+        "signature": "XgWNcfZ9xVPp6z6ymGk9esE4bK2Ta9D9wiBAfV9uwxNMsegMbZA7hHrnPJxAwZpcNg9eW8hrNx36Bzx751QdC2o",
+        "slot": 465303931,
+        "index": 77,
+        "identity": "4.8",
+        "address": "4dikGBKjJWpyeuj8g2DPZr71U7vA5B3He63nZsoExVaJ",
+        "mint": "5swCxtB6Y1kC5EWzrmACxw6qsnJSk3vWdJuWr7qHpump",
+        "curve": "wpDoDjCYcfRUMtNcYuvs7MUR2X9jkyTmCs7XLf2w7xq",
+        "instruction": "buy_v2",
+        "parent": "4",
+        "token_raw": "50000000000000",
+        "decimals": 6,
+        "quote": "SOL",
+        "curve_lamports": "1466275660",
+        "protocol_fee_lamports": "13929619",
+        "creator_fee_lamports": "4398827",
+        "buyback_fee_lamports": "6964809",
+        "quote_with_protocol_fees_lamports": "1484604106",
+        "virtual_sol_lamports": "31466275660",
+        "virtual_token_raw": "1023000000000000",
+        "real_sol_lamports": "1466275660",
+        "real_token_raw": "743100000000000",
+        "creator": "4dikGBKjJWpyeuj8g2DPZr71U7vA5B3He63nZsoExVaJ",
+        "is_launch_creator": true,
+        "event_timestamp": 1793795735,
+        "source": "Pump TradeEvent CPI"
+      },
+      {
+        "signature": "4M6xzPPS3j6SCn9fFvMNaG9dzN2xxPY996YX1y8yg8fRoA3iGKj8tp5a8umc2bjG72F56opWpf5HgyHVRFJ5ZTEJ",
+        "slot": 465303931,
+        "index": 78,
+        "identity": "3.6",
+        "address": "7E6g4F1UaXN2yV3o2Mjq2xqspkAJAfqNGpuUu7ikDCNo",
+        "mint": "5swCxtB6Y1kC5EWzrmACxw6qsnJSk3vWdJuWr7qHpump",
+        "curve": "wpDoDjCYcfRUMtNcYuvs7MUR2X9jkyTmCs7XLf2w7xq",
+        "instruction": "buy",
+        "parent": "3",
+        "token_raw": "152720021746390",
+        "decimals": 6,
+        "quote": "SOL",
+        "curve_lamports": "5521821050",
+        "protocol_fee_lamports": "52457300",
+        "creator_fee_lamports": "16565464",
+        "buyback_fee_lamports": "26228650",
+        "quote_with_protocol_fees_lamports": "5590843814",
+        "virtual_sol_lamports": "36988096710",
+        "virtual_token_raw": "870279978253610",
+        "real_sol_lamports": "6988096710",
+        "real_token_raw": "590379978253610",
+        "creator": "4dikGBKjJWpyeuj8g2DPZr71U7vA5B3He63nZsoExVaJ",
+        "is_launch_creator": false,
+        "event_timestamp": 1793795735,
+        "source": "Pump TradeEvent CPI"
+      },
+      {
+        "signature": "4nM2HL2qQPwRDrSSkgb4vRX8Y8wvMiMC1iJyBtjwtxC2w4XRex7t87Cv4uUfMUJzR9sq7gg8aLkyn66WgPVxT2bx",
+        "slot": 465303931,
+        "index": 79,
+        "identity": "3.6",
+        "address": "2R1fHZZoiHbPgxRprtTvDvwtGr5MdZhE2WzCsgsNibdB",
+        "mint": "5swCxtB6Y1kC5EWzrmACxw6qsnJSk3vWdJuWr7qHpump",
+        "curve": "wpDoDjCYcfRUMtNcYuvs7MUR2X9jkyTmCs7XLf2w7xq",
+        "instruction": "buy",
+        "parent": "3",
+        "token_raw": "147279978253595",
+        "decimals": 6,
+        "quote": "SOL",
+        "curve_lamports": "7534724868",
+        "protocol_fee_lamports": "71579887",
+        "creator_fee_lamports": "22604175",
+        "buyback_fee_lamports": "35789943",
+        "quote_with_protocol_fees_lamports": "7628908930",
+        "virtual_sol_lamports": "44522821578",
+        "virtual_token_raw": "723000000000015",
+        "real_sol_lamports": "14522821578",
+        "real_token_raw": "443100000000015",
+        "creator": "4dikGBKjJWpyeuj8g2DPZr71U7vA5B3He63nZsoExVaJ",
+        "is_launch_creator": false,
+        "event_timestamp": 1793795735,
+        "source": "Pump TradeEvent CPI"
+      }
+    ],
+    "source_received": "2026-11-04T14:04:09.714365+00:00",
+    "archived_creator_swap_lamports": "1482201719",
+    "scope": "Three archived transactions; no claim of complete history or independently controlled wallets."
+  },
+  "excluded_variant_breakdown": {
+    "unsupported_feed_variant": 5,
+    "holder_reward": 4,
+    "non-SOL quote": 4
+  }
+}
