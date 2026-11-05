@@ -9,6 +9,7 @@ Build a large evidence-backed Solana launch knowledge base, study favorable purc
 - [Acceptance matrix](docs/research/research-acceptance-matrix.md)
 - [Independent offline acceptance](docs/research/research-independent-acceptance.md)
 - [Defects and resolutions](docs/research/research-defect-log.md)
+- [Gate 3 batch-100-01 pre-registration protocol](docs/research/research-batch-100-descriptive-protocol.md)
 - [Gate 2 live checkout addendum & formal correction](docs/research/research-checkout-addendum.md)
 - [Pagination diagnosis & selection bias analysis](docs/research/research-pagination-diagnosis-and-improvements.md)
 - [Next live step & calibrated scale proposal](docs/research/research-next-live-and-scale-proposal.md)
@@ -78,13 +79,28 @@ Gate 2 live operational checkout is formally **PASSED**:
   - Storage: `discovery-01.sqlite` 172 KB (ceiling 32 MB); `pipeline.sqlite` 14.39 MB (ceiling 200 MB); `knowledge.sqlite` expanded by 1.93 MB to 10.66 MB (ceiling 64 MB growth).
   - Gate 2 acceptance criteria are fully met and independently verified.
 
-The next action is to prepare for **Gate 3 (Research Population Established)**:
-- **Scope**: Scale collection targeting 1,000 detailed research attempts with honestly measured usable coverage.
-- **Batched Execution Model**: Scale execution should proceed in manageable, independently audited batches of 50–100 attempts (~11,000–14,500 credits per 100 attempts, ~1,500–2,100 operations), utilizing the calibrated sensitivity estimates rather than naive linear extrapolation.
-- **Sensitivity Ranges**: Accounting for active launches requiring up to 8–10 pages per scope, 1,000 detailed attempts are projected between 83,500 credits (baseline 4-page cap) and 183,500 credits / 21,500 operations / 11.5 GB storage (conservative ceiling with 50% active curves at 10-page depth).
-- **Population Separation**: Maintain clear separation across the 6 tracked populations: 1. Discovered, 2. Eligible, 3. Attempted, 4. Behavior-covered, 5. Outcome-covered, 6. Execution-supported.
-- **Fail-Closed Policy**: Continue enforcing affirmative read-only proof and fail closed on unmodeled fees (`fee_instruction`) and mutating external references.
-- **Authorization Boundary**: No scale collection or provider spending may be initiated without explicit user authorization and predefined ceilings. No live trading, token creation, or wallet funding.
+The next action is to obtain authorization for and execute **`batch-100-01` (Gate 3 First 100-Attempt Batch)**:
+- **Scope & Objective**: Collect the first 100 detailed-history attempts of the 1,000-attempt Gate 3 population with verified coverage.
+- **Pre-Registered Protocol**: Complete descriptive analysis protocol and transition barrier framework pre-registered in [`docs/research/research-batch-100-descriptive-protocol.md`](docs/research/research-batch-100-descriptive-protocol.md), covering participation, flow persistence, concentration, selling behavior, baseline comparisons, and retrospective epistemological qualifications.
+- **Reconciled Configuration Parameters**:
+  - `target = 100`: Exactly 100 detailed-history attempts.
+  - `candidates = 200`: Prefix queue limit based on empirical eligibility yields (66.7% in checkout-01, 41.7% in checkout-02).
+  - `segments = 6` (or `8`), `seconds = 1200`: Discovery capture up to 2.0 hours (or 2.67 hours), automatically stopping once 100 eligible mints are assigned.
+  - `page_cap = 8`: Configurable history capacity (800 txs/scope, 2,400 txs/launch).
+  - `wall_seconds = 14400`: 4.0-hour hard supervisor deadline.
+  - Storage limits: `pipeline.sqlite` ceiling of 1,000,000,000 bytes (1.0 GB); `discovery-*.sqlite` ceiling of 32 MB/segment; `knowledge.sqlite` growth ceiling of 100,000,000 bytes (100 MB).
+- **Exact Hard Ceilings (Derived from Actual Configuration with REQUEST_ATTEMPTS = 2)**:
+  - Candidate Verification: 200 candidates × 3 hints × 2 attempts = 1,200 operations, 1,200 credits.
+  - Finality Watermark: 100 launches × 2 observations × 2 checkpoints × 2 attempts = 800 operations, 800 credits.
+  - Detailed History: 100 launches × 3 scopes × 8 pages × 2 attempts = 4,800 operations, 48,000 credits.
+  - Discovery Operations: 36 operations (6 segments) or 48 operations (8 segments), 0 credits.
+  - **Total Operations Hard Ceiling**: **6,836 operations** (6 segments) or **6,848 operations** (8 segments).
+  - **Total Credits Hard Ceiling**: **50,000 estimated Helius credits**.
+  - Strict 1:1 request/operation matching, zero unbudgeted buffers.
+- **Population Separation & Case Preservation**:
+  - All 6 populations tracked separately: Discovered, Eligible, Attempted (100), Behavior-covered, Outcome-covered, Execution-supported (0).
+  - Quiet, active, unsupported, and partial cases are strictly preserved without substitution. Failed launches are never replaced.
+- **Authorization Boundary**: No provider spending or network calls are initiated until explicit user authorization is received. No live trading, token creation, or wallet funding.
 
 ## Main modules
 
