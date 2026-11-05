@@ -19,15 +19,16 @@ These reports are historical snapshots. Preserve them; write new evidence separa
 
 ## Current completion
 
-Gate 1 is reported offline-verified for the bounded supported Pump SOL pipeline. Saved discovery can proceed through finalized eligibility, paginated history, behavior, marginal curve outcomes and indexed contract audit. Persistent jobs retain original budgets and progress. Contract acquisition is capped, reuses saved discovery hints and is explicitly queued. Pre-checkout offline fixes for provider cooldown propagation, inter-segment verification grace waiting, segment storage-cap cleanup, relocated workspace path/source handling, configurable pagination continuation (`PIPE-07`), and Sealevel read-only curve reference bypass (`BAR-01`) have been implemented and independently verified across 88 unit tests (`.venv/bin/python -m unittest discover -s tests -v`) plus the archived-byte replay and prospective/budget audit scripts.
+Gate 1 is reported offline-verified for the bounded supported Pump SOL pipeline. Saved discovery can proceed through finalized eligibility, paginated history, behavior, marginal curve outcomes and indexed contract audit. Persistent jobs retain original budgets and progress. Contract acquisition is capped, reuses saved discovery hints and is explicitly queued. Pre-checkout offline fixes for provider cooldown propagation, inter-segment verification grace waiting, segment storage-cap cleanup, relocated workspace path/source handling, configurable pagination continuation (`PIPE-07`), and Sealevel read-only curve reference bypass (`BAR-01`) have been implemented and independently verified across 92 unit tests (`.venv/bin/python -m unittest discover -s tests -v`) plus the archived-byte replay and prospective/budget audit scripts.
 
-Gate 2 live operational checkout (`finalized-checkout-01`) was registered and executed under supervision with the authorized bounds (1,632 credits / 342 operations ceiling), completing 6 actual detailed-history attempts with 84 operations and 516 estimated credits reserved (0 supervisor restarts, 0 errors). All 6 assigned launches completed: 3 completed with verified behavior and all 4 marginal curve outcomes (Ordinals 6, 9, 11), 2 reached the fixed 4-page cap (400 transactions) on active curves (Ordinals 2, 12), and 1 encountered supported-population transition barriers (Ordinal 10: `fee_instruction` and `unsupported_curve_account_reference`). 
-
-**Acceptance Discrepancy Correction**: The registered checkout required at least 4 launches with verified behavior and at least 4 launches with verified outcomes. The actual result was exactly 3. Therefore, while live end-to-end execution, budget compliance, and storage limits were demonstrated, **Gate 2 registered coverage acceptance is UNMET (3/4)**. Live restart/reconnect recovery was unobserved (0 interruptions). Predictive usefulness and executable returns remain unverified. Gate 2 remains open until a subsequent registered live run satisfies the coverage threshold. See [checkout addendum](docs/research/research-checkout-addendum.md).
+Gate 2 live operational checkout was formally **PASSED** following the execution of `operational-checkout-02`:
+- **Baseline Run (`finalized-checkout-01`)**: Completed 6 history attempts within budget (516 of 1,632 credits, 84 of 342 ops, 0 restarts), but achieved verified behavior/outcomes on only 3 launches (threshold $\ge 4$). The discrepancy was formally documented in [checkout addendum](docs/research/research-checkout-addendum.md) and preserved intact as an immutable baseline.
+- **Operational Checkout 02 (`operational-checkout-02`)**: Registered and executed under supervision with `page_cap = 8` and affirmative Sealevel read-only curve reference bypass. Completed within hard ceilings: exactly 79 operations consumed (ceiling 486), 457 estimated credits reserved (ceiling 3,072), 0 supervisor restarts, 0 errors. All 6 enrolled launches were attempted: **6 of 6 achieved verified behavior coverage** (exceeding $\ge 4$ threshold), and **4 of 6 achieved verified outcome coverage across all 4 horizons** (Ordinals 6, 8, 9, 16; meeting $\ge 4$ threshold). Two launches remained partial due to on-chain barriers: Ordinal 1 (`fee_instruction` at age 88s) and Ordinal 2 (`unsupported_curve_account_reference` with mutating external reference at age 66s). No scopes were page-capped.
+- Live restart/reconnect recovery was unobserved (0 interruptions). Predictive usefulness and executable returns remain unverified.
 
 Gates 3 and 4 remain open: establishing the 1,000-launch detailed research population and prospective indicator evaluation. Full holder distributions, wallet relationship analysis and social enrichment remain incomplete. Historical execution fees, permissions and both legs' usable reserves are insufficient for executable net returns.
 
-The knowledge archive now contains 101 known contracts in `finalized-checkout-01` (16 enrolled, 6 history attempted), alongside the 100 frozen pilot launches (95 complete scoped windows, five partial) and the earlier three-enrolled-launch integrated experiment. Additional discovery records are not studied launches. Reconstructed pilot price outcomes cover 78 at +60 seconds and 74 at +180 seconds after age120. The earlier delivery study remains inconclusive. Positive buying persistence had four gains, four unchanged and three declines after reconstruction; do not describe the original four-for-four subset as an established edge.
+The knowledge archive now contains 3,325 rows in `knowledge.sqlite` across 4 cohorts (size 10.66 MB): 101 known contracts in `finalized-checkout-01` (16 enrolled, 6 history attempted), 24 candidates in `operational-checkout-02` (16 enrolled, 6 history attempted), alongside the 100 frozen pilot launches (95 complete scoped windows, five partial) and the earlier three-enrolled-launch integrated experiment. Additional discovery records are not studied launches. Reconstructed pilot price outcomes cover 78 at +60 seconds and 74 at +180 seconds after age120. The earlier delivery study remains inconclusive. Positive buying persistence had four gains, four unchanged and three declines after reconstruction; do not describe the original four-for-four subset as an established edge.
 
 ## Portable setup and relocated runtime state (macOS/Linux)
 
@@ -65,26 +66,25 @@ The raw state is about 840 MB (including `prospective-20261105-01`) and is inten
 
 ## Next action
 
-Gate 2 live operational checkout (`finalized-checkout-01`) is reconciled, with its acceptance discrepancy formally corrected:
-- 1,200s PumpPortal creation segment captured 101 observed mints, 80 candidates, 21 exclusions, 1 control frame, and 2 gaps.
-- 24 queued prefix candidates evaluated: 16 eligible, 7 unsupported (SPL quote/mayhem/token program), 1 partial (create_v2 mismatch).
-- First 6 eligible distinct mints assigned detailed history: all 6 attempted; 3 completed with verified behavior and outcomes (Ordinals 6, 9, 11); 3 partial due to 4-page cap on active curves (Ordinals 2, 12) and fee instruction barriers (Ordinal 10).
-- 516 estimated Helius credits and 84 counted operations consumed (within the 1,632-credit / 342-operation authorization ceiling). 0 supervisor restarts needed.
-- `discovery-01.sqlite`: 120 KB (ceiling 32 MB); `pipeline.sqlite`: 39.5 MB (ceiling 160 MB); `knowledge.sqlite`: grew by 4.35 MB to 8.7 MB (ceiling 64 MB growth).
-- **Gate 2 registered coverage acceptance is UNMET (3/4 complete)**. Gate 2 remains open until a subsequent registered live run achieves the required coverage threshold.
+Gate 2 live operational checkout is formally **PASSED**:
+- **Baseline Run (`finalized-checkout-01`)**: Completed 6 history attempts within budget (516 credits / 84 ops), but achieved verified behavior/outcomes on only 3 launches. The discrepancy was documented in [checkout addendum](docs/research/research-checkout-addendum.md) and preserved as an immutable baseline.
+- **Operational Checkout 02 (`operational-checkout-02`)**: Authorized by user and executed with `page_cap = 8` and affirmative Sealevel read-only curve reference bypass. Completed within hard ceilings:
+  - 79 operations consumed (ceiling 486).
+  - 457 estimated credits reserved (ceiling 3,072).
+  - 0 supervisor restarts, 0 errors, all jobs terminal.
+  - 6 of 6 launches behavior-covered (exceeding $\ge 4$ requirement).
+  - 4 of 6 launches outcome-covered across all four horizons (Ordinals 6, 8, 9, 16; meeting $\ge 4$ requirement).
+  - 2 launches remained partial due to on-chain barriers: Ordinal 1 (`fee_instruction` at age 88s) and Ordinal 2 (`unsupported_curve_account_reference` with mutating external reference at age 66s). No scopes were page-capped.
+  - Storage: `discovery-01.sqlite` 172 KB (ceiling 32 MB); `pipeline.sqlite` 14.39 MB (ceiling 200 MB); `knowledge.sqlite` expanded by 1.93 MB to 10.66 MB (ceiling 64 MB growth).
+  - Gate 2 acceptance criteria are fully met and independently verified.
 
-The next action is to obtain authorization for and execute the **bounded next live step** ([detailed proposal](docs/research/research-next-live-and-scale-proposal.md)):
-- **Option B (Operational Checkout 02)**: Fresh 20-minute creation segment, first 24 candidates, first 6 eligible launches with configurable `page_cap = 8` (providing **increased capacity** of up to 800 txs per scope / 2,400 per launch rather than a guaranteed resolution for extreme volume) and affirmative Sealevel read-only curve reference bypass active. Ceilings: **3,072 estimated Helius credits / 486 operations** (derived from strict 1:1 request/operation matching under `REQUEST_ATTEMPTS = 2` retry bounds, removing all zero-operation credit buffers), 200 MB storage, 90-minute deadline. Predefined acceptance: 6 attempts, $\ge 4$ behavior-covered, $\ge 4$ outcome-covered.
-- **Option A (Diagnostic Supplement 01)**: Targeted continuation of Ordinals 2 and 12 using persisted cursors to test live `continue_history` without mutating the original run. Ceilings: **308 estimated credits / 38 operations**, 30 MB storage, 15-minute deadline.
-- **Scale Calibration & Population Reconciliation**:
-  - The 6 distinct populations are tracked separately: 1. Discovered (101), 2. Eligible (16/24), 3. Attempted (6), 4. Behavior-covered (3), 5. Outcome-covered (3), 6. Execution-supported (0).
-  - The observation window spans 0 to 246 seconds relative to creation (`END_AGE = 246s`), with checkpoints at age 30s and 60s. From age 60s, horizon +180s reaches age 240s ($60 + 180 = 240\text{s} \le 246\text{s}$). Never conflate with older pilot's age-300 horizon.
-  - The 1,000-launch scale projections are preliminary **sensitivity estimates based on 6 attempts, rather than established ceilings or true cost distributions**. Active launches requiring 4–10 pages per scope push projected consumption across a sensitivity range from 83,500 credits (baseline 4-page cap) to 183,500 credits / 21,500 operations / 11.5 GB storage (conservative ceiling with 50% active curves at 10-page depth).
-  - Recommended scale execution uses batched segments of 50–100 attempts (~11,000–14,500 credits per 100 attempts).
-- **Instruction Barrier Policy**:
-  - Read-only curve reference bypass requires complete, affirmative proof (explicit boolean `writable: false`, intact balances $\Delta = 0$, resolved non-writable ALTs); any missing or ambiguous evidence fails closed to `unsupported_curve_account_reference`.
-  - `fee_instruction` (`sweep_creator_fee`) remains actively enforced in code as **both a marginal-price reconstruction barrier and an execution limitation** because fee distributions alter real curve SOL reserves and unmodeled distributions break the reserve timeline.
-- **Authorization Boundary**: No provider spending is initiated in this prompt. Explicit user authorization is required before opening network connections.
+The next action is to prepare for **Gate 3 (Research Population Established)**:
+- **Scope**: Scale collection targeting 1,000 detailed research attempts with honestly measured usable coverage.
+- **Batched Execution Model**: Scale execution should proceed in manageable, independently audited batches of 50–100 attempts (~11,000–14,500 credits per 100 attempts, ~1,500–2,100 operations), utilizing the calibrated sensitivity estimates rather than naive linear extrapolation.
+- **Sensitivity Ranges**: Accounting for active launches requiring up to 8–10 pages per scope, 1,000 detailed attempts are projected between 83,500 credits (baseline 4-page cap) and 183,500 credits / 21,500 operations / 11.5 GB storage (conservative ceiling with 50% active curves at 10-page depth).
+- **Population Separation**: Maintain clear separation across the 6 tracked populations: 1. Discovered, 2. Eligible, 3. Attempted, 4. Behavior-covered, 5. Outcome-covered, 6. Execution-supported.
+- **Fail-Closed Policy**: Continue enforcing affirmative read-only proof and fail closed on unmodeled fees (`fee_instruction`) and mutating external references.
+- **Authorization Boundary**: No scale collection or provider spending may be initiated without explicit user authorization and predefined ceilings. No live trading, token creation, or wallet funding.
 
 ## Main modules
 

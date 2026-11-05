@@ -27,10 +27,21 @@ An independent read-only audit of `work/token-research-suite/research/finalized-
 - **Verified behavior coverage**: Exactly 3 launches met behavior requirements (Ordinals 6, 9, 11). Ordinals 2, 10, 12 were False.
 - **Verified outcome coverage**: Exactly 3 launches met marginal curve outcome requirements (Ordinals 6, 9, 11). Ordinals 2, 10, 12 were False.
 - **Budget and storage**: 84 operations (ceiling 342), 516 estimated credits (ceiling 1,632), 0 restarts.
-- **Determination**: Registered coverage acceptance requirement ($\ge 4$ complete) was **UNMET (3/4)**. Gate 2 live operation remains open/unmet on coverage until a subsequent authorized operational run satisfies registered criteria. See [checkout addendum](research-checkout-addendum.md).
+- **Determination**: Registered coverage acceptance requirement ($\ge 4$ complete) was **UNMET (3/4)**. Preserved as immutable historical baseline. See [checkout addendum](research-checkout-addendum.md).
+
+## Gate 2 operational checkout audit (operational-checkout-02)
+
+An independent read-only audit of `work/token-research-suite/research/operational-checkout-02/pipeline.sqlite` verified:
+- **Detailed-history attempts**: Exactly 6 attempted (Ordinals 1, 2, 6, 8, 9, 16).
+- **Verified behavior coverage**: Exactly **6 launches** met behavior requirements at both checkpoints (age 30 and age 60) — exceeding threshold of $\ge 4$.
+- **Verified outcome coverage**: Exactly **4 launches** met marginal curve outcome requirements across all four horizons (+60s and +180s) — meeting threshold of $\ge 4$ (Ordinals 6, 8, 9, 16).
+- **Budget and storage**: Exactly 79 operations consumed (ceiling 486), 457 estimated credits reserved (ceiling 3,072), 0 supervisor restarts, 0 errors.
+- **Storage**: `discovery-01.sqlite` 172 KB (ceiling 32 MB), `pipeline.sqlite` 14.39 MB (ceiling 200 MB), `knowledge.sqlite` expanded by 1.93 MB to 10.66 MB (ceiling 64 MB growth).
+- **Missingness and partial cases**: 2 launches remained partial due to on-chain barriers: Ordinal 1 (`fee_instruction` at age 88s) and Ordinal 2 (`unsupported_curve_account_reference` with mutating external reference at age 66s). All scopes reached terminal; no scopes were page-capped.
+- **Determination**: All registered Gate 2 operational acceptance criteria are **FULLY MET**. Gate 2 is formally **PASSED**.
 
 The production evidence index was queried read-only. It held 107 distinct addresses across the two archived cohorts, including 103 enrolled launches. All 107 archived audit views rendered. The frozen pilot retained 95 complete and five partial cases, with 78 numerical price outcomes at age 120 + 60 and 74 at age 120 + 180. The earlier integrated run audit reproduced the frozen hashes, phase ledger, receipt ordering and the fact that all six scheduled checkpoints followed stream closure.
 
-Independent tests live in `tests/test_research_independent_audit.py`, `tests/test_research_independent_discovery.py`, `tests/test_research_independent_pipeline.py`, `tests/test_research_pagination.py` and `tests/test_decode.py` (88 tests total across suite). From the suite directory, run the installed interpreter with `-m unittest discover -s tests -v`. The optional archived-byte replay is `work/research_independent_saved_history.py` in this chat workspace and uses the suite on `PYTHONPATH`.
+Independent tests live in `tests/test_research_independent_audit.py`, `tests/test_research_independent_discovery.py`, `tests/test_research_independent_pipeline.py`, `tests/test_research_pagination.py` and `tests/test_decode.py` (92 tests total across suite). From the suite directory, run the installed interpreter with `-m unittest discover -s tests -v`. The optional archived-byte replay is `work/research_independent_saved_history.py` in this chat workspace and uses the suite on `PYTHONPATH`.
 
 These checks exercise the software and its handling of missing evidence. Live provider semantics, actual credit billing, unattended recovery after real outages, outcomes for a new research cohort and predictive or executable performance still require separate evidence.
