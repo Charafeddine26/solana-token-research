@@ -73,7 +73,7 @@ class Pipeline:
     def __init__(self, path, *, cohort=None, credits=None, operations=None, storage_bytes=None,
                  target=None, sample=None, index_path=None, transport=None, key=None,
                  clock=time.time, sleep=asyncio.sleep, readonly=False, stop_requested=lambda: False,
-                 index_storage_bytes=None):
+                 index_storage_bytes=None, page_cap=None):
         self.path = Path(path).resolve()
         supplied_index = str(Path(index_path).resolve()) if index_path is not None else None
         self.index_path = Path(supplied_index or knowledge.DB)
@@ -86,10 +86,11 @@ class Pipeline:
         supplied = dict(cohort=cohort, credits=credits, operations=operations,
                         storage_bytes=storage_bytes, target=target,
                         sample=list(sample) if sample is not None else None,
-                        index_storage_bytes=index_storage_bytes,index_path=supplied_index)
+                        index_storage_bytes=index_storage_bytes,index_path=supplied_index,
+                        page_cap=page_cap)
         if self.path == self.index_path.resolve():
             raise ValueError('Pipeline ledger and knowledge index must use different files')
-        if not self.path.is_file() and any(supplied[k] is None for k in supplied if k not in ('sample','index_storage_bytes','index_path')):
+        if not self.path.is_file() and any(supplied[k] is None for k in supplied if k not in ('sample','index_storage_bytes','index_path','page_cap')):
             raise ValueError('A new pipeline needs explicit cohort, budget, storage and target')
         if readonly:
             self.db = sqlite3.connect(self.path.as_uri()+'?mode=ro',uri=True)
@@ -98,6 +99,7 @@ class Pipeline:
             if self.config is None:
                 self.db.close()
                 raise ValueError('Pipeline is missing its immutable configuration')
+            self.page_cap = page_cap or self.config.get('page_cap', PAGE_CAP)
             return
         self.db = connect(self.path,journal_mode="DELETE")
         try:
@@ -110,18 +112,26 @@ class Pipeline:
                     if supplied['sample'] is None:
                         supplied['sample'] = list(DEFAULT_SAMPLE)
                     supplied['index_path'] = str(self.index_path.resolve())
+                    if supplied['page_cap'] is None:
+                        supplied['page_cap'] = PAGE_CAP
                     self.validate(supplied)
                     supplied['version'] = VERSION
                     setting(self.db, 'research_config', dumps(supplied))
                     current = supplied
                 elif any(value is not None and value != current.get(field)
-                         for field,value in supplied.items() if field != 'index_path'):
+                         for field,value in supplied.items() if field not in ('index_path', 'page_cap')):
                     raise ValueError('Existing pipeline allocation and sampling configuration are immutable')
                 elif (supplied_index is not None and supplied_index != current.get('index_path')
                       and not (Path(supplied_index) == knowledge.DB.resolve()
                                and Path(current.get('index_path', '')).name == knowledge.DB.name)):
                     raise ValueError('Existing pipeline allocation and sampling configuration are immutable')
+                if supplied.get('page_cap') is not None and supplied['page_cap'] != current.get('page_cap'):
+                    if type(supplied['page_cap']) is not int or supplied['page_cap'] < 1:
+                        raise ValueError('Invalid pipeline page_cap')
+                    current['page_cap'] = supplied['page_cap']
+                    setting(self.db, 'research_config', dumps(current))
             self.config = current
+            self.page_cap = self.config.get('page_cap', PAGE_CAP)
             saved_index = Path(current.get('index_path',self.index_path))
             if supplied_index is not None:
                 self.index_path = Path(supplied_index)
@@ -148,6 +158,8 @@ class Pipeline:
         for field, minimum in (('credits', 0), ('operations', 0), ('target', 1), ('storage_bytes', 1_048_576)):
             if type(config[field]) is not int or config[field] < minimum:
                 raise ValueError(f'Invalid pipeline {field}')
+        if config.get('page_cap') is not None and (type(config['page_cap']) is not int or config['page_cap'] < 1):
+            raise ValueError('Invalid pipeline page_cap')
         index_limit = config.get('index_storage_bytes')
         if index_limit is not None and (type(index_limit) is not int or index_limit < 1_048_576):
             raise ValueError('Invalid pipeline index_storage_bytes')
@@ -480,6 +492,7 @@ class Pipeline:
         finally:
             self.active_history_mint = None
 
+        page_cap = getattr(self, 'page_cap', self.config.get('page_cap', PAGE_CAP))
         cursor = result.get('paginationToken')
         if cursor is not None and (not isinstance(cursor,str) or not cursor or not result['data'] or
                 cursor == scope['cursor'] or self.db.execute(
@@ -488,7 +501,7 @@ class Pipeline:
             state,reason = 'invalid_cursor','empty, repeated or malformed pagination cursor'
         elif cursor is None:
             state,reason = 'terminal',None
-        elif scope['pages']+1 >= PAGE_CAP:
+        elif scope['pages']+1 >= page_cap:
             state,reason = 'page_cap','history scope exhausted its fixed page cap'
         else:
             state,reason = 'pending',None
@@ -534,8 +547,92 @@ class Pipeline:
                              cursor if isinstance(cursor,str) else None))
             self.db.executemany('INSERT INTO research_transactions VALUES(?,?,?,?,?)',additions)
             self.db.execute('UPDATE research_scopes SET state=?,reason=?,cursor=?,last_slot=?,last_index=?,last_time=? '
-                            'WHERE mint=? AND scope=?',(state,reason,cursor if state=='pending' else None,
+                            'WHERE mint=? AND scope=?',(state,reason,cursor if state in ('pending','page_cap') else None,
                             *last,last_time,mint,label))
+
+    def continue_history(self, mint=None, *, page_cap=None, additional_credits=0, additional_operations=0):
+        """Resume history collection for scopes that reached page_cap.
+        
+        Progress is durable: uses persisted next_cursor from research_scopes or research_pages.
+        Does not duplicate RPC calls or discard already retrieved transactions.
+        Strictly complies with budget limits.
+        """
+        if self.readonly:
+            raise ValueError('Read-only pipeline cannot continue history')
+        if page_cap is not None:
+            if type(page_cap) is not int or page_cap < 1:
+                raise ValueError('Invalid pipeline page_cap')
+            self.config['page_cap'] = page_cap
+            self.page_cap = page_cap
+            setting(self.db, 'research_config', dumps(self.config))
+        effective_cap = getattr(self, 'page_cap', self.config.get('page_cap', PAGE_CAP))
+
+        if additional_credits > 0 or additional_operations > 0:
+            if type(additional_credits) is not int or additional_credits < 0:
+                raise ValueError('Invalid additional_credits')
+            if type(additional_operations) is not int or additional_operations < 0:
+                raise ValueError('Invalid additional_operations')
+            self.config['credits'] += additional_credits
+            self.config['operations'] += additional_operations
+            setting(self.db, 'research_config', dumps(self.config))
+            if setting(self.db, 'halt') == 'budget_exhausted':
+                setting(self.db, 'halt', '')
+
+        with atomic(self.db):
+            query = """
+                SELECT s.mint, s.scope, s.cursor, count(p.page) pages
+                FROM research_scopes s
+                LEFT JOIN research_pages p ON p.mint=s.mint AND p.scope=s.scope
+                WHERE s.state='page_cap'
+            """
+            params = []
+            if mint is not None:
+                query += " AND s.mint=?"
+                params.append(mint)
+            query += " GROUP BY s.mint, s.scope"
+
+            capped_scopes = self.db.execute(query, params).fetchall()
+            affected_mints = set()
+
+            for row in capped_scopes:
+                m, sc, sc_cursor, pages = row['mint'], row['scope'], row['cursor'], row['pages']
+                if pages >= effective_cap:
+                    continue
+                resume_cursor = sc_cursor
+                if resume_cursor is None:
+                    last_page = self.db.execute(
+                        "SELECT next_cursor FROM research_pages WHERE mint=? AND scope=? ORDER BY page DESC LIMIT 1",
+                        (m, sc)).fetchone()
+                    resume_cursor = last_page['next_cursor'] if last_page else None
+
+                if resume_cursor is None:
+                    self.db.execute(
+                        "UPDATE research_scopes SET state='terminal', reason=NULL, cursor=NULL WHERE mint=? AND scope=?",
+                        (m, sc))
+                else:
+                    self.db.execute(
+                        "UPDATE research_scopes SET state='pending', reason=NULL, cursor=? WHERE mint=? AND scope=?",
+                        (resume_cursor, m, sc))
+                    affected_mints.add(m)
+
+            for m in affected_mints:
+                self.db.execute(
+                    "UPDATE research_jobs SET stage='history', state='running', reason=NULL, due=0 WHERE mint=?",
+                    (m,))
+
+            check_mints = [mint] if mint is not None else [r['mint'] for r in self.db.execute(
+                "SELECT DISTINCT mint FROM research_jobs WHERE state='partial'").fetchall()]
+            for m in check_mints:
+                if m in affected_mints:
+                    continue
+                sc_states = [r['state'] for r in self.db.execute(
+                    "SELECT state FROM research_scopes WHERE mint=?", (m,)).fetchall()]
+                if sc_states and all(st == 'terminal' for st in sc_states):
+                    self.db.execute(
+                        "UPDATE research_jobs SET stage='materialize', state='running', reason=NULL, due=0 WHERE mint=?",
+                        (m,))
+
+        return len(affected_mints)
 
     def mark_history_attempted(self,mint):
         self.db.execute('UPDATE research_jobs SET history_attempted=1 WHERE mint=?',(mint,))

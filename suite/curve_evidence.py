@@ -11,11 +11,51 @@ TRANSITIONS = {'curve_complete','migration','migration_instruction','unsupported
 BARRIERS = {'curve_creator_config','curve_account_extension','fee_instruction','unresolved'}
 
 
-def targets(ix):
+def writable_accounts(tx):
+    """Extract set of pubkeys that have write permissions in the transaction."""
+    msg = (tx.get('transaction') or {}).get('message') or {}
+    keys = msg.get('accountKeys') or []
+    if not keys:
+        return set()
+    if isinstance(keys[0], dict):
+        return {k['pubkey'] for k in keys if isinstance(k, dict) and k.get('writable')}
+    header = msg.get('header')
+    if isinstance(header, dict):
+        req_sig = header.get('numRequiredSignatures', 0)
+        ro_sig = header.get('numReadonlySignedAccounts', 0)
+        ro_unsig = header.get('numReadonlyUnsignedAccounts', 0)
+        writable_sig = req_sig - ro_sig
+        writable_unsig = len(keys) - req_sig - ro_unsig
+        res = set()
+        for i in range(min(writable_sig, len(keys))):
+            res.add(keys[i])
+        for i in range(req_sig, min(req_sig + writable_unsig, len(keys))):
+            res.add(keys[i])
+        return res
+    return set(keys)
+
+
+def curve_balance_changed(tx, curve_pubkey):
+    """Check whether preBalances vs postBalances changed for the curve account."""
+    keys = ((tx.get('transaction') or {}).get('message') or {}).get('accountKeys') or []
+    meta = tx.get('meta') or {}
+    pre = meta.get('preBalances') or []
+    post = meta.get('postBalances') or []
+    for idx, k in enumerate(keys):
+        pk = k.get('pubkey') if isinstance(k, dict) else k
+        if pk == curve_pubkey:
+            if idx < len(pre) and idx < len(post):
+                return pre[idx] != post[idx]
+    return False
+
+
+def targets(ix, writable_keys=None):
     values=set(ix.get('accounts',[]))
     parsed=ix.get('parsed')
     if isinstance(parsed,dict):
         values.update(v for v in parsed.get('info',{}).values() if isinstance(v,str))
+    if writable_keys is not None:
+        return values & writable_keys
     return values
 
 
@@ -73,6 +113,7 @@ def classify(token, tx, curve_signature):
         recognized.add(creation_path)
     ancestors={parent for path,_,lineage in tree if path in recognized for parent in lineage}
     moves=Counter()
+    writable=writable_accounts(tx)
     for path,ix,lineage in tree:
         if ix.get('programId')==PUMP or not (watched & targets(ix)):
             continue
@@ -97,6 +138,14 @@ def classify(token, tx, curve_signature):
             if trade_parent is None or not isinstance(parsed,dict) or parsed.get('type')!='transfer':
                 return [],('transition','unaccounted_curve_system_instruction')
         elif path not in ancestors and trade_parent is None:
+            # A benign read-only reference to the curve PDA by an external program
+            # does not modify curve state or reserves, provided the curve is not writable,
+            # curve ATA is not targeted, and curve lamports/balances did not change.
+            if (token['curve'] in targets(ix) and
+                token['curve_ata'] not in targets(ix) and
+                token['curve'] not in writable and
+                not curve_balance_changed(tx, token['curve'])):
+                continue
             return [],('transition','unsupported_curve_account_reference')
     for path,(identity,kind,detail) in trades.items():
         if path not in swap_roles or not swap_roles[path] or moves[path]!=int(detail['token_raw']):
