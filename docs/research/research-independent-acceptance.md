@@ -40,41 +40,50 @@ An independent read-only audit of `work/token-research-suite/research/operationa
 - **Missingness and partial cases**: 2 launches remained partial due to on-chain barriers: Ordinal 1 (`fee_instruction` at age 88s) and Ordinal 2 (`unsupported_curve_account_reference` with mutating external reference at age 66s). All scopes reached terminal; no scopes were page-capped.
 - **Determination**: All registered Gate 2 operational acceptance criteria are **FULLY MET**. Gate 2 is formally **PASSED**.
 
-## Gate 3 research batch audit (batch-100-01)
+## Gate 3 research batch audit (batch-100-01) — Corrected Offline Edition
 
 An independent read-only audit of `work/token-research-suite/research/batch-100-01/pipeline.sqlite`, `discovery-01.sqlite`, `batch.json`, and `work/token-research-suite/knowledge.sqlite` verified:
-- **Ledger & budget compliance**:
-  - Consumed operations: exactly **1,092 operations** against authorized hard ceiling of 6,836 (16.0% utilization).
-  - Reserved credits: exactly **7,482 estimated credits** against authorized hard ceiling of 50,000 (15.0% utilization).
-  - Request health: exactly 0 errors and 0 failed RPC calls across all 1,092 operations (`ok: 1,092`).
+- **Ledger, operations & credit reconciliation**:
+  - Reserved operations: **6,836 operations** total (6,800 pipeline collection operations + 36 discovery reservation).
+  - Consumed RPC operations: exactly **1,092 operations** against pipeline ceiling of 6,800 (16.06% utilization).
+  - Consumed discovery operations: exactly **0 operations** (streaming WebSocket only; 0 of 36 reserve used).
+  - Local billing receipts: exactly **1,092 successful HTTP 200 responses** logged in `pipeline.sqlite`.
+  - Reserved/estimated credits: **7,482 estimated credits** consumed against authorized hard ceiling of 50,000 (14.96% utilization), calculated from published Helius API pricing rules (Helius JSON-RPC HTTP headers do not return provider billing meters).
   - Supervisor restarts: exactly 0 restarts utilized (out of 2 permitted); clean single-process execution.
   - Storage compliance: `pipeline.sqlite` size is 275.55 MB (ceiling 1.0 GB); `discovery-01.sqlite` size is 237.57 KB (ceiling 32 MB); `knowledge.sqlite` expanded by 45.22 MB from 10.66 MB to 53.79 MB (ceiling 100 MB growth; 20,027 records added).
 - **Population & cohort accounting**:
-  - Discovered candidates: exactly **182** candidates ingested from live websocket discovery.
-  - Eligibility checked: exactly **182** candidates evaluated in receipt order.
-  - Eligible candidates: exactly **110** candidates affirmatively verified with valid Pump `create_v2` on SOL quote (60.4% yield).
-  - Detailed-history attempted: exactly **100** assigned and attempted (Ordinals 1 to 100 among eligible; candidate ordinals 2 to 157 in receipt queue).
-  - Evaluated non-enrolled candidates: exactly **10** eligible candidates marked `unselected` due to `history_assignment_target_reached` (candidate ordinals 159, 162, 165, 167, 171, 174, 176, 179, 180, 181).
-  - Unsupported / non-eligible rejections: exactly **72** candidates rejected during verification (71 marked `unsupported` due to quote/program variants + 1 creation mismatch marked `partial` without assignment at Ordinal 66).
+  - Discovered frames: exactly **220** raw notifications in `discovery-01.sqlite`.
+  - Prefix candidates: exactly **182** candidates evaluated sequentially in receipt order.
+  - Eligibility checked: exactly **182** candidates evaluated against standard Pump `create_v2` on native SOL quote.
+  - Discovery rejections: exactly **72** candidates rejected (71 unsupported quote/variant + 1 creation mismatch marked partial at Candidate Ordinal 66).
+  - Eligible population: exactly **110** candidates verified (60.44% yield).
+  - Detailed-history attempted: exactly **100** assigned and attempted (Candidate Ordinals 2 to 157 in receipt queue, corresponding to Launch Ranks 1 to 100).
+  - Evaluated non-enrolled baseline: exactly **10** eligible candidates marked `unselected` due to `history_assignment_target_reached` (Candidate Ordinals 159, 162, 165, 167, 171, 174, 176, 179, 180, 181).
   - Zero replacement policy: **0 launches were dropped, replaced, or substituted**. Sequential receipt ordering was strictly preserved.
-- **Coverage verification**:
-  - **Behavior coverage**: exactly **75 launches** met behavior requirements at both checkpoints ($t=30\text{s}$ and $t=60\text{s}$). Exactly 75 at age 30, exactly 75 at age 60, identical set.
-  - **Outcome coverage**: exactly **78 launches** met marginal curve outcome requirements across all four horizons (+60s and +180s from age 30 and 60).
-  - **Overall complete launches**: exactly **72 launches** achieved both behavior and outcome coverage (`state = 'completed'`).
+- **Coverage verification & 72 vs 78 reconciliation**:
+  - **Behavior coverage**: exactly **75 launches** achieved complete behavior coverage across both opening 30-second observation windows ($[0, 30\text{s})$ and $[30\text{s}, 60\text{s})$).
+  - **Outcome coverage (code-evaluated)**: exactly **78 launches** have code-evaluated marginal-price outcomes across all four horizons (`outcomes_complete == True`).
+  - **Completed zero-barrier cohort**: exactly **72 launches** achieved full terminal coverage spanning all 3 scopes through age 246s with zero transition barriers, verified behavior, and verified outcomes (`state = 'completed'`).
   - **Partial launches**: exactly **28 launches** remained partial (`state = 'partial'`):
-    - 3 launches achieved complete behavior coverage but suffered late fee sweep barriers after $t=60\text{s}$ (Ordinals 69, 86, 157 at $t=79\text{s}, 217\text{s}, 86\text{s}$).
-    - 6 launches achieved complete outcome coverage across all 4 horizons but suffered opening barriers at $t \le 1\text{s}$ that prevented behavioral feature extraction (Ordinals 28, 109, 115, 139, 143, 146).
-    - 19 launches suffered early barriers that prevented both behavior and outcome coverage.
+    - **6 early-barrier launches with code outcomes** (Launch Ranks 16, 73, 74, 90, 91, 93): encountered transition barriers at $t \le 21\text{s}$ making opening behavior features unavailable, but post-barrier bonding curve reserves stabilized without page exhaustion, enabling code calculation of all four outcome horizons ($72 + 6 = 78$).
+    - **3 late-barrier launches with behavior coverage** (Launch Ranks 45, 53, 100): achieved complete behavior coverage through 60s, but suffered protocol fee sweeps (`fee_instruction`) at $t=79\text{s}, 217\text{s}, 86\text{s}$ that severed subsequent outcome evaluation.
+    - **19 double-missing launches**: suffered early barriers that prevented both behavior and outcome completion ($72 + 6 + 3 + 19 = 100$).
   - **Execution-supported**: confirmed **0** across all 100 attempted launches.
+- **Transaction & event deduplication audit**:
+  - Scope appearances in `research_transactions`: **15,475 total rows** (Scope `curve`: 4,257; Scope `curve_ata`: 4,212; Scope `mint`: 7,006).
+  - Distinct unique transaction signatures: exactly **6,998 unique signatures**.
+  - Exactly **4,212 signatures** appeared in all 3 scopes; 43 in 2 scopes; 2,743 in 1 scope.
+  - The pipeline indexes signatures into a deduplicated dictionary, verifies bitwise payload equivalence (`previous == tx`), and reconstructs reserve trajectories strictly over unique transactions sorted chronologically by `(slot, transactionIndex)`. Zero double-counting occurred.
 - **Transition barriers & Sealevel runtime verification**:
   - **Read-only curve reference bypass (`BAR-01`)**: exactly 18 unique transactions affirmatively proved non-writable external curve references with zero lamport change (`delta = 0`). All 18 were safely bypassed without halting reserve reconstruction.
   - **Mutating external references**: exactly 4 unique transactions targeting the curve PDA modified curve lamports (`delta > 0`) and were affirmatively flagged as `unsupported_curve_account_reference` barriers.
-  - **Page cap compliance (`PIPE-07`)**: exactly 6 scopes across 4 launches reached `page_cap = 8` (Ordinals 7, 18, 137 on scope `mint`; Ordinal 153 on scopes `curve`, `curve_ata`, `mint`). All halted cleanly without runaway requests.
-  - **Migration at $t=0$**: exactly 3 launches completed migration at birth (Ordinals 7, 18, 137).
-- **Missingness analysis & survival bias verification**:
-  - Missingness is decisively **not missing at random**: partial launches exhibit a ~245-fold higher transaction intensity (mean 6.94 tx/s vs 0.028 tx/s; Mann-Whitney $U = 30.0$, $p = 6.00 \times 10^{-14}$; Kolmogorov-Smirnov $D = 0.9504$, $p = 2.82 \times 10^{-17}$) and a ~1,850-fold higher capital velocity (mean 22.35 SOL/s vs 0.012 SOL/s; Mann-Whitney $p = 6.00 \times 10^{-14}$; Kolmogorov-Smirnov $D = 0.9286$, $p = 1.64 \times 10^{-16}$).
-  - Active tokens rapidly trigger fee sweeps, complex multi-program contract interactions, or migrations, while dormant tokens complete cleanly. Excluding partial launches introduces severe survivor selection bias.
-- **Determination**: All registered Gate 3 `batch-100-01` operational, budget, and accounting acceptance criteria are **FULLY MET**. Gate 3 first cohort is formally **ACCEPTED**.
+  - **Page cap compliance (`PIPE-07`)**: exactly 6 scopes across 4 launches reached `page_cap = 8` (Launch Ranks 4, 11, 89 on scope `mint`; Launch Rank 97 on scopes `curve`, `curve_ata`, `mint`). All halted cleanly without runaway requests.
+  - **Migration at $t=0$**: exactly 3 launches completed Raydium migration at creation (Launch Ranks 4, 11, 89).
+- **Missingness analysis & comparable window verification**:
+  - **Primary comparison on standardized window $[0, 30\text{s})$**: Among launches with un-truncated data through at least 30s ($N_A = 72$ completed vs $N_B = 3$ partials), partial launches exhibited significantly higher transaction activity than completed launches (mean 43.33 txs vs 2.79 txs; Mann-Whitney $U = 32.5$, $p = 0.0412$). Exactly 25 partial launches were excluded from this window because their first barrier occurred at $t < 30\text{s}$.
+  - **Secondary descriptive metrics**: Normalized activity rates over variable durations show partial launches had higher descriptive transaction rates (mean 6.94 tx/s vs 0.028 tx/s; Mann-Whitney $U = 30.0$, $p = 6.00 \times 10^{-14}$) and capital velocity (mean 22.35 SOL/s vs 0.012 SOL/s; Mann-Whitney $p = 6.00 \times 10^{-14}$). Normalization by duration provides descriptive summaries but does not render variable-length windows strictly equivalent.
+  - These empirical tests describe observed missingness patterns in this dataset rather than establishing a structural missing-data mechanism.
+- **Determination**: All registered Gate 3 `batch-100-01` operational, budget, deduplication, and accounting acceptance criteria are **FULLY MET AND AUDITED**. Gate 3 first cohort is formally **ACCEPTED**.
 
 The production evidence index (`work/token-research-suite/knowledge.sqlite`) was queried read-only. It holds **23,352 rows across five archived cohorts and 580 distinct token mints** (including 20,027 rows and 220 mints from `batch-100-01`, 1,914 rows from `finalized-checkout-01`, 881 rows from `operational-checkout-02`, 500 rows from `pilot-100-frozen`, and 30 rows from `integrated-prospective-20261105-01`). All archived audit views rendered. The frozen pilot retained 95 complete and five partial cases, with 78 numerical price outcomes at age 120 + 60 and 74 at age 120 + 180. The earlier integrated run audit reproduced the frozen hashes, phase ledger, receipt ordering and the fact that all six scheduled checkpoints followed stream closure.
 

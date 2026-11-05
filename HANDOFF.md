@@ -30,12 +30,12 @@ Gate 2 live operational checkout was formally **PASSED** following the execution
 
 Gate 3 (Research Population Established) is **IN PROGRESS (100 / 1,000 attempts completed)**:
 - **First 100-Attempt Batch (`batch-100-01`)**: Authorized, registered under commit `4983654`, and executed under supervision within registered hard ceilings:
-  - Consumed **7,482 estimated credits** (ceiling 50,000) and **1,092 operations** (ceiling 6,836) across 1 discovery segment (20 min capture). 0 errors, 0 supervisor restarts.
-  - Population accounting: 182 candidates discovered/evaluated, 110 eligible (60.44% yield), 72 discovery rejections, 100 attempted (Ordinals 1 to 100), 10 unselected baseline.
-  - Zero replacement: 0 launches dropped, omitted, or substituted.
-  - Coverage verified: **75 behavior-covered**, **72 outcome-covered with zero barriers** (78 evaluated), **72 complete**, **28 partial**, **0 execution-supported**.
-  - Non-random missingness demonstrated: partial launches exhibit ~245-fold higher transaction intensity ($p = 6.00 \times 10^{-14}$) and ~1,850-fold higher capital velocity ($p = 6.00 \times 10^{-14}$), confirming that filtering partial launches induces severe survivor bias.
-  - Complete descriptive analysis published in [`docs/research/batch-100-01-descriptive-report.md`](docs/research/batch-100-01-descriptive-report.md).
+  - Operations & Credits: 1,092 RPC operations consumed (verified local HTTP 200 receipts against 6,800 pipeline ceiling; 0 of 36 discovery reserve used; 6,836 total operations reserved), 7,482 estimated credits consumed (ceiling 50,000; Helius API headers do not report billing meters). Single discovery segment capture (~17.35 min). 0 errors, 0 supervisor restarts.
+  - Population Accounting: 220 raw discovery frames, 182 prefix candidates evaluated sequentially, 110 verified eligible (60.44% yield), 72 discovery rejections, exactly 100 attempted launches (Candidate Ordinals 2 to 157; Launch Ranks 1 to 100), 10 unselected eligible baseline candidates (Candidate Ordinals 159 to 181). Zero replacements or substitutions.
+  - Verified Coverage & 72 vs 78 Reconciliation: **75 behavior-covered**, **78 code-evaluated outcomes**, **72 completed zero-barrier launches**, **28 partial launches**, **0 execution-supported**. Exactly 72 launches have both zero barriers and verified outcomes across all four horizons. 6 partial launches (Launch Ranks 16, 73, 74, 90, 91, 93) suffered opening barriers ($t \le 21\text{s}$) making opening behavior unavailable, but curve stabilization permitted numerical price change evaluation across all 4 outcomes ($72 + 6 = 78$). 3 partial launches (Launch Ranks 45, 53, 100) had behavior complete but lost outcomes due to late fee sweeps ($t=79\text{s}, 217\text{s}, 86\text{s}$). 19 launches had double missingness ($72 + 6 + 3 + 19 = 100$).
+  - Transaction Deduplication: 15,475 scope appearances across `curve` (4,257), `curve_ata` (4,212), and `mint` (7,006) deduplicated into exactly **6,998 unique signatures** (4,212 appeared in all 3 scopes). Verified bitwise payload equivalence and sorted chronological replay.
+  - Missingness Analysis: Primary comparison on standardized window $[0, 30\text{s})$ shows partial launches with data through 30s ($N_B=3$) had significantly higher transaction counts than completed launches ($N_A=72$, Mann-Whitney $U = 32.5, p = 0.0412$), with 25 partial launches excluded due to barriers at $t < 30\text{s}$. Secondary variable-duration rates show descriptive ratios of 245× for transaction rates ($p = 6.00 \times 10^{-14}$) and 1,856× for capital velocity ($p = 6.00 \times 10^{-14}$). These tests describe observed missingness patterns rather than proving a structural missing-data mechanism.
+  - Complete descriptive analysis and comprehensive 100-contract coverage table published in [`docs/research/batch-100-01-descriptive-report.md`](docs/research/batch-100-01-descriptive-report.md).
 
 Gate 4 remains open: prospective indicator evaluation on untouched decision-time evidence. Full holder distributions, wallet relationship analysis, social enrichment, and execution net returns remain separate and unmodeled.
 
@@ -91,23 +91,32 @@ Gate 2 live operational checkout is formally **PASSED**:
 
 ## Next action
 
-Gate 3 initial cohort (`batch-100-01`) is **COMPLETED, ACCEPTED, AND DESCRIPTIVELY REPORTED**:
-- **Execution Actuals**: 1 discovery segment (1,200s), 182 candidates evaluated, 110 eligible (60.44% yield), 72 discovery rejections, exactly 100 attempted launches (Ordinals 1 to 100), 10 unselected baseline candidates.
-- **Consumption vs Ceiling**: 7,482 credits consumed (14.96% of 50,000 ceiling), 1,092 operations consumed (15.97% of 6,836 ceiling), 0 errors, 0 restarts, 275.5 MB pipeline database (ceiling 1.0 GB).
-- **Verified Coverage**: 75 behavior-covered, 72 outcome-covered with zero barriers (78 evaluated), 72 complete, 28 partial, 0 execution-supported. Zero replacements.
-- **Descriptive Report Findings**: Over half of launches (54.67%) have zero post-creation trades. Sustained buying persistence was rare (6.67%) and exhibited severe negative post-checkpoint price drops (-11.58% at +60s, -15.53% at +180s) due to sniper/flipper extraction (up to 8.96 SOL dumped per launch).
-- **Survival Bias Proof**: Partial cases had ~245-fold higher transaction rates ($p = 6.00 \times 10^{-14}$) and ~1,850-fold higher capital rates ($p = 6.00 \times 10^{-14}$). Capped or barrier launches represent active liquid tokens, proving that filtering partial cases severely biases cohorts toward abandoned tokens.
+Gate 3 initial cohort (`batch-100-01`) is **COMPLETED, INDEPENDENTLY AUDITED, AND DESCRIPTIVELY REPORTED (CORRECTED OFFLINE EDITION)**:
+- **Execution Actuals**: 1 discovery segment (~17.35 min capture), 182 prefix candidates evaluated sequentially, 110 eligible (60.44% yield), 72 discovery rejections, exactly 100 attempted launches (Candidate Ordinals 2 to 157; Launch Ranks 1 to 100), 10 unselected eligible baseline candidates (Candidate Ordinals 159 to 181). Zero replacements or substitutions.
+- **Consumption vs Ceiling**: 7,482 estimated credits consumed (14.96% of 50,000 ceiling), 1,092 RPC operations consumed (16.06% of 6,800 pipeline ceiling; 0 of 36 discovery reserve used; 1,092 locally verified HTTP 200 receipts), 0 errors, 0 restarts, 275.5 MB pipeline database (ceiling 1.0 GB).
+- **Verified Coverage & 72 vs 78 Reconciliation**: 75 behavior-covered, 78 code-evaluated outcomes (valid numerical price changes across all 4 horizons), 72 completed zero-barrier launches, 28 partial launches, 0 execution-supported. The 6 partial launches with code outcomes (Launch Ranks 16, 73, 74, 90, 91, 93) suffered opening barriers ($t \le 21\text{s}$) that made opening behavior unavailable, but post-barrier curve reserves stabilized without page exhaustion, enabling calculation of all 4 outcome horizons ($72 + 6 = 78$). 3 partial launches had behavior complete but suffered late fee sweeps ($t=79\text{s}, 217\text{s}, 86\text{s}$). 19 launches had double missingness ($72 + 6 + 3 + 19 = 100$).
+- **Descriptive Report Findings**: Over half of launches (54.67%, 41 of 75 behavior-covered; or 41.0%, 41 of 100 attempted) have zero post-creation trades. Sustained buying persistence was rare (6.67%, 5 of 75 launches) and exhibited severe negative post-checkpoint price drops (-11.58% at +60s, -15.53% at +180s from age 60s) accompanied by prior buyer selling (up to 8.96 SOL gross selling proceeds extracted per launch; 34.759 SOL gross proceeds extracted across the cohort).
+- **Missingness Analysis**: Primary comparison on standardized window $[0, 30\text{s})$ shows partial launches with un-truncated data through 30s ($N_B=3$) had significantly higher transaction counts than completed launches ($N_A=72$, Mann-Whitney $U = 32.5, p = 0.0412$), with 25 partial launches excluded due to barriers at $t < 30\text{s}$. Secondary variable-duration rates show descriptive ratios of 245× for transaction rates ($p = 6.00 \times 10^{-14}$) and 1,856× for capital velocity ($p = 6.00 \times 10^{-14}$). These tests describe observed missingness patterns rather than proving a structural missing-data mechanism.
 
-The next action is to prepare and calibrate the **remaining 900 detailed-history attempts of Gate 3**:
-- **Sizing & Batched Architecture**:
-  - Based on empirical actuals from `batch-100-01` (~7,482 credits / ~1,092 ops per 100 attempts), 100-attempt cohorts consistently cost ~7,500–10,000 credits.
-  - Sizing for the remaining 900 attempts should proceed in **9 discrete, independently audited batches of 100 attempts each** (`batch-100-02` through `batch-100-10`).
-  - Recommended allocation per 100-attempt batch: **15,000 estimated Helius credits / 2,000 operations** (or up to 25,000 credits / 3,500 ops conservative headroom), 500 MB storage, 2.5-hour deadline.
-  - Total remaining Gate 3 projection across 900 attempts: ~70,000–90,000 credits / ~10,000–13,500 operations.
-- **Execution-Model Coordination**:
-  - Continue developing the evidence-gated execution model on isolated branch `research/execution-model`.
-  - Maintain frozen collection and outcome definitions across all Gate 3 batches.
-- **Authorization Boundary**: No second batch or provider spending may be initiated without explicit user authorization and predefined ceilings. No live trading, token creation, or wallet funding.
+### Proposed Next Bounded Live Step: Batch `batch-100-02`
+
+We propose the registration of the second 100-attempt cohort, **`batch-100-02`**:
+- **Coverage Improvements Assessment**: Keep the collection and decoding pipeline frozen. The 24 transition barriers observed in `batch-100-01` (`unsupported_curve_account_reference` and `fee_instruction`) were legitimate non-standard mutating operations; fail-closed barriers properly preserved constant-product mathematical validity. The 8-page scope cap captured 96 of 100 launches. Expanding page cap or softening fee sweep barriers would risk contaminating curve estimates.
+- **Temporal Diversification**: `batch-100-01` was captured during a single 17.35-minute continuous window (2026-11-05 13:39 to 13:57 UTC). `batch-100-02` should be scheduled during a distinctly different market window (e.g., evening UTC or US market hours) to evaluate whether inactivity rates and barrier frequencies generalize across varying network load conditions.
+- **Hard Resource Ceilings**:
+  - **Estimated Helius Credits**: **18,000 credits** (2.4× the 7,482 credits consumed in batch 1; hard stop)
+  - **Counted RPC Operations**: **2,500 operations** (2.3× the 1,092 ops consumed in batch 1; hard stop)
+  - **Discovery Reservation**: **36 operations** (unchanged reserve)
+  - **Discovery Segments**: Up to 6 segments (1,200s each)
+  - **Candidate Evaluation Cap**: Up to 200 candidates
+  - **Detailed-History Attempt Target**: **Up to 100 attempts**
+  - **Page Cap per Scope**: 8 pages (frozen)
+  - **Pipeline Database Ceiling**: 600 MB (2.2× the 275.5 MB consumed in batch 1)
+  - **Execution Time Limit**: 2.5 hours (9,000s)
+- **Explicit Shortfall Stipulation**:
+  These resource ceilings are strict hard bounds, not commitments to achieve exactly 100 attempts. If candidate intake is lower than anticipated, if market activity generates unusually deep pagination, or if the time limit is reached, **the pipeline will halt cleanly and report the shortfall without automatic extension or difficult-case replacement**.
+- **Execution-Model Boundary**: Continue developing the execution model on isolated branch `research/execution-model`. No execution-model changes mixed into Gate 3 collection.
+- **Authorization Boundary**: No live spending or collection is initiated without explicit user authorization of these hard ceilings. Zero trades, funding, or token creation.
 
 ## Main modules
 
