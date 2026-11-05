@@ -53,17 +53,20 @@ The target of Gate 3 remains **1,000 detailed research attempts with verified co
 
 ---
 
-## 3. Calibrated 1,000-Launch Scale Projections
+## 3. Preliminary 1,000-Launch Scale Sensitivity Estimates (Conditioned on Six Attempts)
+
+> [!WARNING]
+> These projections are preliminary sensitivity estimates conditioned on only six detailed-history attempts, **not established ceilings or true long-run cost distributions**. Do not treat six attempts as an established empirical distribution. True scale costs depend on the live proportion of high-volume launches, unmodeled network backoff, and candidate eligibility rates.
 
 ### Why the 88,000–100,000 Credit Projection is Inadequate
-The optimistic projection of ~88,000–100,000 credits in `HANDOFF.md` assumed:
+The optimistic projection of ~88,000–100,000 credits in earlier summaries assumed:
 - An average of ~8 RPC pages per launch ($\approx 80$ credits) + 2 watermark credits $\approx 82$ credits.
 - A fixed 4-page cap per scope.
 
 This projection suffers from a critical defect:
-In checkout-01, **33.3% of launches (2 out of 6) were active curves that exhausted the 4-page cap**. Under a 4-page cap, those active launches were truncated at $t \approx 171\text{s}$ and $t \approx 209\text{s}$, preventing outcome coverage. If active launches are allowed to paginate to completion (requiring 5 to 10 pages per scope, i.e., 15 to 30 pages total = 150 to 300 credits per active launch), credit consumption rises significantly.
+In checkout-01, **33.3% of launches (2 out of 6) were active curves that exhausted the 4-page cap**. Under a 4-page cap, those active launches were truncated at $t \approx 171\text{s}$ and $t \approx 209\text{s}$, preventing outcome coverage. If active launches are allowed to paginate with increased capacity (requiring 5 to 10 pages per scope, i.e., 15 to 30 pages total = 150 to 300 credits per active launch), credit consumption rises significantly.
 
-### Conservative Bounded Sensitivity Table (1,000 Detailed-History Attempts)
+### Bounded Sensitivity Table (1,000 Detailed-History Attempts)
 Assumptions:
 - 1,500 candidate verifications to yield 1,000 eligible attempts (1,500 credits / 1,500 ops).
 - Quiet launches: 2 pages per scope $\times 3$ scopes = 6 pages = 60 credits + 2 watermark credits = 62 credits / 8 ops.
