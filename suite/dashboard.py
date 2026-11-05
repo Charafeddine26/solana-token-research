@@ -459,12 +459,15 @@ class Handler(BaseHTTPRequestHandler):
             batch = None
             if self.fixture is None:
                 from .operator_status import snapshot
-                selected = query.get('batch')
-                rows = [row for row in snapshot()['rows'] if row['reason'] in ('target_drained', 'candidate_cap_drained')]
-                if selected:
+                selected = query.get('batch') or query.get('view')
+                if selected == 'cumulative':
+                    batch = 'cumulative'
+                elif selected:
                     batch = next((row for row in snapshot()['rows'] if row['batch'] == selected), None)
-                elif rows:
-                    batch = rows[0]
+                else:
+                    rows = [row for row in snapshot()['rows'] if row['reason'] in ('target_drained', 'candidate_cap_drained')]
+                    if rows:
+                        batch = rows[0]
             return view(query, batch),'text/html'
         if path and path[0] == 'reports':
             if self.fixture is not None or len(path) != 2:
@@ -474,6 +477,8 @@ class Handler(BaseHTTPRequestHandler):
                 'batch-100-01-reconciliation': 'batch-100-01-operator-reconciliation.md',
                 'batch-100-02': 'batch-100-02-descriptive-report.md',
                 'batch-100-02-reconciliation': 'batch-100-02-operator-reconciliation.md',
+                'cross-batch-validation': 'research-cross-batch-validation.md',
+                'batch-100-03-proposal': 'research-batch-100-03-proposal.md',
             }
             if path[1] in mapping:
                 return (ROOT/'docs'/'research'/mapping[path[1]]).read_text(),'text/plain'

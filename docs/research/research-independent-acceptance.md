@@ -128,6 +128,27 @@ An independent read-only audit of `work/token-research-suite/research/batch-100-
   - Demonstrates that transition barriers and page exhaustion heavily select for high-activity launches ($p < 0.01$).
 - **Determination**: All registered Gate 3 `batch-100-02` operational, budget, deduplication, and accounting acceptance criteria are **FULLY MET AND AUDITED**. Gate 3 second cohort is formally **ACCEPTED**.
 
+## Gate 3 offline cross-batch validation and cumulative dashboard audit
+
+An independent read-only audit of cross-batch evidence across `work/token-research-suite/research/batch-100-01/pipeline.sqlite` and `batch-100-02/pipeline.sqlite` verified:
+- **Comparable cohort filtering**:
+  - Exactly **96 launches** possess complete zero-barrier terminal history across all 3 scopes through age 246s, verified behavioral features at age 30s and 60s, and valid numerical marginal-price changes across all four horizons ($N_1 = 72$ from `batch-100-01`; $N_2 = 24$ from `batch-100-02`).
+  - Exactly **23 early-barrier outcomes-only launches** (6 in Batch 1; 17 in Batch 2) are strictly excluded from feature-versus-outcome tests due to unmeasured opening behavior, while being retained in population and missingness reporting.
+- **Directional conflict & pooling prohibition**:
+  - Persistent flow ($N_1 = 4, N_2 = 5$ in comparable cohort) produced opposing outcome directions across temporal windows:
+    - Age 60s +60s Horizon: Batch 1 mean was **-1,157.69 bps** (median -598.22 bps, SD 1,700.79 bps); Batch 2 mean was **+2,423.65 bps** (median +2,454.82 bps, SD 3,553.33 bps).
+    - Age 30s +180s Horizon: Batch 1 mean was **-1,016.86 bps**; Batch 2 mean was **+2,334.59 bps**.
+    - Age 60s +180s Horizon: both cohorts decayed to negative mean returns (**-1,552.55 bps** in Batch 1; **-435.66 bps** in Batch 2).
+  - Because effect directions conflict across cohorts, pooling into a single claimed predictive model is invalid.
+- **Pattern stability assessment**:
+  - None of the five preregistered features (participation, persistent flow, concentration, prior-buyer selling, creator activity) maintained a consistent directional effect across both batches.
+  - The formal determination **\"No stable candidate pattern is established\"** is verified against saved evidence.
+- **Cumulative dashboard verification**:
+  - The cumulative results endpoint (`/results?batch=cumulative`) and report endpoints (`/reports/cross-batch-validation`, `/reports/batch-100-03-proposal`) render cleanly.
+  - The dashboard presents Batch 1, Batch 2, and the combined comparable cohort ($N = 96$) separately, displays the directional conflict callout, provides interactive batch and pattern filtering, and strictly omits live buying scores or automated execution rules.
+- **Batch 3 proposal compliance**:
+  - [`docs/research/research-batch-100-03-proposal.md`](batch-100-03-proposal.md) pre-registers structural hypotheses without predictive buy rules, explicitly specifies that 250 candidates may yield fewer than 100 eligible attempts, enforces zero replacement for partial cases, and derives hard resource ceilings (22,000 credits, 3,000 ops, 700 MB db, 3.0 hr limit) with zero authorized provider spending.
+
 The production evidence index (`work/token-research-suite/knowledge.sqlite`) was queried read-only. It holds **52,479 rows across six archived cohorts and 916 distinct token mints** (including 29,127 rows and 338 mints from `batch-100-02`, 20,027 rows and 220 mints from `batch-100-01`, 1,914 rows from `finalized-checkout-01`, 881 rows from `operational-checkout-02`, 500 rows from `pilot-100-frozen`, and 30 rows from `integrated-prospective-20261105-01`). All archived audit views rendered. The frozen pilot retained 95 complete and five partial cases, with 78 numerical price outcomes at age 120 + 60 and 74 at age 120 + 180. The earlier integrated run audit reproduced the frozen hashes, phase ledger, receipt ordering and the fact that all six scheduled checkpoints followed stream closure.
 
 Independent tests live in `tests/test_research_independent_audit.py`, `tests/test_research_independent_discovery.py`, `tests/test_research_independent_pipeline.py`, `tests/test_research_pagination.py` and `tests/test_decode.py` (92 tests total across suite). From the suite directory, run the installed interpreter with `-m unittest discover -s tests -v`. The optional archived-byte replay is `work/research_independent_saved_history.py` in this chat workspace and uses the suite on `PYTHONPATH`.

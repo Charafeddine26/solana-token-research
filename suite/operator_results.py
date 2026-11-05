@@ -108,7 +108,169 @@ def launches(report, features, query):
                         rows, 'No launches match these filters.')
 
 
+def load_comparable_launches():
+    from . import research_run
+    import sqlite3
+    launches = []
+    for bname in ('batch-100-01', 'batch-100-02'):
+        db_path = research_run.batch_path(bname, root=research_run.ROOT) / 'pipeline.sqlite'
+        if not db_path.is_file():
+            continue
+        try:
+            con = sqlite3.connect(db_path)
+            cur = con.cursor()
+            cur.execute('''
+                SELECT j.ordinal, j.mint, json_extract(j.identity, '$.name') name, j.state,
+                       json_extract(j.result, '$.coverage.behavior_complete') behavior,
+                       json_extract(j.result, '$.coverage.outcomes_complete') outcomes,
+                       j.result
+                FROM research_jobs j
+                WHERE j.history_attempted = 1
+                ORDER BY j.ordinal
+            ''')
+            for ord_num, mint, name, state, b_comp, o_comp, res_text in cur.fetchall():
+                if state == 'completed' and b_comp and o_comp:
+                    res = json.loads(res_text)
+                    feats = res.get('features', [])
+                    if len(feats) > 1 and feats[1].get('features'):
+                        b0 = feats[1]['features']['bins'][0]
+                        b1 = feats[1]['features']['bins'][1]
+                        tot = feats[1]['features']['total']
+                        outs = {f"{o['age']}+{o['horizon']}": o for o in res.get('outcomes', [])}
+                        launches.append({
+                            'batch': bname,
+                            'ordinal': ord_num,
+                            'mint': mint,
+                            'name': name or f"{mint[:4]}...{mint[-4:]}",
+                            'trades': tot.get('buys', 0) + tot.get('sells', 0),
+                            'persistent': (b0.get('net_lamports', 0) > 0 and b1.get('net_lamports', 0) > 0),
+                            'pbs': (tot.get('repeat', {}).get('prior_buyer_sell', {}).get('instructions', 0) > 0 or tot.get('sell_lamports', 0) > 0),
+                            'ch60': outs.get('60+60', {}).get('change_bps'),
+                            'ch180': outs.get('60+180', {}).get('change_bps'),
+                        })
+            con.close()
+        except (sqlite3.Error, OSError, ValueError):
+            continue
+    return launches
+
+
+def cumulative_view(query):
+    body = ('<div class="eyebrow">Cumulative research evidence</div>'
+            '<h1>Research results · Cumulative & Cross-Batch Comparison</h1>'
+            '<p class="lede">Cross-batch evaluation across saved finalized transaction histories. '
+            'Feature-versus-outcome evaluations are restricted exclusively to comparable zero-barrier launches (N = 96).</p>'
+            '<p><a href="#summary-table">Cross-batch accounting</a> · '
+            '<a href="#feature-outcomes">Feature versus outcome evaluation</a> · '
+            '<a href="#comparable-launches">Browse comparable-complete launches</a> · '
+            '<a href="/reports/cross-batch-validation">Read cross-batch report</a> · '
+            '<a href="/reports/batch-100-03-proposal">Read batch-100-03 proposal</a></p>')
+
+    from .operator_status import snapshot
+    completed_batches = [r['batch'] for r in snapshot()['rows'] if r['reason'] in ('target_drained', 'candidate_cap_drained')]
+    body += '<p class="actions">Switch view: ' + ' · '.join(
+        f'<a href="/results?batch={e(b)}">{e(b)}</a>' for b in completed_batches
+    ) + ' · <strong>Cumulative & Comparable</strong> · <a href="/results?cohort=pilot">Frozen pilot</a></p>'
+
+    summary_headers = ['Population & Accounting Metric', 'batch-100-01 (13:39 UTC)', 'batch-100-02 (14:30 UTC)', 'Combined / Comparable']
+    summary_rows = [
+        ('Candidates evaluated', '182', '200 (candidate cap reached)', '382 candidates'),
+        ('Discovery rejections', '72 (39.56%)', '114 (57.00%)', '186 rejections (48.69%)'),
+        ('Eligible launches', '110 (60.44%)', '86 (43.00%)', '196 eligible (51.31%)'),
+        ('Detailed-history attempted', '100', '86 (intake drained cleanly)', '186 attempts'),
+        ('Completed zero-barrier (both)', '72 (72.00%)', '24 (27.91%)', '96 comparable (51.61%)'),
+        ('Partial histories preserved', '28 (28.00%)', '62 (72.09%)', '90 partials preserved'),
+        ('Behavior-covered (t >= 60s)', '75 (75.00%)', '28 (32.56%)', '103 behavior launches'),
+        ('Outcomes-covered (all 4 horizons)', '78 (78.00%)', '41 (47.67%)', '119 outcome launches'),
+        ('Comparable zero-barrier cohort', '72 launches', '24 launches', '96 launches (100% complete)'),
+        ('Early-barrier outcomes-only', '6 (Ranks 16, 73, 74, ...)', '17 (Ranks 9, 17, 21, ...)', '23 launches (excluded from feature tests)'),
+        ('Zero-trade inactivity rate', '54.67% (41 of 75)', '0.00% (0 of 28)', '39.81% (41 of 103)'),
+        ('Persistent flow count (N_pers)', '4 (5.56% of comparable)', '5 (20.83% of comparable)', '9 (9.38% of comparable)'),
+        ('Prior-buyer selling prevalence', '22 (30.56% of comparable)', '14 (58.33% of comparable)', '36 (37.50% of comparable)'),
+        ('Prior-buyer selling proceeds', '25.54 SOL (0.355 SOL/launch)', '12.18 SOL (0.507 SOL/launch)', '37.72 SOL (0.393 SOL/launch)'),
+        ('Estimated provider credits', '7,482 / 50,000 (14.96%)', '8,134 / 18,000 (45.19%)', '15,616 credits consumed'),
+        ('Counted operations', '1,092 / 6,800 (16.06%)', '1,150 / 2,464 (46.67%)', '2,242 ops (0 errors, 0 restarts)'),
+    ]
+    body += '<h2 id="summary-table">Cross-batch population and accounting comparison</h2>'
+    body += table(summary_headers, summary_rows, 'No summary data available.')
+
+    body += ('<h2 id="feature-outcomes">Feature versus outcome evaluation: directional conflict</h2>'
+             '<p class="notice"><strong>No Stable Predictive Pattern / Live Buying Score Disabled:</strong> In Batch 1, '
+             'persistent flow yielded an average price drop of <strong>-1,157.69 bps</strong> at age 60s +60s. '
+             'In Batch 2, persistent flow yielded an average price gain of <strong>+2,423.65 bps</strong>. '
+             'By +180s, both batches collapsed (-1,552.55 bps in Batch 1; -435.66 bps in Batch 2). '
+             'Because effect directions conflict across cohorts, batches must not be pooled into a single claimed signal. '
+             'No live buying score or automated rule is enabled.</p>')
+
+    outcome_headers = ['Horizon / Metric', 'Batch 1 Persistent (N=4)', 'Batch 1 Baseline (N=68)', 'Batch 2 Persistent (N=5)', 'Batch 2 Baseline (N=19)', 'Directional Stability']
+    outcome_rows = [
+        ('Age 30s +60s Horizon', '+690.43 bps (+760.57 med)', '-13.68 bps (0.00 med)', '+4,241.70 bps (+3,041.09 med)', '-119.96 bps (0.00 med)', 'Both positive at +60s'),
+        ('Age 30s +180s Horizon', '-1,016.86 bps (-174.53 med)', '-25.02 bps (0.00 med)', '+2,334.59 bps (+41.34 med)', '-182.83 bps (0.00 med)', 'Directional conflict (- vs +)'),
+        ('Age 60s +60s Horizon', '-1,157.69 bps (-598.22 med)', '-76.42 bps (0.00 med)', '+2,423.65 bps (+2,454.82 med)', '-22.64 bps (0.00 med)', 'Directional conflict (- vs +)'),
+        ('Age 60s +180s Horizon', '-1,552.55 bps (-594.52 med)', '-20.02 bps (0.00 med)', '-435.66 bps (-112.73 med)', '-94.89 bps (0.00 med)', 'Both negative at +180s'),
+    ]
+    body += table(outcome_headers, outcome_rows, 'No outcome comparisons available.')
+
+    launches = load_comparable_launches()
+    q = query.get('q', '').strip()[:100]
+    batch_filter = query.get('batch_filter', 'all')
+    pattern = query.get('pattern', 'all')
+
+    filtered = launches
+    if q:
+        filtered = [l for l in filtered if q.casefold() in f"{l['name']} {l['mint']}".casefold()]
+    if batch_filter in ('batch-100-01', 'batch-100-02'):
+        filtered = [l for l in filtered if l['batch'] == batch_filter]
+    if pattern == 'persistent':
+        filtered = [l for l in filtered if l['persistent']]
+    elif pattern == 'non_persistent':
+        filtered = [l for l in filtered if not l['persistent']]
+    elif pattern == 'pbs':
+        filtered = [l for l in filtered if l['pbs']]
+
+    body += '<h2 id="comparable-launches">Browse comparable-complete launches (N = 96)</h2>'
+    body += f'<p>Showing {len(filtered)} of {len(launches)} launches with full zero-barrier behavior and outcomes.</p>'
+
+    b_all = ' selected' if batch_filter == 'all' else ''
+    b_b1 = ' selected' if batch_filter == 'batch-100-01' else ''
+    b_b2 = ' selected' if batch_filter == 'batch-100-02' else ''
+    p_all = ' selected' if pattern == 'all' else ''
+    p_pers = ' selected' if pattern == 'persistent' else ''
+    p_nonpers = ' selected' if pattern == 'non_persistent' else ''
+    p_pbs = ' selected' if pattern == 'pbs' else ''
+
+    body += (f'<form class="controls" method="get" action="/results">'
+             f'<input type="hidden" name="batch" value="cumulative">'
+             f'<label>Search: <input type="text" name="q" value="{e(q)}" placeholder="Search name or mint"></label> '
+             f'<label>Batch: <select name="batch_filter">'
+             f'<option value="all"{b_all}>All batches</option>'
+             f'<option value="batch-100-01"{b_b1}>batch-100-01 (N=72)</option>'
+             f'<option value="batch-100-02"{b_b2}>batch-100-02 (N=24)</option>'
+             f'</select></label> '
+             f'<label>Pattern: <select name="pattern">'
+             f'<option value="all"{p_all}>All patterns</option>'
+             f'<option value="persistent"{p_pers}>Persistent flow only (N=9)</option>'
+             f'<option value="non_persistent"{p_nonpers}>Non-persistent baseline (N=87)</option>'
+             f'<option value="pbs"{p_pbs}>With prior-buyer selling (N=36)</option>'
+             f'</select></label> '
+             f'<button type="submit">Filter</button> '
+             f'<a href="/results?batch=cumulative">Clear</a></form>')
+
+    launch_rows = []
+    for l in filtered:
+        coin = f'<a href="/contract-audit?mint={e(l["mint"])}">{e(l["name"])}</a><br><code>{e(l["mint"][:4])}...{e(l["mint"][-4:])}</code>'
+        pers_badge = '<strong>Yes</strong>' if l['persistent'] else 'No'
+        pbs_badge = 'Yes' if l['pbs'] else 'No'
+        launch_rows.append((coin, e(l['batch']), str(l['trades']), pers_badge, pbs_badge, change(l['ch60']), change(l['ch180'])))
+
+    launch_headers = ['Coin', 'Batch', 'Trades (0..60s)', 'Persistent inflow', 'Prior-buyer sell', '+60 s price change', '+180 s price change']
+    body += table(launch_headers, launch_rows, 'No comparable launches match these filters.')
+
+    return page('Research results · Cumulative & Comparable', body, current='/results')
+
+
 def view(query, batch=None):
+    if batch == 'cumulative' or query.get('batch') == 'cumulative' or query.get('view') == 'cumulative':
+        return cumulative_view(query)
     if batch is not None and query.get('cohort') != 'pilot':
         from .operator_dashboard import batch_launches, number, opening_activity, population, saved_count
         name = batch['batch']
@@ -124,7 +286,7 @@ def view(query, batch=None):
             body += '<p class="actions">Switch batch: ' + ' · '.join(
                 f'<a href="/results?batch={e(b)}"><strong>{e(b)}</strong></a>' if b == name else f'<a href="/results?batch={e(b)}">{e(b)}</a>'
                 for b in completed_batches
-            ) + '</p>'
+            ) + ' · <a href="/results?batch=cumulative">Cumulative & Comparable</a></p>'
         body += population(batch) + opening_activity(batch)
         both = saved_count(batch, 'both_covered')
         outcomes_only = saved_count(batch, 'outcome_covered') - both

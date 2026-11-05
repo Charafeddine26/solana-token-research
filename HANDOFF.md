@@ -9,6 +9,8 @@ Build a large evidence-backed Solana launch knowledge base, study favorable purc
 - [Acceptance matrix](docs/research/research-acceptance-matrix.md)
 - [Independent offline acceptance](docs/research/research-independent-acceptance.md)
 - [Defects and resolutions](docs/research/research-defect-log.md)
+- [Gate 3 cross-batch validation report](docs/research/research-cross-batch-validation.md)
+- [Gate 3 batch-100-03 pre-registration proposal](docs/research/research-batch-100-03-proposal.md)
 - [Gate 3 batch-100-02 descriptive report](docs/research/batch-100-02-descriptive-report.md)
 - [Gate 3 batch-100-02 operator reconciliation](docs/research/batch-100-02-operator-reconciliation.md)
 - [Gate 3 batch-100-01 descriptive report](docs/research/batch-100-01-descriptive-report.md)
@@ -116,12 +118,22 @@ Gate 3 second cohort (`batch-100-02`) is **COMPLETED, INDEPENDENTLY AUDITED, AND
 - **Missingness Analysis**: Primary comparison on standardized window $[0, 30\text{s})$ shows partial launches with un-truncated data through 30s ($N_B=4$) had significantly higher transaction counts than completed launches ($N_A=24$, Mann-Whitney $U = 7.5, z = -2.66, p = 0.0078$).
 - Both batches are accessible side-by-side in the operator results dashboard via batch switching. Complete reconciliation note published in [`docs/research/batch-100-02-operator-reconciliation.md`](docs/research/batch-100-02-operator-reconciliation.md).
 
+### Offline Cross-Batch Validation & Cumulative Results View
+
+An offline cross-batch validation comparing Batch 1 ($N=72$ comparable) and Batch 2 ($N=24$ comparable) is complete:
+- **Directional Conflict**: At age 60s +60s, persistent flow yielded **-1,157.69 bps** in Batch 1 vs **+2,423.65 bps** in Batch 2. Both decayed to negative returns by +180s (-1,552.55 bps in Batch 1; -435.66 bps in Batch 2).
+- **No Stable Candidate Pattern**: Across all 5 preregistered features (participation, persistent flow, concentration, prior-buyer selling, creator activity), no feature demonstrated consistent directional stability. The formal finding is: **no stable candidate pattern is established**.
+- **Pooling & Score Prohibition**: Pooling the cohorts into a single claimed signal is rejected due to directional conflict. Deriving or displaying a live buying score is prohibited.
+- **Cumulative Dashboard View**: Accessible at `/results?batch=cumulative` (or `/results?view=cumulative`), displaying Batch 1, Batch 2, and comparable-complete launches ($N=96$) separately, with directional conflict callouts and interactive filtering.
+- Full cross-batch report published in [`docs/research/research-cross-batch-validation.md`](docs/research/research-cross-batch-validation.md).
+
 ### Proposed Next Bounded Live Step: Batch `batch-100-03`
 
-We propose the registration of the third cohort, **`batch-100-03`** (Gate 3 progress: 186 / 1,000 attempts completed):
-- **Coverage Improvements Assessment**: Keep the collection and decoding pipeline frozen. The 62 transition barriers observed in `batch-100-02` were legitimate non-standard mutating operations; fail-closed barriers properly preserved constant-product mathematical validity. The 8-page scope cap captured 73 of 86 launches without cap exhaustion.
-- **Candidate Cap Calibration**: In `batch-100-02`, 200 candidates yielded 86 eligible tokens (43.0% yield). To achieve closer to 100 attempts in variable yield environments without automatic extensions, propose raising the candidate cap from 200 to 250 candidates while maintaining the target ceiling at 100 detailed-history attempts.
-- **Temporal Diversification**: `batch-100-01` ran at 13:39 UTC, `batch-100-02` ran at 14:30 UTC. `batch-100-03` should be scheduled during a distinctly different market window (e.g. evening UTC / US afternoon trading hours) to observe evening congestion and regime properties.
+We have prepared the registration proposal for the third cohort, **`batch-100-03`** (Gate 3 progress: 186 / 1,000 attempts completed):
+- **Pre-Registered Hypotheses**: Pre-registers three structural hypotheses (regime non-stationarity, long-horizon transience, and activity-associated missingness replication) without predictive buy rules. Full details in [`docs/research/research-batch-100-03-proposal.md`](docs/research/research-batch-100-03-proposal.md).
+- **Candidate Cap Calibration**: In `batch-100-02`, 200 candidates yielded 86 eligible tokens (43.0% yield). The candidate cap is calibrated to **250 candidates**, with the attempt ceiling remaining at 100 detailed-history attempts.
+- **Explicit Shortfall Stipulation**: Evaluating 250 candidates may still yield fewer than 100 eligible attempts. Discovery halts upon reaching candidate #250 or attempt #100. Any shortfall is accepted without automatic extension. Partial launches, barriers, and page-capped launches are strictly preserved without difficult-case replacement.
+- **Temporal Diversification**: `batch-100-01` ran at 13:39 UTC, `batch-100-02` ran at 14:30 UTC. `batch-100-03` is scheduled for **evening UTC / US afternoon trading hours** (19:00–21:00 UTC).
 - **Hard Resource Ceilings for Approval**:
   - **Estimated Helius Credits**: **22,000 credits**
   - **Total Counted Operations**: **3,000 operations**, including **36 discovery reservations** and **2,964 pipeline RPC operations**.
@@ -133,9 +145,7 @@ We propose the registration of the third cohort, **`batch-100-03`** (Gate 3 prog
   - **Discovery Database Ceiling**: 32,000,000 bytes per segment and 192,000,000 bytes across six segments
   - **Knowledge Index Ceiling**: Current size (128,135,168 bytes) plus 100,000,000 bytes growth = **228,135,168 bytes**
   - **Execution Time Limit**: 3.0 hours (10,800s)
-- **Explicit Shortfall Stipulation**:
-  These resource ceilings are strict hard bounds, not commitments to achieve exactly 100 attempts. If candidate intake is lower than anticipated or if the time limit is reached, **the pipeline will halt cleanly and report the shortfall without automatic extension or difficult-case replacement**.
-- **Authorization Boundary**: No live spending or collection is initiated without explicit user authorization of these hard ceilings. Zero trades, funding, or token creation.
+- **Authorization Boundary**: Strictly NO live spending or collection is initiated by this preparation task. Zero trades, funding, or token creation.
 
 ## Main modules
 
