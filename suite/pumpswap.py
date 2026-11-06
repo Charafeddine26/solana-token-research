@@ -14,7 +14,7 @@ AMM=IDL['address']
 METHODS={bytes(ix['discriminator']):ix for ix in IDL['instructions']}
 EVENTS={bytes(event['discriminator']):event['name'] for event in IDL['events']}
 FIELDS={event['name']:event['type']['fields'] for event in IDL['types']}
-SWAPS={'buy','buy_v2','buy_exact_quote_in','buy_exact_quote_in_v2','sell','sell_v2'}
+SWAPS={'buy','buy_v2','buy_exact_quote_in','buy_exact_quote_in_v2','sell','sell_v2','boost_buy_and_burn'}
 
 
 def ordered_instructions(tx):
@@ -43,6 +43,19 @@ def token_transfer(ix):
     return info['source'],info['destination'],int(amount)
 
 
+def token_burn(ix):
+    parsed=ix.get('parsed')
+    if ix.get('programId') not in (TOKEN,TOKEN22) or not isinstance(parsed,dict):
+        return None
+    if parsed.get('type') not in ('burn','burnChecked'):
+        return None
+    info=parsed.get('info') or {}
+    amount=info.get('amount',info.get('tokenAmount',{}).get('amount'))
+    if not isinstance(amount,str) or not amount.isdigit():
+        return None
+    return info.get('account'),int(amount)
+
+
 def token_balances(tx):
     msg = tx['transaction']['message']
     account_keys = msg['accountKeys']
@@ -55,38 +68,61 @@ def token_balances(tx):
                  for phase in ('preTokenBalances', 'postTokenBalances'))
 
 
-def validate_swap(name, accounts, event, local, all_transfers, before, after, mint):
+def validate_swap(name, accounts, event, local, all_transfers, before, after, mint, local_burns=(), all_burns=()):
     reasons=[]
-    buy=name.startswith('buy')
     base=accounts['pool_base_token_account']
     quote=accounts['pool_quote_token_account']
-    user_base=accounts['user_base_token_account']
-    user_quote=accounts['user_quote_token_account']
-    if (accounts.get('base_mint')!=mint or accounts.get('quote_mint')!=SOL
-        or any(event.get(k)!=accounts.get(k) for k in ('pool','user','user_base_token_account','user_quote_token_account'))):
-        reasons.append('account_or_quote_mismatch')
-    quantity=event.get('base_amount_out' if buy else 'base_amount_in')
-    base_pair=(base,user_base) if buy else (user_base,base)
-    base_transfer=sum(n for source,dest,n in local if (source,dest)==base_pair)
-    if not quantity or quantity!=base_transfer:
-        reasons.append('base_transfer_mismatch')
-    if buy:
-        user_amount=sum(n for source,_,n in local if source==user_quote)
-        expected_user=event['quote_amount_in_with_lp_fee']+event['protocol_fee']+event['coin_creator_fee']
-        pool_amount=sum(n for source,dest,n in local if (source,dest)==(user_quote,quote))
-        expected_pool=expected_user-event.get('buyback_fee',0) if name.endswith('_v2') else event['quote_amount_in_with_lp_fee']
+    buy=(name.startswith('buy') or name == 'boost_buy_and_burn')
+
+    if name == 'boost_buy_and_burn':
+        boost_vault = accounts.get('boost_vault')
+        boost_auth = accounts.get('boost_vault_authority')
+        if (accounts.get('base_mint') != mint or accounts.get('quote_mint') != SOL
+            or event.get('pool') != accounts.get('pool')
+            or event.get('user') != boost_auth
+            or event.get('user_quote_token_account') != boost_vault
+            or event.get('user_base_token_account') != '11111111111111111111111111111111'):
+            reasons.append('account_or_quote_mismatch')
+        quantity = event.get('base_amount_out')
+        base_burned = sum(n for acc, n in local_burns if acc == base)
+        if not quantity or quantity != base_burned:
+            reasons.append('base_transfer_mismatch')
+        user_amount = sum(n for source, dest, n in local if (source, dest) == (boost_vault, quote))
+        expected_user = event.get('quote_amount_in_with_lp_fee')
+        pool_amount = user_amount
+        expected_pool = expected_user
+        if user_amount != expected_user:
+            reasons.append('quote_transfer_or_fee_mismatch')
     else:
-        user_amount=sum(n for source,dest,n in local if (source,dest)==(quote,user_quote))
-        expected_user=event['user_quote_amount_out']
-        pool_amount=sum(n for source,_,n in local if source==quote)
-        expected_pool=expected_user+event.get('buyback_fee',0) if name.endswith('_v2') else event['quote_amount_out_without_lp_fee']
-    if user_amount!=expected_user or pool_amount!=expected_pool:
-        reasons.append('quote_transfer_or_fee_mismatch')
+        user_base=accounts['user_base_token_account']
+        user_quote=accounts['user_quote_token_account']
+        if (accounts.get('base_mint')!=mint or accounts.get('quote_mint')!=SOL
+            or any(event.get(k)!=accounts.get(k) for k in ('pool','user','user_base_token_account','user_quote_token_account'))):
+            reasons.append('account_or_quote_mismatch')
+        quantity=event.get('base_amount_out' if buy else 'base_amount_in')
+        base_pair=(base,user_base) if buy else (user_base,base)
+        base_transfer=sum(n for source,dest,n in local if (source,dest)==base_pair)
+        if not quantity or quantity!=base_transfer:
+            reasons.append('base_transfer_mismatch')
+        if buy:
+            user_amount=sum(n for source,_,n in local if source==user_quote)
+            expected_user=event['quote_amount_in_with_lp_fee']+event['protocol_fee']+event['coin_creator_fee']
+            pool_amount=sum(n for source,dest,n in local if (source,dest)==(user_quote,quote))
+            expected_pool=expected_user-event.get('buyback_fee',0) if name.endswith('_v2') else event['quote_amount_in_with_lp_fee']
+        else:
+            user_amount=sum(n for source,dest,n in local if (source,dest)==(quote,user_quote))
+            expected_user=event['user_quote_amount_out']
+            pool_amount=sum(n for source,_,n in local if source==quote)
+            expected_pool=expected_user+event.get('buyback_fee',0) if name.endswith('_v2') else event['quote_amount_out_without_lp_fee']
+        if user_amount!=expected_user or pool_amount!=expected_pool:
+            reasons.append('quote_transfer_or_fee_mismatch')
+
     balance_evidence={}
     for account,expected_mint,decimals in ((base,mint,6),(quote,SOL,9)):
         pre=before.get(account)
         post=after.get(account)
-        delta=sum((int(dest==account)-int(source==account))*n for source,dest,n in all_transfers)
+        delta=(sum((int(dest==account)-int(source==account))*n for source,dest,n in all_transfers)
+               - sum(n for acc, n in all_burns if acc == account))
         side='base' if account==base else 'quote'
         if pre is None or post is None:
             reasons.append(side+'_vault_balance_missing')
@@ -106,7 +142,9 @@ def decode_pool(tx, mint, pool):
     tree=list(ordered_instructions(tx))
     before,after=token_balances(tx)
     transfers=[(lineage,transfer) for _,ix,lineage in tree if (transfer:=token_transfer(ix))]
+    burns=[(lineage,burn) for _,ix,lineage in tree if (burn:=token_burn(ix))]
     all_transfers=[transfer for _,transfer in transfers]
+    all_burns=[burn for _,burn in burns]
     calls={}
     emitted=defaultdict(list)
     orphan=[]
@@ -140,16 +178,17 @@ def decode_pool(tx, mint, pool):
     rows=orphan
     for path,(method,accounts) in calls.items():
         matched=emitted[path]
-        expected='BuyEvent' if method.startswith('buy') else 'SellEvent'
+        expected='BuyEvent' if (method.startswith('buy') or method == 'boost_buy_and_burn') else 'SellEvent'
         if len(matched)!=1 or matched[0][1]!=expected or matched[0][2] is None:
             rows.append(dict(instruction=path,method=method,verification='unresolved',reasons=['missing_or_ambiguous_cpi_event']))
             continue
         event_path,_,event=matched[0]
         local=[value for lineage,value in transfers if path in lineage]
+        local_burns=[value for lineage,value in burns if path in lineage]
         try:
-            result=validate_swap(method,accounts,event,local,all_transfers,before,after,mint)
-        except (KeyError,TypeError,ValueError):
-            result=dict(verification='unresolved',reasons=['incomplete_swap_fields'])
+            result=validate_swap(method,accounts,event,local,all_transfers,before,after,mint,local_burns=local_burns,all_burns=all_burns)
+        except (KeyError,TypeError,ValueError) as err:
+            result=dict(verification='unresolved',reasons=['incomplete_swap_fields: ' + str(err)])
         rows.append(dict(instruction=path,event_instruction=event_path,method=method,**result))
     return rows
 

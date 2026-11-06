@@ -20,7 +20,7 @@ import sqlite3
 from .curve_evidence import targets
 from .decode import CPI, PUMP, SOL, TOKEN, TOKEN22, TRADES, ZERO, decode, event_data, pump_instruction, sig
 from .prospective import features
-from .pumpswap import AMM as PUMPSWAP_AMM, decode_pool, ordered_instructions, token_transfer
+from .pumpswap import AMM as PUMPSWAP_AMM, decode_pool, ordered_instructions, token_balances, token_transfer
 
 MODEL_VERSION = 'piecewise-v1.0'
 RAYDIUM_CPMM = 'CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C'
@@ -770,12 +770,16 @@ def recover_launch(pipeline_db, job_row):
         if pool:
             tx_swaps = []
             all_verified_swaps = []
+            all_unresolved_swaps = []
             for sig_str, (tx, scopes, _) in ordered:
                 res = decode_pool(tx, mint, pool)
                 verified = [r for r in res if r.get('verification') == 'verified']
+                unresolved = [r for r in res if r.get('verification') == 'unresolved']
                 if verified:
                     tx_swaps.append((sig_str, tx, verified))
                     all_verified_swaps.extend(verified)
+                if unresolved:
+                    all_unresolved_swaps.extend(unresolved)
 
             matches = 0
             gaps = 0
@@ -807,6 +811,49 @@ def recover_launch(pipeline_db, job_row):
                 prior_base_post = cur_base_post
                 prior_quote_post = cur_quote_post
 
+            migrate_tx = transactions.get(proof.get('signature'), (None,))[0]
+            if migrate_tx is None:
+                migrate_tx = next((tx for age, sig, tx, anc, bar, cat, d in classified_work if cat == 'migration_handoff'), None)
+
+            initial_handoff_verified = False
+            handoff_details = None
+            if migrate_tx:
+                _, after_mig = token_balances(migrate_tx)
+                base_acc = None
+                quote_acc = None
+                boost_vault = None
+                for acc, (tmint, dec, amt) in after_mig.items():
+                    if tmint == mint and amt == int(proof.get('mint_amount') or 0):
+                        base_acc = acc
+                    elif tmint == SOL and amt > 50_000_000_000:
+                        quote_acc = acc
+                    elif tmint == SOL and amt > 10_000_000_000:
+                        boost_vault = acc
+                sol_amount = int(proof.get('sol_amount') or 0)
+                if base_acc and quote_acc and boost_vault and tx_swaps:
+                    q_bal = after_mig[quote_acc][2]
+                    bv_bal = after_mig[boost_vault][2]
+                    base_bal = after_mig[base_acc][2]
+                    sum_matches = (q_bal + bv_bal == sol_amount)
+                    first_vb = tx_swaps[0][2][0].get('vault_balances') or {}
+                    b_pre = int(first_vb.get('base', {}).get('pre_raw') or 0)
+                    q_pre = int(first_vb.get('quote', {}).get('pre_raw') or 0)
+                    first_matches = (b_pre == base_bal and q_pre == q_bal)
+                    if sum_matches and first_matches:
+                        initial_handoff_verified = True
+                        handoff_details = dict(
+                            migrated_sol=sol_amount,
+                            pool_quote_initial=q_bal,
+                            boost_vault_initial=bv_bal,
+                            base_mint_initial=base_bal,
+                            sum_matched=True,
+                            first_swap_matched=True
+                        )
+
+            is_continuous = (gaps == 0 and len(all_unresolved_swaps) == 0 and initial_handoff_verified)
+
+            standard_buys = [s for s in all_verified_swaps if s.get('direction') == 'buy' and s.get('method') != 'boost_buy_and_burn']
+            boost_buys = [s for s in all_verified_swaps if s.get('method') == 'boost_buy_and_burn']
             buys = [s for s in all_verified_swaps if s.get('direction') == 'buy']
             sells = [s for s in all_verified_swaps if s.get('direction') == 'sell']
             buy_sol = sum(int(s.get('user_quote_raw') or 0) for s in buys) / 1e9
@@ -827,23 +874,62 @@ def recover_launch(pipeline_db, job_row):
                     p_final = (q1 * 1e6) / (b1 * 1e9)
             price_change_bps = round(((p_final - p_initial) / p_initial) * 10000, 2) if (p_initial and p_final) else 0.0
 
+            within_epoch_amm_prices = {}
+            for target_age in (30, 60, 90, 120, 180):
+                eligible = [item for item in tx_swaps if (item[1]['blockTime'] - born) <= target_age]
+                if eligible and target_age <= history_coverage_limit:
+                    last_item = eligible[-1]
+                    last_swap = last_item[2][-1]
+                    vb = last_swap.get('vault_balances') or {}
+                    b = int(vb.get('base', {}).get('post_raw') or 0)
+                    q = int(vb.get('quote', {}).get('post_raw') or 0)
+                    if b > 0 and q > 0:
+                        within_epoch_amm_prices[f'age_{target_age}'] = (q * 1e6) / (b * 1e9)
+
+            within_epoch_amm_outcomes = {}
+            for start_a, dur in ((30, 60), (30, 180), (60, 60), (60, 180)):
+                end_a = start_a + dur
+                k = f'{start_a}+{dur}'
+                p_start = within_epoch_amm_prices.get(f'age_{start_a}')
+                p_end = within_epoch_amm_prices.get(f'age_{end_a}')
+                if p_start is not None and p_end is not None:
+                    bps = round(((p_end - p_start) / p_start) * 10000, 2)
+                    within_epoch_amm_outcomes[k] = dict(
+                        status='verified_within_amm_epoch',
+                        start_price_sol=p_start,
+                        end_price_sol=p_end,
+                        change_bps=bps
+                    )
+                else:
+                    within_epoch_amm_outcomes[k] = dict(
+                        status='unavailable',
+                        reason=f'page_cap_truncation_before_horizon: limit={history_coverage_limit}s'
+                    )
+
             amm_analysis = dict(
                 pool=pool,
                 total_transactions_decoded=len(ordered),
                 amm_swap_transactions=len(tx_swaps),
                 verified_swaps_count=len(all_verified_swaps),
+                unresolved_swaps_count=len(all_unresolved_swaps),
+                standard_buys_count=len(standard_buys),
+                boost_buys_count=len(boost_buys),
                 buys_count=len(buys),
                 sells_count=len(sells),
                 buy_volume_sol=round(buy_sol, 4),
                 sell_volume_sol=round(sell_sol, 4),
                 net_flow_sol=round(net_sol, 4),
+                initial_handoff_verified=initial_handoff_verified,
+                initial_handoff_details=handoff_details,
                 vault_continuity_matches=matches,
                 vault_continuity_gaps=gaps,
-                vault_continuity_status='verified_continuous' if gaps == 0 else f'vault_gaps_detected({gaps})',
+                vault_continuity_status='verified_continuous' if is_continuous else f'vault_gaps_or_unresolved_detected(gaps={gaps},unresolved={len(all_unresolved_swaps)})',
                 initial_amm_price_sol=p_initial,
                 final_amm_price_sol=p_final,
                 amm_price_change_bps=price_change_bps,
-                pool_scope_required=gaps > 0
+                within_epoch_amm_prices=within_epoch_amm_prices,
+                within_epoch_amm_outcomes=within_epoch_amm_outcomes,
+                pool_scope_required=not is_continuous
             )
 
     remaining_uncertainty = []

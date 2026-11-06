@@ -543,8 +543,11 @@ class PiecewiseRecoveryTests(unittest.TestCase):
             amm = res['amm_graduation_analysis']
             self.assertGreater(amm['verified_swaps_count'], 300)
             self.assertGreater(amm['vault_continuity_matches'], 300)
-            self.assertGreater(amm['vault_continuity_gaps'], 0)
-            self.assertTrue(amm['pool_scope_required'])
+            self.assertEqual(amm['vault_continuity_gaps'], 0)
+            self.assertEqual(amm['unresolved_swaps_count'], 0)
+            self.assertEqual(amm['vault_continuity_status'], 'verified_continuous')
+            self.assertTrue(amm['initial_handoff_verified'])
+            self.assertFalse(amm['pool_scope_required'])
         con.close()
 
         # Check Track 1 comparable count across batch databases
@@ -557,6 +560,78 @@ class PiecewiseRecoveryTests(unittest.TestCase):
         self.assertEqual(b_t1.count('batch-100-01'), 72)
         self.assertEqual(b_t1.count('batch-100-02'), 24)
         self.assertEqual(b_t1.count('batch-100-03'), 7)
+
+    def test_boost_buy_and_burn_decoding_and_zero_gaps(self):
+        """Verify boost_buy_and_burn decodes with 0 unresolved and achieves gap-free continuity across all 4 pools."""
+        import sqlite3
+        from suite.pumpswap import decode_pool
+
+        # 1. Direct unit verification on saved boost_buy_and_burn transaction
+        con_b1 = sqlite3.connect('work/token-research-suite/research/batch-100-01/pipeline.sqlite')
+        con_b1.row_factory = sqlite3.Row
+        sig = '4U5Mw93qDGRq643ZjSUGSifZoFBqhC4ZREBNo3wZ5v182BzmUgKwq8U8g8p2CD27VenvtaPcztr8yLbs7cRSEie'
+        tx_row = con_b1.execute(
+            'SELECT t.*, c.result FROM research_transactions t JOIN cache c ON c.key=t.cache_key WHERE t.signature=?',
+            (sig,)
+        ).fetchone()
+        self.assertIsNotNone(tx_row)
+        tx_data = json.loads(tx_row['result'])['data'][tx_row['position']]
+        mint = '7C8Up3xn1S5AHngdBjY3CRF3tezbe9rR37UvtpRopump'
+        pool = 'DaC6odu43iP2Htc94eC5w8e9sbZHxT9Eo6Gh2KoVhdYN'
+
+        decoded = decode_pool(tx_data, mint, pool)
+        self.assertEqual(len(decoded), 1)
+        swap = decoded[0]
+        self.assertEqual(swap['method'], 'boost_buy_and_burn')
+        self.assertEqual(swap['verification'], 'verified')
+        self.assertEqual(swap['reasons'], [])
+        self.assertEqual(swap['direction'], 'buy')
+        self.assertIn('vault_balances', swap)
+        vb = swap['vault_balances']
+        self.assertIn('base', vb)
+        self.assertIn('quote', vb)
+        self.assertLess(int(vb['base']['transfer_delta_raw']), 0)
+        self.assertGreater(int(vb['quote']['transfer_delta_raw']), 0)
+        con_b1.close()
+
+        # 2. Database verification across all 4 graduated pools
+        con_rec = sqlite3.connect('work/token-research-suite/research/recovered_piecewise.sqlite')
+        con_rec.row_factory = sqlite3.Row
+        expected_counts = {
+            '7C8Up3xn1S5AHngdBjY3CRF3tezbe9rR37UvtpRopump': dict(total=800, amm_tx=422, verified=423, boost=5, gaps=0, unres=0),
+            'XeZDzWwBB2boZCY68ggxKL1dp2nBCxXAiEENQYMpump': dict(total=800, amm_tx=364, verified=365, boost=8, gaps=0, unres=0),
+            'HD3YicTJQ6feHEWx65Me9zZx4QADnufzgnaRxYrzpump': dict(total=800, amm_tx=785, verified=786, boost=6, gaps=0, unres=0),
+            '3RWWrY7FcyikEb9V2PFxR7PCBJU6ZW9kkE6pTSYqpump': dict(total=800, amm_tx=614, verified=616, boost=17, gaps=0, unres=0),
+        }
+        for mint, exp in expected_counts.items():
+            row = con_rec.execute('SELECT * FROM recovered_launches WHERE mint=?', (mint,)).fetchone()
+            self.assertIsNotNone(row)
+            self.assertEqual(row['is_recovered'], 0)
+            res = json.loads(row['result_json'])
+            amm = res['amm_graduation_analysis']
+            self.assertEqual(amm['total_transactions_decoded'], exp['total'])
+            self.assertEqual(amm['amm_swap_transactions'], exp['amm_tx'])
+            self.assertEqual(amm['verified_swaps_count'], exp['verified'])
+            self.assertEqual(amm['boost_buys_count'], exp['boost'])
+            self.assertEqual(amm['vault_continuity_gaps'], exp['gaps'])
+            self.assertEqual(amm['unresolved_swaps_count'], exp['unres'])
+            self.assertEqual(amm['vault_continuity_status'], 'verified_continuous')
+            self.assertTrue(amm['initial_handoff_verified'])
+            self.assertFalse(amm['pool_scope_required'])
+
+        # Check B2 Ord 106 within-epoch AMM outcomes
+        b2_row = con_rec.execute('SELECT * FROM recovered_launches WHERE mint=?', ('3RWWrY7FcyikEb9V2PFxR7PCBJU6ZW9kkE6pTSYqpump',)).fetchone()
+        b2_amm = json.loads(b2_row['result_json'])['amm_graduation_analysis']
+        self.assertIn('within_epoch_amm_prices', b2_amm)
+        self.assertIn('within_epoch_amm_outcomes', b2_amm)
+        outcomes = b2_amm['within_epoch_amm_outcomes']
+        self.assertEqual(outcomes['30+60']['status'], 'verified_within_amm_epoch')
+        self.assertAlmostEqual(outcomes['30+60']['change_bps'], 1088.59, places=1)
+        self.assertEqual(outcomes['60+60']['status'], 'verified_within_amm_epoch')
+        self.assertAlmostEqual(outcomes['60+60']['change_bps'], 938.69, places=1)
+        self.assertEqual(outcomes['30+180']['status'], 'unavailable')
+        self.assertEqual(outcomes['60+180']['status'], 'unavailable')
+        con_rec.close()
 
 
 if __name__ == '__main__':
