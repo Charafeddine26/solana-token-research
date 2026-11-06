@@ -6,6 +6,7 @@ Build a large evidence-backed Solana launch knowledge base, study favorable purc
 
 ## Start here
 
+- [Net-positive & graduated launch diagnostic](docs/research/research-net-positive-and-graduation-diagnostic.md)
 - [Acceptance matrix](docs/research/research-acceptance-matrix.md)
 - [Independent offline acceptance](docs/research/research-independent-acceptance.md)
 - [Cross-track execution friction report](docs/research/research-cross-track-execution-friction-report.md)
@@ -241,10 +242,20 @@ An offline execution friction and net-return feasibility evaluation was conducte
 - **Retail Capital Trap**: On $0.01\text{ SOL}$ positions, fixed tips and priority fees impose an immediate $21.10\%\text{ to } 104.10\%$ loss hurdle, rendering micro-allocations economically unfeasible.
 - **Report & Modules**: Published in [`docs/research/research-cross-track-execution-friction-report.md`](docs/research/research-cross-track-execution-friction-report.md) with implementation in [`suite/cross_track_execution.py`](suite/cross_track_execution.py) and [`suite/execution_model.py`](suite/execution_model.py).
 
-Strictly zero provider spending was authorized or occurred during this project. Full test suite passes: **158 unit tests with 0 errors**.
+### BL-05 Net-Positive & Graduated Microstructure Diagnostic Complete (2026-11-06)
+
+Under backlog item `BL-05`, an offline diagnostic across all 203 saved launches established:
+- **Net-Positive Rarity**: Exactly 6 launches in Track 1 (5.83%) and 5 launches in Track 2 (5.75%) generate positive net returns under realistic friction ($0.05\text{ SOL}$ size). At the core entry horizons ($30+60\text{s}$ / $60+60\text{s}$), only 3 Track 2 launches are net-positive.
+- **Graduation Timing Paradox**: 100% of graduated tokens ($N = 4$) completed their curve at slot 0 (age 0s) in a single burst ($85.01\text{ SOL}$ buys, 0 sells). Zero tokens graduated slowly. Tokens remaining on the curve at 30s/60s are adverse-selection remnants with stalling momentum and aggressive seller extraction.
+- **Latency Fragility**: A 5s execution delay flips 66.7% of Track 2 winners (2 of 3) into net losses.
+- **Batch-100-04 Recommendation**: Formal **STRICT NO-GO** on spending 50,300 credits on `batch-100-04`. No positive-EV hypothesis exists; negative-EV curve trading is conclusively proven across $N = 190$ outcome-verified launches.
+- Full diagnostic report published in [`docs/research/research-net-positive-and-graduation-diagnostic.md`](docs/research/research-net-positive-and-graduation-diagnostic.md) with implementation in [`suite/microstructure_diagnostic.py`](suite/microstructure_diagnostic.py).
+
+Strictly zero provider spending was authorized or occurred during this project. Full test suite passes: **164 unit tests with 0 errors**.
 
 ## Main modules
 
+- `suite/microstructure_diagnostic.py`: Offline net-positive launch audit, early microstructure feature comparison (30s and 60s) across net-positive, graduated, and net-negative strata, and batch-100-04 Go/No-Go evaluation.
 - `suite/cross_track_execution.py`: Parameterized execution friction and net-return feasibility evaluation across Track 1 ($N = 103$) and Track 2 ($N = 87$).
 - `suite/execution_model.py`: Evidence-gated Pump SOL v3 quote and simulated round-trip mechanics.
 - `suite/execution_observed.py`: Replay of observed Pump v3 invocations.

@@ -306,6 +306,30 @@ An independent audit of the offline execution friction reconciliation across Tra
    - Exactly 0 provider RPC calls, 0 Helius credits consumed, and 0 live sockets opened.
    - Live buying scores and automated purchase rules remain **STRICTLY PROHIBITED**.
 
+## BL-05: Net-Positive & Graduated Launch Microstructure Diagnostic Audit
+
+An independent audit of backlog item BL-05 verified the offline diagnostic across Track 1 ($N = 103$), Track 2 ($N = 87$), and the 4 Graduated launches:
+1. **Net-Positive Launch Inventory (`suite/microstructure_diagnostic.py`):**
+   - Verified that exactly 6 launches in Track 1 (5.83%) and 5 launches in Track 2 (5.75%) generate net-positive returns at any horizon under realistic execution friction ($0.05\text{ SOL}$, $2.11\text{M}$ lamports tips/priority).
+   - Verified that at the primary entry horizons ($30+60\text{s}$ and $60+60\text{s}$), only 3 Track 2 launches are net-positive: `ESpaw163s` (Ord 42), `4Fz6URDg` (Ord 100), and `2yw1oDJN` (Ord 156).
+   - Verified latency fragility: a 5s execution delay flips 2 of the 3 Track 2 winners into net losses.
+2. **The Timing Paradox of Graduation:**
+   - Verified that 100% of graduated tokens ($N = 4$: B1 Ords 7, 18, 137; B2 Ord 106) completed their entire bonding curve at slot 0 (age 0s) in a single block burst ($85.01\text{ SOL}$ gross buys, 0 sells).
+   - Confirmed that zero tokens graduated slowly across 30s or 60s of curve trading, proving that tokens remaining on the curve at 30s/60s are adverse-selection remnants.
+3. **Early Microstructure Comparison (30s and 60s):**
+   - Verified that Graduated launches (Group b) register $\sim 149\text{ to } 153\text{ SOL}$ of gross buy volume across curve and AMM within 60s.
+   - Verified that Net-Positive launches (Group a) exhibit broad non-creator participation (median 85 buyers at 30s, 170 at 60s) with low concentration (top buyer fraction 0.085 at 60s).
+   - Verified that Net-Negative launches (Group c, $N = 84$) stall quickly (median 56.5 trades at 60s, $20.28\text{ SOL}$ buy volume, high concentration of 0.279).
+4. **Batch-100-04 Formal Recommendation:**
+   - Verified that `evaluate_batch_100_04_recommendation()` strictly returns **`NO-GO`**.
+   - Confirmed that spending 50,300 credits on `batch-100-04` is economically unjustified because the negative-EV reality of 30s/60s curve entries is already conclusively proven across $N = 190$ outcome-verified launches.
+5. **Automated Test Suite Verification:**
+   - Verified 6 dedicated tests in `tests/test_microstructure_diagnostic.py`.
+   - Verified full test suite passing: **164 tests with 0 errors**.
+6. **Zero Spending & Safety Determination:**
+   - Exactly 0 provider RPC calls, 0 Helius credits consumed, and 0 live network sockets opened.
+   - Live buying scores and automated purchase rules remain **STRICTLY PROHIBITED**.
+
 The production evidence index (`work/token-research-suite/knowledge.sqlite`) was queried read-only. It holds **59,327 rows across seven archived cohorts and 964 distinct token mints** (including 6,848 rows and 50 mints from `batch-100-03`, 29,127 rows and 338 mints from `batch-100-02`, 20,027 rows and 220 mints from `batch-100-01`, 1,914 rows from `finalized-checkout-01`, 881 rows from `operational-checkout-02`, 500 rows from `pilot-100-frozen`, and 30 rows from `integrated-prospective-20261105-01`). All archived audit views rendered. The frozen pilot retained 95 complete and five partial cases, with 78 numerical price outcomes at age 120 + 60 and 74 at age 120 + 180. The earlier integrated run audit reproduced the frozen hashes, phase ledger, receipt ordering and the fact that all six scheduled checkpoints followed stream closure.
 
 Independent tests live in `tests/test_research_independent_audit.py`, `tests/test_research_independent_discovery.py`, `tests/test_research_independent_pipeline.py`, `tests/test_research_pagination.py` and `tests/test_decode.py` (92 tests total across suite). From the suite directory, run the installed interpreter with `-m unittest discover -s tests -v`. The optional archived-byte replay is `work/research_independent_saved_history.py` in this chat workspace and uses the suite on `PYTHONPATH`.

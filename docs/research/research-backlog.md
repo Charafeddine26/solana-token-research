@@ -12,6 +12,7 @@ This backlog formalizes unselected research options and future engineering works
 | **BL-02** | Deepen Track 2 Post-Graduation AMM Analysis | Track 2 | **0 Credits** (Offline Saved Histories) | Track 2 AMM Report (`research-track-2-amm-graduation-analysis.md`) | Completed |
 | **BL-03** | Next Live Allocation Proposal (Gate 3 Milestone) | Track 1 & 2 | **50,300 Credits Hard Cap** (Proposal Ready; Zero Spend Authorized) | Cross-Track Comparison (`research-cross-track-comparison.md`) | Completed (Preparation) |
 | **BL-04** | Cross-Track Execution Friction Evaluation | Track 1 & 2 | **0 Credits** (Offline Simulation / Saved Histories) | Track 2 Recovery & Track 3 Specs | Completed |
+| **BL-05** | Net-Positive & Graduated Launch Diagnostic | Track 1 & 2 | **0 Credits** (Offline Diagnostic / Saved Histories) | Cross-Track Friction (`research-cross-track-execution-friction-report.md`) | Completed |
 
 ---
 
@@ -104,6 +105,23 @@ This backlog formalizes unselected research options and future engineering works
 * **Unit Tests**:
   - 5 dedicated tests in `tests/test_cross_track_execution.py` and 15 dedicated tests in `tests/test_execution_model.py`.
   - Full test suite passes: 158 tests with 0 errors.
+
+### BL-05: Net-Positive & Graduated Launch Microstructure Diagnostic
+* **Track**: Cross-Track Integration (Track 1 & Track 2 Retrospective Analysis)
+* **Status**: Completed (Offline Analysis Verified - Zero Provider Spending)
+* **Provider Cost**: Exactly **0 provider credits** (Saved raw transaction histories in batch archives).
+* **Objective**:
+  Audit the microstructure and net-return feasibility of all launches that achieved positive net returns (`net_return_bps > 0`) at 0.05 SOL Realistic, compare the early microstructure features (30s and 60s) of Track 2 Net-Positive launches ($N = 3$), the 4 graduated launches ($N = 4$), and Track 2 Net-Negative launches ($N = 84$), and establish an objective Go / No-Go decision on the proposed 50,300-credit `batch-100-04` live collection.
+* **Technical Scope**:
+  1. **Diagnostic Core (`suite/microstructure_diagnostic.py`)**: Implemented `audit_net_positive_launches`, `extract_graduated_launches_microstructure`, `compare_microstructure_groups`, and `evaluate_batch_100_04_recommendation`.
+  2. **Net-Positive Inventory**: Verified exact launch rosters: 6 launches in Track 1 (5.83%), 5 launches in Track 2 (5.75%), with only 3 Track 2 launches net-positive at $30+60\text{s}$ / $60+60\text{s}$.
+  3. **The Graduation Timing Paradox**: Proved that 100% of graduated tokens (4 of 4) completed the curve in slot 0 (age 0s) in a single burst (85.01 SOL gross buys, 0 sells), proving that tokens lingering on the curve at 30s/60s are adverse-selection remnants.
+  4. **Latency Vulnerability**: Verified that a 5-second execution delay flips 66.7% of Track 2 winners into net losses.
+  5. **Strict No-Go Recommendation**: Formally recommended STRICT NO-GO for `batch-100-04` ($50,300$ credits), demonstrating that the negative-EV outcome of 30s/60s curve entries is already conclusively proven across $N = 190$ outcome-verified launches.
+* **Unit Tests & Scripts**:
+  - CLI Audit Tool: `scripts/audit_net_positive_and_graduated.py`.
+  - Unit Tests: `tests/test_microstructure_diagnostic.py` (6 dedicated tests, all passing).
+  - Full test suite passes: 164 tests with 0 errors.
 
 ---
 *Document frozen as formal research backlog.*

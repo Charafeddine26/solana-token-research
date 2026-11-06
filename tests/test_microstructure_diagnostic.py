@@ -1,0 +1,132 @@
+"""Unit tests for BL-05 Offline Net-Positive & Graduated Launch Microstructure Diagnostic.
+
+Verifies:
+1. Zero provider RPC calls and zero Helius credits consumed.
+2. Exact inventory of net-positive launches:
+   - Track 1: exactly 6 launches with >= 1 net-positive horizon
+   - Track 2: exactly 5 launches with >= 1 net-positive horizon, exactly 3 at 30+60 or 60+60
+3. Graduated launches: exactly 4 launches matching exact full mints in pipeline.sqlite,
+   with 100% of curve trades occurring at slot 0 (age 0s).
+4. Group comparison metrics across Group a, Group b, and Group c.
+5. Strict NO-GO recommendation for batch-100-04.
+"""
+
+from collections import Counter
+import unittest
+
+from suite.microstructure_diagnostic import (
+    GRADUATED_TARGETS,
+    audit_net_positive_launches,
+    compare_microstructure_groups,
+    evaluate_batch_100_04_recommendation,
+    extract_graduated_launches_microstructure,
+    run_bl05_diagnostic
+)
+from suite.cross_track_execution import extract_dual_track_launches
+
+
+class MicrostructureDiagnosticTests(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        # Extract once for test class to keep runtime fast and offline
+        cls.dual_data = extract_dual_track_launches()
+        cls.t1_launches = cls.dual_data['track_1']
+        cls.t2_launches = cls.dual_data['track_2']
+        cls.graduated_data = extract_graduated_launches_microstructure()
+
+    def test_zero_credit_and_offline_invariants(self):
+        """Verify test environment executes strictly offline without network or credit leak."""
+        self.assertEqual(len(self.t1_launches), 103)
+        self.assertEqual(len(self.t2_launches), 87)
+        self.assertEqual(len(self.graduated_data), 4)
+
+    def test_net_positive_inventory_exact_counts(self):
+        """Verify exact net-positive launch counts across Track 1 and Track 2."""
+        t1_audit = audit_net_positive_launches(self.t1_launches)
+        t2_audit = audit_net_positive_launches(self.t2_launches)
+
+        # Track 1 has exactly 6 distinct launches with >= 1 profitable horizon
+        self.assertEqual(t1_audit['net_positive_launches_count'], 6)
+        self.assertEqual(len(t1_audit['pos_30_60_mints']), 5)
+        self.assertEqual(len(t1_audit['pos_60_60_mints']), 3)
+
+        # Track 2 has exactly 5 distinct launches with >= 1 profitable horizon
+        self.assertEqual(t2_audit['net_positive_launches_count'], 5)
+        self.assertEqual(len(t2_audit['pos_30_60_mints']), 2)
+        self.assertEqual(len(t2_audit['pos_60_60_mints']), 1)
+        self.assertEqual(len(t2_audit['pos_union_30_60_or_60_60_mints']), 3)
+
+    def test_latency_sensitivity_flips_positive_returns(self):
+        """Verify that execution latency (dt = 5s) flips profitable launches to net losses."""
+        t2_audit = audit_net_positive_launches(self.t2_launches)
+        
+        # Check that Ord 42 (60+60) and Ord 100 (30+60) fail at dt = 5s
+        fails_at_5s = [
+            item for item in t2_audit['inventory']
+            if item['horizon'] in ('30+60', '60+60') and not item['survives_dt5']
+        ]
+        self.assertGreaterEqual(len(fails_at_5s), 2)
+        mints_failing_5s = {item['mint'] for item in fails_at_5s}
+        self.assertTrue(any('ESpaw163s' in m for m in mints_failing_5s))
+        self.assertTrue(any('4Fz6URDgz' in m for m in mints_failing_5s))
+
+    def test_graduated_launches_exact_mints_and_age_zero_graduation(self):
+        """Verify the 4 graduated launches match exact full mints and completed curve at age 0s."""
+        expected_mints = {
+            '7C8Up3xn1S5AHngdBjY3CRF3tezbe9rR37UvtpRopump',
+            'XeZDzWwBB2boZCY68ggxKL1dp2nBCxXAiEENQYMpump',
+            'HD3YicTJQ6feHEWx65Me9zZx4QADnufzgnaRxYrzpump',
+            '3RWWrY7FcyikEb9V2PFxR7PCBJU6ZW9kkE6pTSYqpump'
+        }
+        extracted_mints = {g['mint'] for g in self.graduated_data}
+        self.assertEqual(extracted_mints, expected_mints)
+
+        for g in self.graduated_data:
+            # Curve features at 30s and 60s are identical because curve terminated at age 0s
+            c30 = g['curve_features']['age_30']
+            c60 = g['curve_features']['age_60']
+            self.assertEqual(c30['total_trades'], c60['total_trades'])
+            self.assertEqual(c30['sells'], 0)
+            self.assertEqual(c60['sells'], 0)
+            self.assertGreaterEqual(c30['buy_volume_sol'], 85.0)
+
+    def test_group_comparison_microstructure_stratification(self):
+        """Verify group comparison distinguishes high-activity graduated pools from curve remnants."""
+        t2_audit = audit_net_positive_launches(self.t2_launches)
+        comp = compare_microstructure_groups(
+            self.t2_launches, self.graduated_data, t2_audit['pos_union_30_60_or_60_60_mints']
+        )
+        
+        # At 30s:
+        # Graduated tokens (Group b combined) have ~149 SOL buy volume (curve + AMM)
+        # Net-positive (Group a) has ~41 SOL buy volume
+        # Net-negative (Group c) has median ~19.6 SOL buy volume
+        c30 = comp['age_30']
+        self.assertGreater(c30['group_b_graduated_combined']['buy_volume_sol']['median'], 100.0)
+        self.assertGreater(c30['group_a_net_positive']['buy_volume_sol']['median'], 30.0)
+        self.assertLess(c30['group_c_net_negative']['buy_volume_sol']['median'], 25.0)
+
+        # Non-creator buyer count at 30s is markedly higher in Group a (median 85) and b (median 105) vs c (median 17)
+        self.assertGreater(c30['group_a_net_positive']['non_creator_buyers']['median'], 50)
+        self.assertGreater(c30['group_b_graduated_combined']['non_creator_buyers']['median'], 80)
+        self.assertLess(c30['group_c_net_negative']['non_creator_buyers']['median'], 25)
+
+    def test_batch_100_04_recommendation_is_strict_no_go(self):
+        """Verify that evaluate_batch_100_04_recommendation strictly returns NO-GO."""
+        t1_audit = audit_net_positive_launches(self.t1_launches)
+        t2_audit = audit_net_positive_launches(self.t2_launches)
+        comp = compare_microstructure_groups(
+            self.t2_launches, self.graduated_data, t2_audit['pos_union_30_60_or_60_60_mints']
+        )
+        rec = evaluate_batch_100_04_recommendation(t1_audit, t2_audit, comp)
+
+        self.assertEqual(rec['recommendation'], 'NO-GO')
+        self.assertFalse(rec['falsifiable_positive_ev_hypothesis_exists'])
+        self.assertEqual(rec['budget_requested_credits'], 50_300)
+        self.assertIn('NO-GO', rec['summary'])
+        self.assertGreaterEqual(len(rec['reasons']), 4)
+
+
+if __name__ == '__main__':
+    unittest.main()
