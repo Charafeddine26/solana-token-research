@@ -19,6 +19,7 @@ from suite.microstructure_diagnostic import (
     audit_net_positive_launches,
     compare_microstructure_groups,
     evaluate_batch_100_04_recommendation,
+    evaluate_filter_falsification,
     extract_graduated_launches_microstructure,
     run_bl05_diagnostic
 )
@@ -111,6 +112,52 @@ class MicrostructureDiagnosticTests(unittest.TestCase):
         self.assertGreater(c30['group_a_net_positive']['non_creator_buyers']['median'], 50)
         self.assertGreater(c30['group_b_graduated_combined']['non_creator_buyers']['median'], 80)
         self.assertLess(c30['group_c_net_negative']['non_creator_buyers']['median'], 25)
+
+        # Verify all 7 metrics are exported in group_b_graduated_curve_alone
+        curve_alone = c30['group_b_graduated_curve_alone']
+        self.assertEqual(curve_alone['trades']['median'], 7.0)
+        self.assertEqual(curve_alone['non_creator_buyers']['median'], 6.0)
+        self.assertEqual(curve_alone['top_buyer_fraction']['median'], 0.4407)
+        self.assertEqual(curve_alone['top_buyer_fraction']['mean'], 0.3833)
+        self.assertEqual(curve_alone['creator_net_sol']['median'], 0.0494)
+        self.assertEqual(curve_alone['prior_buyer_sell_sol']['median'], 0.0)
+        self.assertEqual(curve_alone['buy_volume_sol']['median'], 85.0054)
+        self.assertEqual(curve_alone['buy_volume_sol']['mean'], 85.0054)
+        self.assertEqual(curve_alone['sell_volume_sol']['median'], 0.0)
+
+    def test_filter_falsification_on_track_2(self):
+        """Verify that filtering Track 2 for Group a thresholds selects mostly losing trades.
+        
+        Thresholds: non_creator_buyers >= 80, top_buyer_fraction <= 0.15, buy_volume_sol >= 30.0.
+        Proves that Group a medians are necessary for price movement but are NOT a positive-EV separator.
+        """
+        ff = evaluate_filter_falsification(self.t2_launches)
+        
+        # At 30s: exactly 12 launches selected, 11/12 losses at 30+60s (91.67%), 12/12 losses at 30+180s (100.0%)
+        ff30 = ff['age_30']
+        self.assertEqual(ff30['selected_launches_count'], 12)
+        self.assertEqual(ff30['loss_count_at_plus_60'], 11)
+        self.assertEqual(ff30['loss_rate_at_plus_60'], 91.67)
+        self.assertEqual(ff30['loss_count_at_plus_180'], 12)
+        self.assertEqual(ff30['loss_rate_at_plus_180'], 100.0)
+        
+        # Check Ord 100 collapse from +495.04 bps to -7,760.14 bps
+        ord100 = next(item for item in ff30['selected_launches'] if item['ordinal'] == 100)
+        self.assertEqual(ord100['r60']['net_return_bps'], 495.04)
+        self.assertEqual(ord100['r180']['net_return_bps'], -7760.14)
+
+        # At 60s: exactly 19 launches selected, 18/19 losses at 60+60s (94.74%), 19/19 losses at 60+180s (100.0%)
+        ff60 = ff['age_60']
+        self.assertEqual(ff60['selected_launches_count'], 19)
+        self.assertEqual(ff60['loss_count_at_plus_60'], 18)
+        self.assertEqual(ff60['loss_rate_at_plus_60'], 94.74)
+        self.assertEqual(ff60['loss_count_at_plus_180'], 19)
+        self.assertEqual(ff60['loss_rate_at_plus_180'], 100.0)
+        
+        # Check Ord 42 drop from +155.24 bps to -802.95 bps
+        ord42 = next(item for item in ff60['selected_launches'] if item['ordinal'] == 42)
+        self.assertEqual(ord42['r60']['net_return_bps'], 155.24)
+        self.assertEqual(ord42['r180']['net_return_bps'], -802.95)
 
     def test_batch_100_04_recommendation_is_strict_no_go(self):
         """Verify that evaluate_batch_100_04_recommendation strictly returns NO-GO."""

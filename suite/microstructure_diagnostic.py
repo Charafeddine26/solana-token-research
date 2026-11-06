@@ -351,7 +351,12 @@ def compare_microstructure_groups(track_2_launches, graduated_launches, t2_net_p
         # 4. Group b: Graduated (Curve only)
         b_curv = [g['curve_features'][k] for g in graduated_launches]
         b_curv_trades = [x['total_trades'] for x in b_curv]
+        b_curv_ncb = [x['non_creator_buyers'] for x in b_curv]
+        b_curv_tbf = [x['top_buyer_fraction'] for x in b_curv]
+        b_curv_cnet = [x['creator_net_sol'] for x in b_curv]
+        b_curv_pbs = [x['prior_buyer_sell_sol'] for x in b_curv]
         b_curv_buy_sol = [x['buy_volume_sol'] for x in b_curv]
+        b_curv_sell_sol = [x['sell_volume_sol'] for x in b_curv]
 
         comparison[k] = {
             'group_a_net_positive': {
@@ -377,7 +382,12 @@ def compare_microstructure_groups(track_2_launches, graduated_launches, t2_net_p
             'group_b_graduated_curve_alone': {
                 'count': len(graduated_launches),
                 'trades': summarize_metric_list(b_curv_trades),
+                'non_creator_buyers': summarize_metric_list(b_curv_ncb),
+                'top_buyer_fraction': summarize_metric_list(b_curv_tbf),
+                'creator_net_sol': summarize_metric_list(b_curv_cnet),
+                'prior_buyer_sell_sol': summarize_metric_list(b_curv_pbs),
                 'buy_volume_sol': summarize_metric_list(b_curv_buy_sol),
+                'sell_volume_sol': summarize_metric_list(b_curv_sell_sol),
                 'note': 'Curve completed at slot 0 (age 0s); 100% of real curve tokens purchased before 1s.'
             },
             'group_c_net_negative': {
@@ -395,7 +405,61 @@ def compare_microstructure_groups(track_2_launches, graduated_launches, t2_net_p
     return comparison
 
 
-def evaluate_batch_100_04_recommendation(t1_audit, t2_audit, group_comp):
+def evaluate_filter_falsification(track_2_launches, pos_lamports=50_000_000, regime_name='realistic'):
+    """Test whether Group a apparent microstructure thresholds create a profitable filter on Track 2.
+
+    Thresholds: non_creator_buyers >= 80, top_buyer_fraction <= 0.15, buy_volume_sol >= 30.0.
+    Evaluates selection counts, loss rates, and return decay from +60s to +180s.
+    """
+    falsification_results = {}
+
+    for age in (30, 60):
+        k = f'age_{age}'
+        selected = []
+        for l in track_2_launches:
+            feat_st = l['features'][k]['status']
+            if feat_st != 'verified':
+                continue
+            tot = l['features'][k]['features']['total']
+            ncb = tot['non_creator_buyers']
+            tbf = tot['top_buyer_fraction']
+            b_sol = tot['buy_lamports'] / 1e9
+
+            if ncb is not None and tbf is not None and ncb >= 80 and tbf <= 0.15 and b_sol >= 30.0:
+                r60 = simulate_hypothetical_round_trip(l, age, 60, 0, 0, pos_lamports, regime_name)
+                r180 = simulate_hypothetical_round_trip(l, age, 180, 0, 0, pos_lamports, regime_name)
+                selected.append({
+                    'batch': l['batch'],
+                    'ordinal': l['ordinal'],
+                    'mint': l['mint'],
+                    'r60': r60,
+                    'r180': r180
+                })
+
+        count = len(selected)
+        loss_60_count = sum(1 for item in selected if not item['r60'].get('profitable', False))
+        loss_180_count = sum(1 for item in selected if not item['r180'].get('profitable', False))
+        loss_rate_60 = round((loss_60_count / count) * 100, 2) if count else 0.0
+        loss_rate_180 = round((loss_180_count / count) * 100, 2) if count else 0.0
+
+        falsification_results[k] = {
+            'thresholds': {
+                'non_creator_buyers_gte': 80,
+                'top_buyer_fraction_lte': 0.15,
+                'buy_volume_sol_gte': 30.0
+            },
+            'selected_launches_count': count,
+            'loss_count_at_plus_60': loss_60_count,
+            'loss_rate_at_plus_60': loss_rate_60,
+            'loss_count_at_plus_180': loss_180_count,
+            'loss_rate_at_plus_180': loss_rate_180,
+            'selected_launches': selected
+        }
+
+    return falsification_results
+
+
+def evaluate_batch_100_04_recommendation(t1_audit, t2_audit, group_comp, filter_falsification=None):
     """Synthesize evidence and formulate objective Go / No-Go decision for batch-100-04."""
     t1_win_rate_30_60 = len(t1_audit['pos_30_60_mints']) / t1_audit['total_launches']
     t2_win_rate_30_60 = len(t2_audit['pos_30_60_mints']) / t2_audit['total_launches']
@@ -410,6 +474,7 @@ def evaluate_batch_100_04_recommendation(t1_audit, t2_audit, group_comp):
         f"Depressed win rates: Track 1 achieves {t1_win_rate_30_60:.2%} (30+60) and {t1_win_rate_60_60:.2%} (60+60); Track 2 achieves {t2_win_rate_30_60:.2%} (30+60) and {t2_win_rate_60_60:.2%} (60+60). Over 95% of launches lose capital across all cohorts.",
         "Total annihilation of persistent-flow edge: Opening net-positive flow (N = 16) yields 0.00% win rate and median net returns of -17.53% (60+60) and -62.86% (60+180) due to co-occurring secondary dumping.",
         "Microstructure paradox: 100% of tokens that graduated (N = 4) completed the curve at slot 0 (age 0s) and migrated instantly. Tokens lingering on the curve at 30s/60s are adverse-selection remnants with stalling momentum and aggressive seller extraction.",
+        "Filter falsification: Filtering Track 2 for Group a's thresholds (non_creator_buyers >= 80, top_buyer_fraction <= 0.15, buy_volume_sol >= 30.0) yields 91.67% losses at 30+60s (100% at 30+180s) and 94.74% losses at 60+60s (100% at 60+180s), proving high activity thresholds do not isolate a profitable trading signal.",
         "Latency sensitivity: Even among the 3 net-positive Track 2 launches, a 5-second execution delay flips 66.7% of them (2 of 3) into net losses."
     ]
 
@@ -450,8 +515,9 @@ def run_bl05_diagnostic(base_dir=None):
     group_comp = compare_microstructure_groups(
         t2_launches, graduated, t2_audit['pos_union_30_60_or_60_60_mints']
     )
+    filter_falsification = evaluate_filter_falsification(t2_launches)
 
-    rec = evaluate_batch_100_04_recommendation(t1_audit, t2_audit, group_comp)
+    rec = evaluate_batch_100_04_recommendation(t1_audit, t2_audit, group_comp, filter_falsification)
 
     return {
         'model_version': MODEL_VERSION,
@@ -459,5 +525,6 @@ def run_bl05_diagnostic(base_dir=None):
         'track_2_audit': t2_audit,
         'graduated_launches': graduated,
         'group_comparison': group_comp,
+        'filter_falsification': filter_falsification,
         'batch_100_04_recommendation': rec
     }

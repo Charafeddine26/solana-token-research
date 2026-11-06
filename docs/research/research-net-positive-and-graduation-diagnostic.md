@@ -117,13 +117,13 @@ To understand what distinguishes tokens that appreciate from the broader market,
 
 | Metric | Group a: Net-Positive ($N = 3$)<br>Median (Mean) | Group b: Graduated ($N = 4$)<br>Combined Stream Median (Mean) | Group b: Graduated ($N = 4$)<br>Bonding Curve Alone | Group c: Net-Negative ($N = 84$)<br>Median (Mean) |
 | :--- | :---: | :---: | :---: | :---: |
-| **Total Trades (Count)** | **118.0** (144.7) | **207.0** (197.8) | 7.0 (8.0) | **52.0** (84.3) |
-| **Non-Creator Buyers (Count)** | **85.0** (90.0) | **105.0** (93.3) | 6.0 (7.0) | **17.0** (37.5) |
-| **Top Buyer Fraction** | **0.1250** (0.1181) | **0.4015** (0.3787) | 0.2222 (0.2019) | **0.2824** (0.4139) |
-| **Creator Net SOL** | **+1.3337** (+0.1714) | **-0.1837** (-0.2851) | +0.0494 (+0.0519) | **-0.2141** (-0.8440) |
-| **Prior-Buyer Sell SOL** | **12.4916** (12.4462) | **3.3053** (3.4822) | 0.0000 (0.0000) | **7.2061** (11.7786) |
-| **Gross Buy Volume (SOL)** | **41.0767** (35.5284) | **149.1209** (145.4855) | 85.0104 (85.0104) | **19.6331** (23.6721) |
-| **Gross Sell Volume (SOL)** | **13.6598** (12.8356) | **3.3053** (3.4822) | 0.0000 (0.0000) | **12.2685** (16.5851) |
+| **Total Trades (Count)** | **118.0** (144.7) | **207.0** (197.8) | **7.0** (8.0) | **52.0** (84.3) |
+| **Non-Creator Buyers (Count)** | **85.0** (90.0) | **105.0** (93.3) | **6.0** (7.0) | **17.0** (37.5) |
+| **Top Buyer Fraction** | **0.1250** (0.1181) | **0.4015** (0.3787) | **0.4407** (0.3833) | **0.2824** (0.4139) |
+| **Creator Net SOL** | **+1.3337** (+0.1714) | **-0.1837** (-0.2851) | **+0.0494** (+0.0519) | **-0.2141** (-0.8440) |
+| **Prior-Buyer Sell SOL** | **12.4916** (12.4462) | **3.3053** (3.4822) | **0.0000** (0.0000) | **7.2061** (11.7786) |
+| **Gross Buy Volume (SOL)** | **41.0767** (35.5284) | **149.1209** (145.4855) | **85.0054** (85.0054) | **19.6331** (23.6721) |
+| **Gross Sell Volume (SOL)** | **13.6598** (12.8356) | **3.3053** (3.4822) | **0.0000** (0.0000) | **12.2685** (16.5851) |
 
 ---
 
@@ -131,13 +131,13 @@ To understand what distinguishes tokens that appreciate from the broader market,
 
 | Metric | Group a: Net-Positive ($N = 3$)<br>Median (Mean) | Group b: Graduated ($N = 4$)<br>Combined Stream Median (Mean) | Group b: Graduated ($N = 4$)<br>Bonding Curve Alone | Group c: Net-Negative ($N = 84$)<br>Median (Mean) |
 | :--- | :---: | :---: | :---: | :---: |
-| **Total Trades (Count)** | **245.0** (353.0) | **378.0** (381.3) | 7.0 (8.0) | **56.5** (123.0) |
-| **Non-Creator Buyers (Count)** | **170.0** (161.0) | **129.5** (131.5) | 6.0 (7.0) | **18.0** (51.5) |
-| **Top Buyer Fraction** | **0.0846** (0.0879) | **0.3896** (0.3666) | 0.2222 (0.2019) | **0.2790** (0.4013) |
-| **Creator Net SOL** | **-2.1924** (-1.2151) | **-0.6443** (-1.1391) | +0.0494 (+0.0519) | **-0.3848** (-0.9511) |
-| **Prior-Buyer Sell SOL** | **26.9624** (25.2074) | **7.6332** (6.4353) | 0.0000 (0.0000) | **9.7453** (15.5540) |
-| **Gross Buy Volume (SOL)** | **51.9940** (51.1273) | **152.8784** (150.4449) | 85.0104 (85.0104) | **20.2838** (27.0325) |
-| **Gross Sell Volume (SOL)** | **33.0358** (33.4636) | **7.6332** (6.4353) | 0.0000 (0.0000) | **19.7245** (22.8827) |
+| **Total Trades (Count)** | **245.0** (353.0) | **378.0** (381.3) | **7.0** (8.0) | **56.5** (123.0) |
+| **Non-Creator Buyers (Count)** | **170.0** (161.0) | **129.5** (131.5) | **6.0** (7.0) | **18.0** (51.5) |
+| **Top Buyer Fraction** | **0.0846** (0.0879) | **0.3896** (0.3666) | **0.4407** (0.3833) | **0.2790** (0.4013) |
+| **Creator Net SOL** | **-2.1924** (-1.2151) | **-0.6443** (-1.1391) | **+0.0494** (+0.0519) | **-0.3848** (-0.9511) |
+| **Prior-Buyer Sell SOL** | **26.9624** (25.2074) | **7.6332** (6.4353) | **0.0000** (0.0000) | **9.7453** (15.5540) |
+| **Gross Buy Volume (SOL)** | **51.9940** (51.1273) | **152.8784** (150.4449) | **85.0054** (85.0054) | **20.2838** (27.0325) |
+| **Gross Sell Volume (SOL)** | **33.0358** (33.4636) | **7.6332** (6.4353) | **0.0000** (0.0000) | **19.7245** (22.8827) |
 
 ---
 
@@ -173,6 +173,23 @@ Tokens that remain on the bonding curve at 30s or 60s are tokens that **failed t
 2. **Sniper Liquidity Extraction**: The early snipers who bought in the first 5 seconds begin selling off their positions (prior-buyer selling), driving prices down.
 3. **Severe Asymmetry**: Only $1.15\%\text{ to } 4.85\%$ of launches overcome this hurdle. Over $95\%$ of curve entries at 30s/60s lose money.
 
+### 3. Filter Falsification: Group a Microstructure Thresholds Are Not a Positive-EV Separator
+A naive interpretation of Group a's microstructure medians might hypothesize that filtering for these characteristics—specifically:
+- Non-creator buyers: $\ge 80$
+- Top-buyer fraction: $\le 0.15$ ($15\%$)
+- Gross buy volume: $\ge 30.0\text{ SOL}$
+
+would isolate winning launches. We evaluated this filter across the entire active Track 2 cohort ($N = 87$) at both decision checkpoints:
+
+* **At Age 30s (Selected $N = 12$ Launches)**:
+  - **11 of 12 ($91.67\%$) lose money** at $30+60\text{s}$. Only Ordinal 100 achieves a temporary gain ($+495.04\text{ bps}$).
+  - **12 of 12 ($100.0\%$) lose money** at $30+180\text{s}$. Ordinal 100 collapses from $+495.04\text{ bps}$ to **$-7,760.14\text{ bps}$**.
+* **At Age 60s (Selected $N = 19$ Launches)**:
+  - **18 of 19 ($94.74\%$) lose money** at $60+60\text{s}$. Only Ordinal 42 achieves a slight gain ($+155.24\text{ bps}$).
+  - **19 of 19 ($100.0\%$) lose money** at $60+180\text{s}$. Ordinal 42 drops from $+155.24\text{ bps}$ to **$-802.95\text{ bps}$**.
+
+This proves empirically that broad buyer participation and high volume are **necessary conditions for upward price movement, but they are NOT sufficient positive-EV separators**. High-volume curve environments attract intense sniper and creator liquidity extraction that overpowers secondary buyers within 60 to 180 seconds.
+
 ---
 
 ## 5. Go / No-Go Recommendation for `batch-100-04` ($50,300$ Credits)
@@ -202,6 +219,7 @@ Tokens that remain on the bonding curve at 30s or 60s are tokens that **failed t
      * Naive 30s entry: $-7.01\%\text{ to } -7.33\%$ median net return.
      * Naive 60s entry: $-6.86\%\text{ to } -6.89\%$ median net return.
      * Opening persistent flow ($N = 16$): $-17.53\%$ net return at $+60\text{s}$, $-62.86\%$ at $+180\text{s}$, with $0.00\%$ win rate.
+     * High-breadth / high-volume filtered entries: $91.67\%\text{ to } 94.74\%$ losses at $+60\text{s}$, and $100.0\%$ losses at $+180\text{s}$.
 2. **Additional Data Collection Will Not Change Physical Market Friction**:
    - The $\ge 688\text{ bps}$ ($6.88\%$) friction floor is an immutable property of Solana transaction priority fees, Jito block inclusion tips, and Pump v3 bonding curve fee structures.
    - Collecting 100 more launches in `batch-100-04` will not alter this arithmetic; it will merely spend $50,300$ credits to collect more instances of $-7\%$ median losses.
@@ -216,6 +234,6 @@ Tokens that remain on the bonding curve at 30s or 60s are tokens that **failed t
 The complete diagnostic is fully implemented and tested offline:
 - Diagnostic Engine: [`suite/microstructure_diagnostic.py`](file:///Users/charafeddine/.gemini/antigravity/scratch/solana-token-research/suite/microstructure_diagnostic.py)
 - CLI Audit Tool: [`scripts/audit_net_positive_and_graduated.py`](file:///Users/charafeddine/.gemini/antigravity/scratch/solana-token-research/scripts/audit_net_positive_and_graduated.py)
-- Unit Tests: [`tests/test_microstructure_diagnostic.py`](file:///Users/charafeddine/.gemini/antigravity/scratch/solana-token-research/tests/test_microstructure_diagnostic.py) (6 passing unit tests, $13.36\text{s}$)
-- Full Test Suite: 164 passing tests across the repository.
+- Unit Tests: [`tests/test_microstructure_diagnostic.py`](file:///Users/charafeddine/.gemini/antigravity/scratch/solana-token-research/tests/test_microstructure_diagnostic.py) (7 passing unit tests, $13.29\text{s}$)
+- Full Test Suite: 165 passing tests across the repository.
 - Total Credits Consumed in `BL-05`: **0 Helius Credits** (17,348 cumulative).

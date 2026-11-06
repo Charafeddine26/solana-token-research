@@ -49,6 +49,7 @@ def main():
         print(f"\n--- Features at {age}s ---")
         ga = comp[k]['group_a_net_positive']
         gb = comp[k]['group_b_graduated_combined']
+        gb_c = comp[k]['group_b_graduated_curve_alone']
         gc = comp[k]['group_c_net_negative']
         
         metrics = [
@@ -60,16 +61,30 @@ def main():
             ('Gross Buy Volume (SOL)', 'buy_volume_sol'),
             ('Gross Sell Volume (SOL)', 'sell_volume_sol'),
         ]
-        print(f"{'Metric':<30} | {'Group a (Net-Pos N=3)':<22} | {'Group b (Grad N=4)':<22} | {'Group c (Net-Neg N=84)':<22}")
-        print("-" * 105)
+        print(f"{'Metric':<28} | {'Group a (Net-Pos)':<18} | {'Group b (Grad Comb)':<19} | {'Group b (Curve)':<17} | {'Group c (Net-Neg)':<18}")
+        print("-" * 110)
         for label, m_key in metrics:
-            a_val = f"med={ga[m_key]['median']} mean={ga[m_key]['mean']}"
-            b_val = f"med={gb[m_key]['median']} mean={gb[m_key]['mean']}"
-            c_val = f"med={gc[m_key]['median']} mean={gc[m_key]['mean']}"
-            print(f"{label:<30} | {a_val:<22} | {b_val:<22} | {c_val:<22}")
+            a_val = f"{ga[m_key]['median']} ({ga[m_key]['mean']})"
+            b_val = f"{gb[m_key]['median']} ({gb[m_key]['mean']})"
+            bc_val = f"{gb_c[m_key]['median']} ({gb_c[m_key]['mean']})"
+            c_val = f"{gc[m_key]['median']} ({gc[m_key]['mean']})"
+            print(f"{label:<28} | {a_val:<18} | {b_val:<19} | {bc_val:<17} | {c_val:<18}")
+
+    ff = diag.get('filter_falsification', {})
+    if ff:
+        print("\n" + "="*80)
+        print("3. FILTER FALSIFICATION AUDIT (Testing Group a Thresholds on Track 2 N=87)")
+        print("="*80)
+        for age in (30, 60):
+            k = f'age_{age}'
+            item = ff[k]
+            print(f"At {age}s (Thresholds: NCB >= 80, TBF <= 0.15, Buy Vol >= 30 SOL):")
+            print(f"  Selected Launches: {item['selected_launches_count']}")
+            print(f"  Loss at +60s:  {item['loss_count_at_plus_60']} / {item['selected_launches_count']} ({item['loss_rate_at_plus_60']}%)")
+            print(f"  Loss at +180s: {item['loss_count_at_plus_180']} / {item['selected_launches_count']} ({item['loss_rate_at_plus_180']}%)")
 
     print("\n" + "="*80)
-    print("3. BATCH-100-04 GO / NO-GO RECOMMENDATION")
+    print("4. BATCH-100-04 GO / NO-GO RECOMMENDATION")
     print("="*80)
     print(f"Decision: {rec['recommendation']}")
     print(f"Positive-EV Hypothesis Identified: {rec['falsifiable_positive_ev_hypothesis_exists']}")
