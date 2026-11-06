@@ -255,8 +255,8 @@ An independent audit of the cross-track empirical comparison and the formal rese
     2. **BL-02 (Deepen Track 2 Post-Graduation AMM Analysis)**: **Completed & Verified**; 0 provider credits; native `boost_buy_and_burn` decoding, SPL token burn extraction, 84.9904 SOL split verification, and 0 continuity gaps across all 4 pools (`docs/research/research-track-2-amm-graduation-analysis.md`).
     3. **BL-03 (Next Live Allocation Proposal toward Gate 3)**: **Completed (Offline Preparation)**; 0 provider credits; intake resilience architecture (`suite/discovery_cohort.py`, `tests/test_discovery_cohort.py`), dual-track materialization helper (`suite/research_materialize.py`, `tests/test_dual_track_materialize.py`), and formal pre-registration proposal (`docs/research/research-batch-100-04-proposal.md`) specifying 7,172 operations / 50,300 credits hard ceilings, neutral hypotheses H1–H4, and operator authorization gate.
 - **Automated Test Suite Verification:**
-  - Verified 7 dedicated tests in `tests/test_cross_track.py`, 16 dedicated tests in `tests/test_piecewise_recovery.py`, 12 dedicated tests in `tests/test_shadow_engine.py`, 5 dedicated discovery intake tests in `tests/test_discovery_cohort.py`, and 2 dedicated dual-track materialization tests in `tests/test_dual_track_materialize.py`.
-  - Verified full test suite passing: **138 tests with 0 errors**.
+  - Verified 7 dedicated tests in `tests/test_cross_track.py`, 16 dedicated tests in `tests/test_piecewise_recovery.py`, 12 dedicated tests in `tests/test_shadow_engine.py`, 5 dedicated discovery intake tests in `tests/test_discovery_cohort.py`, 2 dedicated dual-track materialization tests in `tests/test_dual_track_materialize.py`, 15 dedicated execution model tests in `tests/test_execution_model.py`, and 5 dedicated cross-track execution tests in `tests/test_cross_track_execution.py`.
+  - Verified full test suite passing: **158 tests with 0 errors**.
 - **Dashboard & Report Routing Verification:**
   - Audited cumulative results dashboard (`/results?batch=cumulative`) and confirmed live rendering of the cross-track comparison table and selection bias findings.
   - Verified report routing in `Handler.route()` for `/reports/cross-track-comparison` and `/reports/research-backlog`.
@@ -287,6 +287,24 @@ An independent audit of backlog item BL-03 verified the offline deliverables:
    - Verified mathematical derivation of hard operational ceilings directly from code paths: **7,172 operations / 50,300 credits** (expected use: **1,200–2,500 operations / 10,000–18,000 credits**).
    - Verified neutral, falsifiable formulations of hypotheses H1 (activity-associated barrier selection bias), H2 (prior-buyer selling vs generic secondary sells), H3 (creator net outflows), and H4 (post-60s persistent flow return trajectories) with non-parametric tests, Cliff's $\delta$, median differences, and bootstrap CIs.
    - Reaffirmed that `batch-100-04` is NOT registered in `suite/research_run.py`, no credits or sockets are authorized, and execution requires separate explicit operator authorization.
+
+## Option A: Cross-Track Execution Friction & Net-Return Feasibility Audit
+
+An independent audit of the offline execution friction reconciliation across Track 1 ($N = 103$), Track 2 ($N = 87$), and Track 2 Persistent Flow ($N = 16$) verified:
+1. **Model Mechanics & Precision (`suite/cross_track_execution.py`, `suite/execution_model.py`):**
+   - Verified that simulated round-trip trades enforce exact Pump v3 integer math with ceiling rounding, fee accounting (protocol 95 bps, creator 30 bps, buyback 5,000 bps), and constant-product price impact.
+   - Verified that fixed network fees and Jito MEV bundle tip hurdles are explicitly modeled across Optimistic (30k lamports), Realistic (2.11M lamports), and Pessimistic (10.41M lamports) regimes.
+   - Verified that where historical execution receipts are absent, certified executable returns fail closed as `unavailable` with explicit label `parameterized_hypothetical_simulation`.
+2. **Empirical Findings & Profitability Collapse (`docs/research/research-cross-track-execution-friction-report.md`):**
+   - **General Population Net Loss**: In both Track 1 ($N = 103$) and Track 2 ($N = 87$), realistic friction ($0.05\text{ SOL}$, $0.001\text{ SOL}$ tip) produces median net returns of **$-686.43\text{ bps}$** to **$-733.31\text{ bps}$**, with win rates $<3\%$. Over 95% of launches fail to overcome the combined $688\text{ bps}$ curve fee + price impact + tip hurdle.
+   - **Complete Collapse of Persistent-Flow Edge**: In Track 2 Persistent Flow ($N = 16$), net median returns collapse to **$-1,753.14\text{ bps}$** ($-17.53\%$) at $60+60\text{s}$ and **$-6,285.99\text{ bps}$** ($-62.86\%$) at $60+180\text{s}$, with a win rate of **$0.00\%$ (0 of 16)**.
+   - **Small-Position Hurdle**: On $0.01\text{ SOL}$ trades, fixed tips impose an immediate $21.10\%\text{ to } 104.10\%$ loss hurdle, rendering micro-allocations completely non-viable.
+3. **Automated Test Suite Verification:**
+   - Verified 5 dedicated tests in `tests/test_cross_track_execution.py` and 15 dedicated tests in `tests/test_execution_model.py`.
+   - Verified full test suite passing: **158 tests with 0 errors**.
+4. **Zero Spending & Safety Determination:**
+   - Exactly 0 provider RPC calls, 0 Helius credits consumed, and 0 live sockets opened.
+   - Live buying scores and automated purchase rules remain **STRICTLY PROHIBITED**.
 
 The production evidence index (`work/token-research-suite/knowledge.sqlite`) was queried read-only. It holds **59,327 rows across seven archived cohorts and 964 distinct token mints** (including 6,848 rows and 50 mints from `batch-100-03`, 29,127 rows and 338 mints from `batch-100-02`, 20,027 rows and 220 mints from `batch-100-01`, 1,914 rows from `finalized-checkout-01`, 881 rows from `operational-checkout-02`, 500 rows from `pilot-100-frozen`, and 30 rows from `integrated-prospective-20261105-01`). All archived audit views rendered. The frozen pilot retained 95 complete and five partial cases, with 78 numerical price outcomes at age 120 + 60 and 74 at age 120 + 180. The earlier integrated run audit reproduced the frozen hashes, phase ledger, receipt ordering and the fact that all six scheduled checkpoints followed stream closure.
 

@@ -8,6 +8,7 @@ Build a large evidence-backed Solana launch knowledge base, study favorable purc
 
 - [Acceptance matrix](docs/research/research-acceptance-matrix.md)
 - [Independent offline acceptance](docs/research/research-independent-acceptance.md)
+- [Cross-track execution friction report](docs/research/research-cross-track-execution-friction-report.md)
 - [Gate 3 batch-100-04 pre-registration proposal](docs/research/research-batch-100-04-proposal.md)
 - [Track 3 shadow prototype report](docs/research/research-track-3-shadow-prototype-report.md)
 - [Track 2 AMM graduation analysis](docs/research/research-track-2-amm-graduation-analysis.md)
@@ -232,10 +233,21 @@ An offline empirical comparison between the **Track 1 Standard-Pump Benchmark Co
 - **BL-02 (Deepen Track 2 Post-Graduation AMM Analysis)**: **Completed & Verified** (Report: `docs/research/research-track-2-amm-graduation-analysis.md`).
 - **BL-03 (Next Live Allocation Proposal toward Gate 3 1,000-Attempt Target)**: **Completed (Offline Preparation)** (Proposal: `docs/research/research-batch-100-04-proposal.md`). Implemented intake resilience with configurable `connection_cap` and bounded exponential backoff in `suite/discovery_cohort.py`, implemented dual-track materialization helper in `suite/research_materialize.py` reproducing exact historical invariants (Track 1 $N = 103$, Track 2 $N = 87$ outcome-recovered, $N = 93$ behavior-recovered, 4 continuous AMM pools), formulated neutral hypotheses H1–H4 with non-parametric tests, and specified exact worst-case hard ceilings (7,172 operations / 50,300 credits; expected: 1,200–2,500 operations / 10,000–18,000 credits). Live execution requires explicit operator authorization.
 
-Strictly zero provider spending was authorized or occurred during this project. Full test suite passes: **138 unit tests with 0 errors**.
+### Cross-Track Execution Friction Reconciliation (Option A Completed Offline)
+
+An offline execution friction and net-return feasibility evaluation was conducted across Track 1 ($N = 103$), Track 2 ($N = 87$), and the Track 2 Persistent-Flow Subset ($N = 16$):
+- **Core Finding**: Across all evaluated horizons, positions, and friction regimes, realistic Solana execution friction (Pump v3 curve fees + constant-product price impact + priority fees + Jito MEV tips) completely eliminates net profitability. Over 95% of launches produce net losses across both populations.
+- **Persistent-Flow Collapse**: The 16 persistent-flow launches in Track 2 suffer 0.00% win rates at $60+60\text{s}$ (net median: $-1,753.14\text{ bps}$) and $60+180\text{s}$ (net median: $-6,285.99\text{ bps}$), proving that opening flow persistence acts as exit liquidity for early curve accumulators rather than a viable long buying signal.
+- **Retail Capital Trap**: On $0.01\text{ SOL}$ positions, fixed tips and priority fees impose an immediate $21.10\%\text{ to } 104.10\%$ loss hurdle, rendering micro-allocations economically unfeasible.
+- **Report & Modules**: Published in [`docs/research/research-cross-track-execution-friction-report.md`](docs/research/research-cross-track-execution-friction-report.md) with implementation in [`suite/cross_track_execution.py`](suite/cross_track_execution.py) and [`suite/execution_model.py`](suite/execution_model.py).
+
+Strictly zero provider spending was authorized or occurred during this project. Full test suite passes: **158 unit tests with 0 errors**.
 
 ## Main modules
 
+- `suite/cross_track_execution.py`: Parameterized execution friction and net-return feasibility evaluation across Track 1 ($N = 103$) and Track 2 ($N = 87$).
+- `suite/execution_model.py`: Evidence-gated Pump SOL v3 quote and simulated round-trip mechanics.
+- `suite/execution_observed.py`: Replay of observed Pump v3 invocations.
 - `suite/shadow_engine.py`: Track 3 prospective shadow evaluation engine, arrival jitter simulator, transport health ledger, quote drift calculator, and isolated shadow audit logger.
 - `suite/pumpswap.py`: PumpSwap AMM IDL decoder, swap and `boost_buy_and_burn` validation, token balances with v0 ALT resolution, and vault continuity checking.
 - `suite/cross_track.py`: Track 1 vs Track 2 empirical comparison engine, statistical tests (Mann-Whitney U, Cliff's delta), and cohort metrics.

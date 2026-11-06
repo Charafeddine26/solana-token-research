@@ -971,7 +971,8 @@ def recover_launch(pipeline_db, job_row):
         remaining_uncertainty='; '.join(remaining_uncertainty) if remaining_uncertainty else 'none',
         suitability=suitability,
         trades=trades,
-        history_coverage_limit=history_coverage_limit
+        history_coverage_limit=history_coverage_limit,
+        timeline_anchors=timeline_anchors
     )
     if amm_analysis:
         result['amm_graduation_analysis'] = amm_analysis

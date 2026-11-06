@@ -11,6 +11,7 @@ This backlog formalizes unselected research options and future engineering works
 | **BL-01** | Track 3 Prospective Shadow Engine | Track 3 | **0 Credits** (Offline Replay / Mock Sockets) | Track 3 Report (`research-track-3-shadow-prototype-report.md`) | Completed |
 | **BL-02** | Deepen Track 2 Post-Graduation AMM Analysis | Track 2 | **0 Credits** (Offline Saved Histories) | Track 2 AMM Report (`research-track-2-amm-graduation-analysis.md`) | Completed |
 | **BL-03** | Next Live Allocation Proposal (Gate 3 Milestone) | Track 1 & 2 | **50,300 Credits Hard Cap** (Proposal Ready; Zero Spend Authorized) | Cross-Track Comparison (`research-cross-track-comparison.md`) | Completed (Preparation) |
+| **BL-04** | Cross-Track Execution Friction Evaluation | Track 1 & 2 | **0 Credits** (Offline Simulation / Saved Histories) | Track 2 Recovery & Track 3 Specs | Completed |
 
 ---
 
@@ -80,6 +81,29 @@ This backlog formalizes unselected research options and future engineering works
   - Live collection must not start until an explicit authorization request is approved by the operator with confirmed funding.
   - Zero live sockets, zero RPC calls, and no registration of `batch-100-04` in `research_run.py` during offline preparation.
   - Retain all historical batches (Batches 1, 2, and 3), `recovered_piecewise.sqlite`, and `shadow_audit.sqlite` strictly immutable.
+
+---
+
+### BL-04: Cross-Track Execution Friction & Net-Return Feasibility Evaluation
+* **Track**: Cross-Track Integration (Track 1 & Track 2 Retrospective Analysis)
+* **Status**: Completed (Offline Analysis Verified - Zero Provider Spending)
+* **Provider Cost**: Exactly **0 provider credits** (Executed exclusively using local saved timelines and exact Pump v3 integer math).
+* **Objective**:
+  Reconcile the parameterized execution friction model across Track 1 Benchmark ($N = 103$), Track 2 Recovered Active ($N = 87$), and Track 2 Opening Persistent-Flow ($N = 16$). Measure the impact of Pump v3 curve fees, constant-product price impact, priority fees, Jito MEV tips, and inclusion delay on net returns.
+* **Technical Scope**:
+  1. **Cross-Track Evaluation Engine (`suite/cross_track_execution.py`)**: Implemented parameterized simulation evaluating positions ($0.01, 0.05, 0.10\text{ SOL}$), horizons ($30+60, 30+180, 60+60, 60+180$), delays ($0\text{s}, 1\text{s}, 5\text{s}$), and tip regimes (Optimistic, Realistic, Pessimistic).
+  2. **Pump SOL v3 Mechanics Integration (`suite/execution_model.py`, `suite/execution_observed.py`)**: Integrated exact integer arithmetic for quotes, fees, buybacks, and simulated round trips.
+  3. **Empirical Findings (`docs/research/research-cross-track-execution-friction-report.md`)**:
+     - Confirmed total collapse of net profitability: realistic friction imposes a mandatory $\ge 688\text{ bps}$ hurdle, reducing win rates to $<3\%$ in general populations.
+     - Confirmed $0.00\%$ win rate on persistent-flow launches ($N = 16$) at $60+60\text{s}$ (net median: $-1,753.14\text{ bps}$) and $60+180\text{s}$ (net median: $-6,285.99\text{ bps}$).
+     - Documented the retail micro-allocation barrier ($0.01\text{ SOL}$ positions suffer $21.10\%\text{ to } 104.10\%$ immediate drag).
+  4. **Strict Safety Gates**:
+     - 0 provider RPC calls, 0 credits consumed.
+     - Certified executable returns fail closed as `unavailable` in the absence of live execution receipts.
+     - Predictive buying scores remain strictly prohibited.
+* **Unit Tests**:
+  - 5 dedicated tests in `tests/test_cross_track_execution.py` and 15 dedicated tests in `tests/test_execution_model.py`.
+  - Full test suite passes: 158 tests with 0 errors.
 
 ---
 *Document frozen as formal research backlog.*
