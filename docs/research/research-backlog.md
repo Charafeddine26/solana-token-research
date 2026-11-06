@@ -24,10 +24,11 @@ This backlog formalizes unselected research options and future engineering works
   Implement the execution-separated shadow evaluation engine specified in `docs/research/research-track-3-specification.md`. Ingest simulated live stream frames without lookahead bias, compute decision-time behavioral features under simulated network arrival jitter, evaluate quote freshness, and record shadow decisions without executing trades or consuming credits.
 * **Technical Scope**:
   1. **Shadow Pipeline Core**: Implemented `suite/shadow_engine.py` consuming event-driven streams decoupled from retrospective block timestamps.
-  2. **Arrival Watermark & Jitter Emulation**: Enforced strict wall-clock arrival boundaries; evaluated feature stability when transactions arrive out-of-order or with 100–2500ms network jitter (629 quarantined late frames under spike latency).
-  3. **Quote Freshness & Slippage Accounting**: Evaluated marginal curve price drift across 400ms and 800ms inclusion lag windows (+40.47 to +72.74 bps drift, ~15.1 bps price impact on 0.05 SOL).
-  4. **Transport-Gap & Disconnect Fail-Closed**: Enforced 100% fail-closed status (`unavailable`) during socket drops or sequence gaps (verified on 406/406 checkpoints under disconnect profile and real prospective journal).
-  5. **Mock Feed Test Fixtures**: Built unit test suite (`tests/test_shadow_engine.py`) with 6 dedicated tests verifying zero lookahead leakage, out-of-order deduplication, disconnect gating, and cohort invariants.
+  2. **Arrival Watermark & Jitter Emulation**: Enforced strict wall-clock arrival boundaries; evaluated feature stability with sub-second slot progression ($t_{\text{chain}} \in [0.01, 0.99]$) when transactions arrive out-of-order or with 100–2500ms network jitter (288, 388, and 768 quarantined late frames across 250ms, 500ms, and spike latency profiles).
+  3. **Quote Freshness & Slippage Accounting**: Evaluated marginal curve price drift across 400ms and 800ms inclusion lag windows (+37.23 to +65.11 bps baseline drift, up to +107.65 bps under spikes; ~15.3 bps price impact on 0.05 SOL) using exact post-trade virtual reserves.
+  4. **Transport-Gap & Coverage Fail-Closed**: Enforced 100% fail-closed status (`unavailable`) during socket drops, unacknowledged subscriptions, or unverified history coverage (preserving `None` / `NULL` across all missing data fields).
+  5. **Mock Feed Test Fixtures**: Built unit test suite (`tests/test_shadow_engine.py`) with 12 dedicated tests verifying zero lookahead leakage, out-of-order deduplication, disconnect gating, sub-second resolution, journal sell preservation, NULL preservation, and cohort invariants.
+  6. **Population Stratification**: Strictly stratified all 203 launches into Track 1 Benchmark ($N = 103$), Track 2 Recovered ($N = 87$), Track 2 Behavior-Only ($N = 6$), and Unverified Partials ($N = 7$), recording full provenance (`batch`, `track`, `profile`) in `shadow_audit.sqlite`.
 * **Safety & Governance Rules**:
   - Exactly 0 provider calls, 0 network sockets to external providers.
   - Zero buying scores or trade generation; outputs are logged to a dedicated `shadow_audit.sqlite` database.

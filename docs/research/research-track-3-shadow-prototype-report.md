@@ -3,20 +3,20 @@
 **Document Reference**: `docs/research/research-track-3-shadow-prototype-report.md`  
 **Execution Context**: Strictly Offline Research (0 Provider Calls, 0 Helius Credits Consumed)  
 **Model Version**: `shadow-v1.0`  
-**Target Backlog Item**: `BL-01` (Track 3 Prospective Real-Time Shadow Engine Prototype)  
+**Target Backlog Item**: `BL-01` (Track 3 Prospective Real-Time Shadow Engine Prototype — Corrected)  
 **Safety & Governance Status**: Predictive live scoring and automated trading remain strictly prohibited. Prospective shadow evaluation models stream arrival mechanics, transport health, and execution friction offline without live capital or trading.
 
 ---
 
 ## 1. Executive Summary & Non-Scoring Guarantee
 
-Under research backlog item **BL-01**, we have implemented and offline-validated the **Track 3 Prospective Real-Time Shadow Evaluation Engine** ([`suite/shadow_engine.py`](file:///Users/charafeddine/.gemini/antigravity/scratch/solana-token-research/suite/shadow_engine.py)). The engine bridges the fundamental reality gap between retrospective finalized blockchain histories (Tracks 1 and 2) and live execution realities (Track 3) by modeling:
+Under research backlog item **BL-01**, we have implemented, verified, and audited the **Track 3 Prospective Real-Time Shadow Evaluation Engine** ([`suite/shadow_engine.py`](file:///Users/charafeddine/.gemini/antigravity/scratch/solana-token-research/suite/shadow_engine.py)). The engine bridges the fundamental reality gap between retrospective finalized blockchain histories (Tracks 1 and 2) and live execution realities (Track 3) by modeling:
 1. **Monotonic Receipt Clocks & Stream Framing**: Frames carry monotonic client receipt timestamps ($t_{\text{recv}}$), sequence identifiers, and transport health markers rather than relying on retrospective block timestamps ($t_{\text{block}}$).
-2. **Strict Decision-Time Snapshot Isolation**: At target checkpoints $t_{\text{cutoff}} = t_{\text{launch\_recv}} + \text{age}$ ($\text{age} \in \{30\text{s}, 60\text{s}\}$), only frames received prior to cutoff ($t_{\text{recv}} \le t_{\text{cutoff}}$) are included. Frames arriving after cutoff are strictly quarantined as late—even if their on-chain block timestamp precedes cutoff—guaranteeing zero lookahead leakage.
-3. **Transport Gap & Disconnect Fail-Closed Gating**: Disconnections, sequence gaps, unacknowledged subscriptions, or dropped-frame alerts trigger an immediate `status = 'unavailable'` (`reason = 'transport_gap_or_disconnect_in_window'`). Missing stream data during socket dropouts is never falsely reported as zero trading volume.
-4. **Arrival Latency & Transit Jitter Accounting**: Evaluated stream replays across configurable network transit profiles (`0ms` ideal baseline, `250ms`, `500ms`, and `1000–2500ms` transit spikes), measuring empirical feature discrepancy rates and quarantining late-arriving frames.
-5. **Quote Freshness & Inclusion Drift Modeling**: Measured marginal bonding curve drift across simulated 1–2 slot inclusion delays ($\Delta t_{\text{slot}} \in \{400\text{ms}, 800\text{ms}\}$), alongside curve price impact and fixed friction hurdle rates.
-6. **Isolated Shadow Audit Persistence**: Output records are logged to a dedicated SQLite audit database ([`work/token-research-suite/research/shadow_audit.sqlite`](file:///Users/charafeddine/.gemini/antigravity/scratch/solana-token-research/work/token-research-suite/research/shadow_audit.sqlite)), leaving frozen batch databases (`batch-100-01`, `batch-100-02`, `batch-100-03`, `recovered_piecewise.sqlite`) strictly unmodified.
+2. **Strict Decision-Time Snapshot Isolation**: At target checkpoints $t_{\text{cutoff}} = t_{\text{launch\_recv}} + \text{age}$ ($\text{age} \in \{30\text{s}, 60\text{s}\}$), the decision snapshot covers strictly the half-open window $[t_{\text{launch\_recv}}, t_{\text{cutoff}})$ ($t_{\text{recv}} < t_{\text{cutoff}}$). Frames arriving at or after cutoff are strictly quarantined as late if their on-chain event occurred before cutoff ($[0, \text{age})$ on chain), guaranteeing zero lookahead leakage.
+3. **Transport Gap, Disconnect, & Unverified Coverage Fail-Closed Gating**: Disconnections, sequence gaps, unacknowledged subscriptions, dropped-frame alerts, or unverified history coverage trigger an immediate `status = 'unavailable'`. Missing stream or coverage data is never converted to zeros; all missing metrics (`trade_count`, `net_lamports`, `discrepancy`, `quote_decision_sol`) remain strictly `None` in memory and `NULL` in SQLite.
+4. **Sub-Second Slot Resolution & Arrival Jitter Accounting**: Uses slot progression and intra-slot canonical transaction/event ordering to derive deterministic sub-second on-chain event times ($t_{\text{chain}} \in [0.01, 0.99]$) within each integer `block_time`. Evaluated stream replays across 5 network transit profiles (`0ms` baseline, `250ms`, `500ms`, `spike`, and `disconnect`), measuring empirical feature discrepancy rates and quarantining late-arriving frames without integer quantization boundary artifacts.
+5. **Quote Freshness & Inclusion Drift Modeling**: Measures marginal bonding curve price drift during block inclusion delays ($\Delta t_{\text{slot}} \in \{400\text{ms}, 800\text{ms}\}$) using exact verified post-trade virtual reserves, alongside constant-product price impact and fixed friction hurdle rates ($14.01\%$ entry, $28.02\%$ round-trip on $0.05\text{ SOL}$).
+6. **Full Cohort Stratification & Isolated Audit Logging**: Strictly stratifies all 203 attempted launches into Track 1 ($N = 103$), Track 2 Recovered ($N = 87$), Track 2 Behavior-Only ($N = 6$), and Unverified Partials ($N = 7$). Output records carry full provenance (`batch`, `track`, `profile`) and are logged to a dedicated SQLite audit database ([`work/token-research-suite/research/shadow_audit.sqlite`](file:///Users/charafeddine/.gemini/antigravity/scratch/solana-token-research/work/token-research-suite/research/shadow_audit.sqlite)), leaving frozen batch databases strictly untouched.
 
 > [!IMPORTANT]
 > **Live Scoring and Automated Trading Remain Strictly Prohibited.**  
@@ -49,34 +49,58 @@ The empirical findings of Tracks 1 and 2 established that retrospective block-or
 | Dimension | Retrospective Finalized History (Tracks 1 & 2) | Prospective Live Reality (Track 3 Shadow Engine) |
 | :--- | :--- | :--- |
 | **Timestamp Basis** | Block timestamps ($t_{\text{block}}$) with 1-second quantization | Monotonic client receipt timestamp ($t_{\text{recv}}$) with nanosecond precision |
+| **Sub-Second Progression** | Collapsed to identical integer second | Resolved via slot progression ($~400\text{ms}$) and canonical intra-slot ordering |
 | **Observation Lag** | Evaluated hours post-launch across complete blocks | Evaluated at decision cutoff $t_{\text{cutoff}} = t_{\text{launch\_recv}} + \text{age}$ |
-| **Missing Stream Handling** | Pagination fetches all confirmed transactions | Socket drops fail closed (`unavailable`), preventing false zero-activity classification |
+| **Missing Stream Handling** | Pagination fetches all confirmed transactions | Socket drops fail closed (`unavailable`), preserving missing data as `NULL` / `None` |
 | **Execution Latency** | Assumes instantaneous zero-slippage inclusion | Models 1–2 slot inclusion delays ($\Delta t_{\text{slot}} \in \{400\text{ms}, 800\text{ms}\}$) |
 | **Pricing Basis** | Infinitesimal marginal curve price ($P = S_{\text{virt}} / T_{\text{virt}}$) | Slippage, liquidity depth, price impact, priority fees, and Jito tips |
 
 ---
 
-## 3. Offline Shadow Replay Experiment & Empirical Actuals
+## 3. Population Stratification & Replay Actuals
 
-The offline shadow replay experiment was executed via [`work/run_shadow_replay.py`](file:///Users/charafeddine/.gemini/antigravity/scratch/solana-token-research/work/run_shadow_replay.py) using exclusively saved local data:
-1. **Real Prospective Journal**: `work/prospective-20261105-01/receipt-journal.jsonl` (4 enrolled mints, 25 transport events, including an unprompted heartbeat timeout at $t = 20.08\text{s}$).
-2. **Historical Token Replays**: All **203 completed launches** across `batch-100-01` ($100$), `batch-100-02` ($86$), and `batch-100-03` ($17$), encompassing $67$ dormant launches ($0\text{–}2$ trades), $67$ moderate launches ($3\text{–}30$ trades), and $69$ high-velocity launches ($>30$ trades).
+### Cohort Stratification Summary (0ms Baseline)
 
-### Empirical Results by Profile Across 203 Launches (406 Decision Checkpoints Each)
+All 203 attempted launches across `batch-100-01` ($100$), `batch-100-02` ($86$), and `batch-100-03` ($17$) were partitioned into explicit cohort populations:
 
-| Latency / Transport Profile | Total Checkpoints Evaluated | Verified Checkpoints | Unavailable Checkpoints | Feature Discrepancy Rate | Quarantined Late Frames | Mean 400ms Quote Drift | Mean 800ms Quote Drift | Mean Simulated Price Impact |
+| Cohort Classification | Launches ($N$) | Total Checkpoints (30s & 60s) | Verified Checkpoints | Unavailable Checkpoints | Rationale & Evidence Source |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Track 1 Benchmark Cohort** | **103** | **206** | **206 (100.0%)** | **0 (0.0%)** | Zero-barrier completed benchmark launches from `pipeline.sqlite`. |
+| **Track 2 Recovered Active Cohort** | **87** | **174** | **174 (100.0%)** | **0 (0.0%)** | Fully outcome-recovered piecewise launches from `recovered_piecewise.sqlite`. |
+| **Track 2 (Behavior-Only Partials)** | **6** | **12** | **12 (100.0%)** | **0 (0.0%)** | Partials with complete 60s behavior coverage (page caps at 95s–215s; B1 Ord 153; B2 Ords 3, 122, 195; B3 Ords 22, 28). |
+| **Unverified / Truncated Partials** | **7** | **14** | **1 (7.1%)** | **13 (92.9%)** | Partials lacking 60s behavior coverage (B1 Ords 7, 18, 44, 137; B2 Ords 56, 106, 117). Ord 117 verified at 30s (limit 38s), unavailable at 60s; remaining 6 fail closed at both checkpoints. |
+| **Total Population** | **203** | **406** | **393 (96.8%)** | **13 (3.2%)** | Replayed across all 5 transit profiles. |
+
+---
+
+### Empirical Replay Results by Profile (N = 203 Launches, 406 Checkpoints/Profile)
+
+Replayed under 5 distinct transit and transport conditions using sub-second slot progression:
+
+| Profile | Total Checkpoints | Verified Checkpoints | Unavailable Checkpoints | Feature Discrepancy Rate | Quarantined Late Frames | Mean 400ms Quote Drift | Mean 800ms Quote Drift | Mean Simulated Price Impact |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Profile 1: `0ms` (Ideal Baseline)** | 406 | 406 (100.0%) | 0 (0.0%) | **0 / 406 (0.00%)** | **0** | 0.00 bps | 0.00 bps | 15.11 bps |
-| **Profile 2: `250ms` Transit Jitter** | 406 | 406 (100.0%) | 0 (0.0%) | **0 / 406 (0.00%)** | **0** | 72.74 bps | 72.74 bps | 15.05 bps |
-| **Profile 3: `500ms` High Jitter** | 406 | 406 (100.0%) | 0 (0.0%) | **0 / 406 (0.00%)** | **0** | 40.47 bps | 72.68 bps | 15.18 bps |
-| **Profile 4: `Spike` (1.0–2.5s Latency)** | 406 | 406 (100.0%) | 0 (0.0%) | **56 / 406 (13.79%)** | **629** | 42.83 bps | 58.68 bps | 15.15 bps |
-| **Profile 5: `Disconnect` Drop** | 406 | 0 (0.0%) | **406 (100.0%)** | N/A (Gated) | 0 | N/A (Gated) | N/A (Gated) | N/A (Gated) |
+| **Profile 1: `0ms` (Ideal Baseline)** | 406 | 393 (96.8%) | 13 (3.2%) | **0 / 406 (0.00%)** | **0** | **37.23 bps** | **65.11 bps** | 15.35 bps |
+| **Profile 2: `250ms` Transit Jitter** | 406 | 393 (96.8%) | 13 (3.2%) | **33 / 406 (8.13%)** | **288** | **45.62 bps** | **76.56 bps** | 15.34 bps |
+| **Profile 3: `500ms` High Jitter** | 406 | 393 (96.8%) | 13 (3.2%) | **45 / 406 (11.08%)** | **388** | **48.71 bps** | **88.53 bps** | 15.32 bps |
+| **Profile 4: `Spike` (1.0–2.5s Latency)** | 406 | 393 (96.8%) | 13 (3.2%) | **60 / 406 (14.78%)** | **768** | **60.99 bps** | **107.65 bps** | 15.31 bps |
+| **Profile 5: `Disconnect` Drop** | 406 | 0 (0.0%) | **406 (100.0%)** | 0 / 406 (0.00%) | 0 | N/A (Gated) | N/A (Gated) | N/A (Gated) |
 
-### Key Experimental Insights:
-1. **Zero Lookahead Isolation Verified**: Under Profile 4 (1.0s–2.5s transit spikes), **629 frames** whose on-chain block timestamps fell within the 30s or 60s window arrived at the client after $t_{\text{cutoff}}$. The engine quarantined every single one, preventing lookahead leakage into prospective decision features and producing a measured $13.79\%$ feature discrepancy rate against retrospective finalized history.
-2. **100% Fail-Closed Transport Gating**: When a simulated socket dropout occurred during $[10\text{s}, 20\text{s}]$, **100% of decision checkpoints (406 / 406)** failed closed (`status = 'unavailable'`, `reason = 'transport_gap_or_disconnect_in_window'`). Missing stream data was never misclassified as zero-trade activity.
-3. **Real-World Prospective Journal Replay**: Evaluating `work/prospective-20261105-01/receipt-journal.jsonl` confirmed the same fail-closed behavior on live recorded streams. An external heartbeat timeout at $t = 20.08\text{s}$ post-launch correctly gated decision checkpoints at age 30s as `unavailable`, proving resilience against unannounced provider disconnects.
-4. **Significant Inclusion Quote Drift**: In active tokens, trades executing during simulated inclusion delays ($\Delta t_{\text{slot}} \in \{400\text{ms}, 800\text{ms}\}$) shifted the fill quote by an average of $+40.47\text{ bps to }+72.74\text{ bps}$ ($+0.40\%\text{ to }+0.73\%$), with individual high-velocity launches experiencing over $+600\text{ bps}$ ($+6.0\%$) quote drift prior to simulated fill.
+### Key Experimental Findings:
+1. **Elimination of Boundary Quantization Artifacts**:
+   - In earlier iterations lacking sub-second slot progression, integer `block_time` truncation caused `0ms` baseline to show fake $0.00\text{ bps}$ drift and caused `250ms` and `500ms` profiles to show $0$ quarantined frames.
+   - Modeling sub-second slot progression ($t_{\text{chain}} \in [0.01, 0.99]$) accurately resolves on-chain activity: under `0ms` baseline, mean quote drift is **37.23 bps** at 400ms (1 slot) and **65.11 bps** at 800ms (2 slots).
+   - Under realistic network transit jitter (`250ms`), **288 late frames** are quarantined, generating an **8.13% feature discrepancy rate** ($33 / 406$ checkpoints) where prospective decision-time features diverge from retrospective finalized history.
+   - Under severe latency spikes (`1.0–2.5s`), **768 late frames** are quarantined, increasing feature discrepancies to **14.78%** ($60 / 406$ checkpoints).
+2. **Missing Data Never Turned Into Zeros**:
+   - Under transport disconnection (`Profile 5`) and unverified history coverage (13 checkpoints across the 7 partials), all metrics fail closed (`status = 'unavailable'`).
+   - Fields `trade_count`, `net_lamports`, `has_discrepancy`, and `quote_decision_sol` are recorded as `None` (`NULL` in SQLite). Inactive tokens on healthy sockets record verified zero-trade counts (`status = 'verified'`, `trade_count = 0`), strictly preserving the distinction between genuine market dormancy and missing evidence.
+3. **Real-World Prospective Journal (`receipt-journal.jsonl`) Ingestion**:
+   - Corrected trade kind extraction (`trade_kind`), preserving all **55 buys and 30 sells** across 85 provisional events.
+   - Ingested all 7 candidate creation hints and 3 verified launches, matching all 7 JSON-RPC subscription requests to their server-acknowledged subscription IDs.
+   - Evaluated 14 decision checkpoints: an external heartbeat timeout at $t = 20.08\text{s}$ post-launch cleanly failed closed at age 30s as `unavailable` (`transport_gap_or_disconnect_in_window`), proving real-time fail-closed resilience.
+4. **Quarantined Frame Persistence & Exact Lateness**:
+   - `shadow_quarantined_frames` stores exact checkpoint cutoff time ($t_{\text{cutoff}} = t_{\text{launch\_recv}} + \text{age}$), positive lateness past cutoff ($t_{\text{recv}} - t_{\text{cutoff}}$), and network transit delay ($t_{\text{recv}} - t_{\text{chain}}$).
+   - `StreamFrame` instances are never mutated in-place across 30s and 60s evaluation checkpoints.
 
 ---
 
@@ -109,9 +133,10 @@ Because prospective shadow evaluation currently lacks verified live execution re
 1. **Cohort Counts Remain Invariant**:
    - **Track 1 Comparable Benchmark**: Exactly **103 launches** ($72$ in B1, $24$ in B2, $7$ in B3).
    - **Track 2 Fully Recovered Cohort**: Exactly **87 launches** ($23$ in B1, $56$ in B2, $8$ in B3).
-   - Unrecovered partial launches: Exactly **13 launches** (4 migrations, 7 page caps, 2 barriers).
+   - **Track 2 Behavior-Only Partials**: Exactly **6 launches** (Ords 153 in B1; 3, 122, 195 in B2; 22, 28 in B3).
+   - **Unverified Partials**: Exactly **7 launches** (Ords 7, 18, 44, 137 in B1; 56, 106, 117 in B2).
 2. **Database Isolation**:
-   - All Track 3 shadow outputs are logged to [`work/token-research-suite/research/shadow_audit.sqlite`](file:///Users/charafeddine/.gemini/antigravity/scratch/solana-token-research/work/token-research-suite/research/shadow_audit.sqlite) (containing 2,038 shadow decisions, 3,248 quote drift evaluations, 629 quarantined late frames, and 1,446 transport event logs).
+   - All Track 3 shadow outputs are logged to [`work/token-research-suite/research/shadow_audit.sqlite`](file:///Users/charafeddine/.gemini/antigravity/scratch/solana-token-research/work/token-research-suite/research/shadow_audit.sqlite) (containing 2,044 shadow decisions, 3,144 quote drift evaluations, 1,444 quarantined late frame records, and 1,453 transport event logs).
    - Original batch databases (`pipeline.sqlite` in Batches 1, 2, and 3) and `recovered_piecewise.sqlite` remain **strictly immutable**.
 3. **Credit & Provider Spending Ceilings**:
    - Exactly **0 provider RPC calls made**, **0 Helius credits consumed**.
@@ -123,14 +148,20 @@ Because prospective shadow evaluation currently lacks verified live execution re
 The entire testing harness was executed offline with 0 provider calls and 0 credits:
 ```bash
 $ .venv/bin/python -m unittest discover -s tests -v
-Ran 126 tests in 7.663s
+Ran 132 tests in 7.774s
 OK
 ```
 
-Six dedicated regression tests in [`tests/test_shadow_engine.py`](file:///Users/charafeddine/.gemini/antigravity/scratch/solana-token-research/tests/test_shadow_engine.py) affirmatively certify:
+Twelve dedicated regression tests in [`tests/test_shadow_engine.py`](file:///Users/charafeddine/.gemini/antigravity/scratch/solana-token-research/tests/test_shadow_engine.py) affirmatively certify:
 1. `test_zero_lookahead_guarantee`: Verifies that a transaction with $t_{\text{block}} = 29\text{s}$ arriving late at $t_{\text{recv}} = 30.2\text{s}$ is quarantined and excluded from the 30s decision snapshot.
-2. `test_out_of_order_frame_handling_and_deduplication`: Verifies that out-of-order frames before cutoff are deduplicated and ordered deterministically by `(slot, tx_index, signature)`.
+2. `test_out_of_order_frame_handling_and_deduplication`: Verifies that out-of-order frames before cutoff are deduplicated and ordered deterministically by `(slot, tx_index, event_ordinal, signature)`.
 3. `test_disconnect_and_sequence_gap_fail_closed`: Verifies that quiet tokens on healthy sockets yield verified 0-trade features, whereas socket disconnects or sequence gaps produce `status = 'unavailable'`.
 4. `test_inclusion_lag_quote_drift`: Verifies that curve trades occurring during 400ms–800ms inclusion lags shift the fill price relative to the decision-time quote.
 5. `test_executable_return_and_score_prohibition`: Verifies that `live_scoring` is strictly `False`, no buy score is emitted, and `executable_return_status` remains `unavailable`.
 6. `test_cohort_invariants_and_database_isolation`: Verifies that Track 1 ($N = 103$) and Track 2 ($N = 87$) cohorts remain strictly invariant and that the shadow audit database is isolated.
+7. `test_subsecond_slot_resolution_and_distinct_drifts`: Verifies sub-second event timing derivation and distinct 400ms vs 800ms inclusion lag drift under 0ms baseline.
+8. `test_real_prospective_journal_ingestion_and_sells_preservation`: Verifies that `trade_kind` preserves all 30 sells (not coerced to buys), captures hints and verified launches, and matches subscription acknowledgements.
+9. `test_missing_data_never_zero_in_engine_and_db`: Verifies that unavailable decisions preserve `None` / `NULL` across all missing metric fields in memory and SQLite.
+10. `test_population_stratification_and_fail_closed_partials`: Verifies that unverified partial launches fail closed with `status = 'unavailable'` and proper provenance when coverage is exceeded.
+11. `test_quarantined_frame_persistence_and_provenance`: Verifies that `shadow_quarantined_frames` stores exact cutoff times, positive lateness seconds, transit delay seconds, and cohort tags.
+12. `test_canonical_reserves_and_exact_virtual_reserves_drift`: Verifies that out-of-order frames do not corrupt decision-time reserves and that inclusion drift applies exact post-trade virtual reserves.

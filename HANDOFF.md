@@ -211,22 +211,25 @@ An offline empirical comparison between the **Track 1 Standard-Pump Benchmark Co
   - Achieved **0 continuity gaps** across all 4 graduated pools ($2,190$ verified swaps, $100.0\%$ consecutive matches).
   - Graduated launches correctly retain `is_recovered = 0` due to page caps before 240s and pump curve ending at 0s.
 
-- **BL-01 Completed (`docs/research/research-track-3-shadow-prototype-report.md`)**:
+- **BL-01 Completed & Audited (`docs/research/research-track-3-shadow-prototype-report.md`)**:
   - Implemented offline shadow evaluation engine (`suite/shadow_engine.py`) with monotonic receipt clock framing ($t_{\text{recv}}$), sequence tracking, and transport health ledgers.
-  - Enforced strict **Decision-Time Snapshot Isolation**: frames with $t_{\text{recv}} > t_{\text{cutoff}}$ are quarantined as late even if $t_{\text{block}} \le t_{\text{cutoff}}$ (zero lookahead leakage verified).
-  - Enforced **Transport-Gap Fail-Closed Gating**: socket drops, sequence gaps, or dropped frames during $[0, \text{age}]$ trigger `status = 'unavailable'` (100% fail-closed across 406 checkpoints in simulated disconnect and verified on real prospective journal).
-  - Evaluated **Quote Freshness & Inclusion Drift**: measured $+40.47\text{ to }+72.74\text{ bps}$ average drift across 400ms–800ms inclusion delays, with fixed friction hurdle rates of $14.01\%$ (entry) and $28.02\%$ (round-trip) on $0.05\text{ SOL}$.
-  - Under 1.0–2.5s transit spikes, identified 629 quarantined late frames and a $13.79\%$ feature discrepancy rate against retrospective finalized history.
-  - Audit outputs persisted in isolated [`work/token-research-suite/research/shadow_audit.sqlite`](work/token-research-suite/research/shadow_audit.sqlite) (2,038 decisions, 3,248 drift evaluations).
-  - All 126 unit tests pass offline with 0 provider calls and 0 credits spent.
+  - Enforced strict **Decision-Time Snapshot Isolation**: frames with $t_{\text{recv}} < t_{\text{cutoff}}$ form the snapshot; late frames ($t_{\text{recv}} \ge t_{\text{cutoff}}$) for events in $[0, \text{age})$ are quarantined with exact cutoff and lateness seconds (zero lookahead leakage verified).
+  - Enforced **Transport-Gap & Coverage Fail-Closed Gating**: socket drops, sequence gaps, unacknowledged subscriptions, or unverified history coverage trigger `status = 'unavailable'` (preserving `None` / `NULL` across all missing metric fields, never turning missing data to zeros).
+  - Derived **Deterministic Sub-Second Slot Resolution**: maps on-chain events to $t_{\text{chain}} \in [0.01, 0.99]$ within each integer block second, eliminating quantization artifacts and revealing true 400ms (1-slot: 37.23 bps) vs 800ms (2-slot: 65.11 bps) inclusion drift under 0ms baseline.
+  - Stratified all 203 launches across **Track 1 Benchmark** ($N = 103$, 206 checkpoints, 100% verified), **Track 2 Recovered** ($N = 87$, 174 checkpoints, 100% verified), **Track 2 Behavior-Only** ($N = 6$, 12 checkpoints, 100% verified), and **Unverified Partials** ($N = 7$, 14 checkpoints, 1 verified at 30s, 13 unavailable fail-closed).
+  - Evaluated **Quote Freshness & Inclusion Drift**: measured $+37.23\text{ to }+65.11\text{ bps}$ baseline drift and up to $+107.65\text{ bps}$ under latency spikes using exact post-trade virtual reserves, with fixed friction hurdle rates of $14.01\%$ (entry) and $28.02\%$ (round-trip) on $0.05\text{ SOL}$.
+  - Under transit jitter and spikes, identified 288 (250ms), 388 (500ms), and 768 (spike) quarantined frames, with 8.13% to 14.78% discrepancy rates against retrospective history.
+  - Corrected real prospective journal ingestion (`receipt-journal.jsonl`), preserving all 30 sells, 55 buys, 7 creation hints, 3 verified launches, and 7 subscription acknowledgements.
+  - Audit outputs persisted in isolated [`work/token-research-suite/research/shadow_audit.sqlite`](work/token-research-suite/research/shadow_audit.sqlite) (2,044 decisions, 3,144 drift evaluations, 1,444 quarantined frames, 1,453 transport events).
+  - All 132 unit tests pass offline with 0 provider calls and 0 credits spent.
 
 ### Formal Research Backlog Status (`docs/research/research-backlog.md`)
 
-- **BL-01 (Track 3 Prospective Real-Time Shadow Engine Prototype)**: **Completed** (Report: `docs/research/research-track-3-shadow-prototype-report.md`).
-- **BL-02 (Deepen Track 2 Post-Graduation AMM Analysis)**: **Completed** (Report: `docs/research/research-track-2-amm-graduation-analysis.md`).
+- **BL-01 (Track 3 Prospective Real-Time Shadow Engine Prototype)**: **Completed & Audited** (Report: `docs/research/research-track-3-shadow-prototype-report.md`).
+- **BL-02 (Deepen Track 2 Post-Graduation AMM Analysis)**: **Completed & Verified** (Report: `docs/research/research-track-2-amm-graduation-analysis.md`).
 - **BL-03 (Next Live Allocation Proposal toward Gate 3 1,000-Attempt Target)**: Subject to explicit user authorization and strict worst-case credit caps; addresses PumpPortal WebSocket connection drop defect and integrates piecewise multi-epoch ingestion natively into live collection.
 
-Strictly zero provider spending was authorized or occurred during this project. Full test suite passes: **126 unit tests in 7.66s with 0 errors**.
+Strictly zero provider spending was authorized or occurred during this project. Full test suite passes: **132 unit tests in 7.77s with 0 errors**.
 
 ## Main modules
 

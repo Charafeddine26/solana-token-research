@@ -35,6 +35,7 @@ from suite.shadow_engine import (
     StreamFrame,
     StreamSimulator,
     TransportEvent,
+    derive_subsecond_chain_event_times,
     init_shadow_db
 )
 
@@ -251,6 +252,221 @@ class TestShadowEngine(unittest.TestCase):
 
         if test_db_path.exists():
             test_db_path.unlink()
+
+    def test_subsecond_slot_resolution_and_distinct_drifts(self):
+        """Verify sub-second event timing derivation and distinct 400ms vs 800ms inclusion drift."""
+        ev1 = {'block_time': 130, 'slot': 100, 'tx_index': 0, 'event_ordinal': 0, 'signature': 's1', 'kind': 'buy', 'curve_lamports': 500_000_000, 'mint': 'mint_test', 'address': 'b1'}
+        ev2 = {'block_time': 130, 'slot': 101, 'tx_index': 0, 'event_ordinal': 0, 'signature': 's2', 'kind': 'buy', 'curve_lamports': 800_000_000, 'mint': 'mint_test', 'address': 'b2'}
+
+        times = derive_subsecond_chain_event_times([ev1, ev2], launch_block=100.0)
+        self.assertEqual(len(times), 2)
+        self.assertGreater(times[1], times[0])
+        self.assertLessEqual(times[0] - 130.0, 0.40)
+        self.assertGreater(times[1] - 130.0, 0.40)
+        self.assertLessEqual(times[1] - 130.0, 0.80)
+
+        sim = StreamSimulator(JitterProfile('0ms', 0, 0))
+        frames = sim.simulate_frames([ev1, ev2], launch_block=100.0, launch_recv=100.0)
+        engine = ShadowEngine()
+        engine.ingest_frames(frames)
+
+        reserves = (DEFAULT_VIRTUAL_SOL, DEFAULT_VIRTUAL_TOKENS)
+        drift_400 = engine.evaluate_inclusion_drift('mint_test', 130.0, reserves, frames, lag_ms=400, launch_block=100.0, age=30)
+        drift_800 = engine.evaluate_inclusion_drift('mint_test', 130.0, reserves, frames, lag_ms=800, launch_block=100.0, age=30)
+
+        self.assertEqual(drift_400['trades_in_lag'], 1, "400ms window must contain only Event 1")
+        self.assertEqual(drift_800['trades_in_lag'], 2, "800ms window must contain both Event 1 and Event 2")
+        self.assertGreater(drift_800['drift_bps'], drift_400['drift_bps'], "800ms drift must exceed 400ms drift")
+
+    def test_real_prospective_journal_ingestion_and_sells_preservation(self):
+        """Verify real receipt-journal.jsonl preserves sells (not coerced to buys) and tracks hints/launches."""
+        journal_path = Path('work/prospective-20261105-01/receipt-journal.jsonl')
+        if not journal_path.exists():
+            self.skipTest("receipt-journal.jsonl not present")
+
+        engine = ShadowEngine()
+        engine.ingest_raw_journal(journal_path)
+
+        all_frames = [f for frames in engine.frames_by_mint.values() for f in frames]
+        self.assertEqual(len(all_frames), 85)
+        buys = [f for f in all_frames if f.parsed.get('kind') == 'buy']
+        sells = [f for f in all_frames if f.parsed.get('kind') == 'sell']
+        self.assertEqual(len(buys), 55, "Must preserve exactly 55 buys")
+        self.assertEqual(len(sells), 30, "Must preserve exactly 30 sells (not corrupted to buys)")
+
+        self.assertEqual(len(engine.creation_hints), 7, "Must capture all 7 creation hints")
+        self.assertEqual(len(engine.verified_launches), 3, "Must capture all 3 verified launches")
+
+        acks = [ev for ev in engine.transport_ledger.events if ev.event_type == 'subscribe_ack']
+        self.assertEqual(len(acks), 7, "All 7 subscription attempts must have matching acknowledgements")
+
+    def test_missing_data_never_zero_in_engine_and_db(self):
+        """Verify unavailable decisions preserve None / NULL and never write 0 for missing metrics."""
+        test_db = Path('tests/test_null_preservation.sqlite')
+        if test_db.exists():
+            test_db.unlink()
+
+        engine = ShadowEngine(db_path=test_db)
+        engine.transport_ledger.record_connect(100.0)
+        engine.transport_ledger.record_disconnect(110.0, reason='network_drop')
+
+        dec = engine.evaluate_decision_snapshot(
+            mint='mint_drop',
+            launch_recv=100.0,
+            launch_block=100.0,
+            age=30,
+            batch='batch-test',
+            track='Track 1',
+            profile='disconnect'
+        )
+
+        self.assertEqual(dec['status'], 'unavailable')
+        self.assertIsNone(dec['trade_count'], "Unavailable trade_count must be None")
+        self.assertIsNone(dec['net_lamports'], "Unavailable net_lamports must be None")
+        self.assertIsNone(dec['discrepancy'], "Unavailable discrepancy must be None")
+        self.assertIsNone(dec['quote_decision_sol'], "Unavailable quote_decision_sol must be None")
+
+        conn = sqlite3.connect(str(test_db))
+        conn.row_factory = sqlite3.Row
+        engine.persist_shadow_audit(conn)
+
+        row = conn.execute("SELECT * FROM shadow_decisions WHERE mint = 'mint_drop'").fetchone()
+        self.assertEqual(row['status'], 'unavailable')
+        self.assertIsNone(row['trade_count'], "trade_count in SQLite must be NULL")
+        self.assertIsNone(row['net_lamports'], "net_lamports in SQLite must be NULL")
+        self.assertIsNone(row['has_discrepancy'], "has_discrepancy in SQLite must be NULL")
+        self.assertIsNone(row['quote_decision_sol'], "quote_decision_sol in SQLite must be NULL")
+        self.assertEqual(row['batch'], 'batch-test')
+        self.assertEqual(row['track'], 'Track 1')
+        self.assertEqual(row['profile'], 'disconnect')
+
+        conn.close()
+        if test_db.exists():
+            test_db.unlink()
+
+    def test_population_stratification_and_fail_closed_partials(self):
+        """Verify unverified partial launches fail closed with proper status and provenance."""
+        engine = ShadowEngine()
+        engine.transport_ledger.record_connect(100.0)
+
+        dec30 = engine.evaluate_decision_snapshot(
+            mint='mint_part_117',
+            launch_recv=100.0,
+            launch_block=100.0,
+            age=30,
+            batch='batch-100-02',
+            track='Unverified Partial',
+            profile='0ms',
+            history_status='verified'
+        )
+        self.assertEqual(dec30['status'], 'verified')
+        self.assertEqual(dec30['track'], 'Unverified Partial')
+
+        dec60 = engine.evaluate_decision_snapshot(
+            mint='mint_part_117',
+            launch_recv=100.0,
+            launch_block=100.0,
+            age=60,
+            batch='batch-100-02',
+            track='Unverified Partial',
+            profile='0ms',
+            history_status='unavailable',
+            history_reason='history_truncated_by_page_cap: age 60 > limit 38'
+        )
+        self.assertEqual(dec60['status'], 'unavailable')
+        self.assertEqual(dec60['reason'], 'history_truncated_by_page_cap: age 60 > limit 38')
+        self.assertIsNone(dec60['trade_count'])
+        self.assertIsNone(dec60['net_lamports'])
+
+    def test_quarantined_frame_persistence_and_provenance(self):
+        """Verify shadow_quarantined_frames persists exact cutoff_time, lateness_seconds, and provenance."""
+        test_db = Path('tests/test_qf_provenance.sqlite')
+        if test_db.exists():
+            test_db.unlink()
+
+        engine = ShadowEngine(db_path=test_db)
+        engine.transport_ledger.record_connect(100.0)
+
+        f = StreamFrame(
+            seq_id=1,
+            recv_time=131.2,
+            recv_ns=int(131.2e9),
+            block_time=128.0,
+            chain_event_time=128.5,
+            slot=100,
+            tx_index=1,
+            signature='sig_late_qf',
+            mint='mint_qf',
+            raw_payload=b'{}',
+            parsed={'kind': 'buy', 'curve_lamports': 1000}
+        )
+        engine.ingest_frame(f)
+
+        dec = engine.evaluate_decision_snapshot(
+            mint='mint_qf',
+            launch_recv=100.0,
+            launch_block=100.0,
+            age=30,
+            batch='batch-100-01',
+            track='Track 1',
+            profile='spike'
+        )
+
+        self.assertEqual(dec['quarantined_late_count'], 1)
+        self.assertEqual(len(engine.quarantined_records), 1)
+
+        conn = sqlite3.connect(str(test_db))
+        conn.row_factory = sqlite3.Row
+        engine.persist_shadow_audit(conn)
+
+        row = conn.execute("SELECT * FROM shadow_quarantined_frames WHERE signature = 'sig_late_qf'").fetchone()
+        self.assertIsNotNone(row)
+        self.assertEqual(row['batch'], 'batch-100-01')
+        self.assertEqual(row['track'], 'Track 1')
+        self.assertEqual(row['profile'], 'spike')
+        self.assertEqual(row['cutoff_time'], 130.0, "cutoff_time must be checkpoint cutoff (not recv_time)")
+        self.assertEqual(row['recv_time'], 131.2)
+        self.assertAlmostEqual(row['lateness_seconds'], 1.2, places=4, msg="lateness must be recv_time - cutoff_time")
+        self.assertAlmostEqual(row['transit_delay_seconds'], 2.7, places=4, msg="transit delay must be recv_time - chain_event_time")
+
+        conn.close()
+        if test_db.exists():
+            test_db.unlink()
+
+    def test_canonical_reserves_and_exact_virtual_reserves_drift(self):
+        """Verify out-of-order frames preserve canonical decision reserves and inclusion drift uses exact post-trade reserves."""
+        engine = ShadowEngine()
+        engine.transport_ledger.record_connect(100.0)
+
+        f1 = StreamFrame(
+            seq_id=1, recv_time=120.0, recv_ns=int(120e9), block_time=115.0, chain_event_time=115.2,
+            slot=102, tx_index=1, signature='s1', mint='mint_res', raw_payload=b'',
+            parsed={'kind': 'buy', 'curve_lamports': 1_000_000_000, 'address': 'b1', 'virtual_sol_lamports': 32_000_000_000, 'virtual_token_raw': 1_000_000_000_000_000}
+        )
+        f2 = StreamFrame(
+            seq_id=2, recv_time=125.0, recv_ns=int(125e9), block_time=110.0, chain_event_time=110.5,
+            slot=101, tx_index=5, signature='s2', mint='mint_res', raw_payload=b'',
+            parsed={'kind': 'buy', 'curve_lamports': 1_000_000_000, 'address': 'b2', 'virtual_sol_lamports': 31_000_000_000, 'virtual_token_raw': 1_030_000_000_000_000}
+        )
+
+        engine.ingest_frames([f1, f2])
+
+        dec = engine.evaluate_decision_snapshot('mint_res', 100.0, 100.0, age=30)
+        self.assertEqual(dec['status'], 'verified')
+        self.assertEqual(dec['decision_reserves'][0], 32_000_000_000, "Canonical ordering must select slot 102 as latest reserve state")
+
+        f_lag = StreamFrame(
+            seq_id=3, recv_time=130.2, recv_ns=int(130.2e9), block_time=130.0, chain_event_time=130.2,
+            slot=110, tx_index=1, signature='s3', mint='mint_res', raw_payload=b'',
+            parsed={'kind': 'buy', 'curve_lamports': 2_000_000_000, 'virtual_sol_lamports': 34_000_000_000, 'virtual_token_raw': 941_000_000_000_000}
+        )
+
+        drift = engine.evaluate_inclusion_drift(
+            'mint_res', 130.0, dec['decision_reserves'], [f_lag], lag_ms=400, launch_block=100.0, age=30
+        )
+        self.assertEqual(drift['trades_in_lag'], 1)
+        expected_p_inc = (34_000_000_000 * 1e6) / (941_000_000_000_000 * 1e9)
+        self.assertAlmostEqual(drift['quote_inclusion_sol'], expected_p_inc, places=12)
 
 
 if __name__ == '__main__':

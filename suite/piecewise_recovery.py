@@ -711,9 +711,18 @@ def recover_launch(pipeline_db, job_row):
         classified_work.append((age, signature, tx, anchors, barrier, cat, detail))
         if anchors:
             all_anchors.extend(dict(a, age=age, signature=signature) for a in anchors)
-        for _, _, kind, d in decode(tx, identity):
+        for _, ordinal, kind, d in decode(tx, identity):
             if kind in ('buy', 'sell'):
-                trades.append(dict(d, kind=kind, block_time=tx['blockTime']))
+                t_dict = dict(d)
+                t_dict['kind'] = kind
+                t_dict['block_time'] = tx['blockTime']
+                t_dict['slot'] = tx['slot']
+                t_dict['tx_index'] = tx.get('transactionIndex', 0)
+                t_dict['signature'] = signature
+                t_dict['event_ordinal'] = ordinal
+                t_dict['mint'] = mint
+                t_dict['instruction_path'] = d.get('instruction', '')
+                trades.append(t_dict)
 
     # Check scopes and pagination status from research_scopes
     scope_rows = pipeline_db.execute('SELECT scope, state, reason, last_time FROM research_scopes WHERE mint=?', (mint,)).fetchall()
@@ -960,7 +969,9 @@ def recover_launch(pipeline_db, job_row):
         outcomes=recovered_outcomes,
         supported_horizons=supported_horizons,
         remaining_uncertainty='; '.join(remaining_uncertainty) if remaining_uncertainty else 'none',
-        suitability=suitability
+        suitability=suitability,
+        trades=trades,
+        history_coverage_limit=history_coverage_limit
     )
     if amm_analysis:
         result['amm_graduation_analysis'] = amm_analysis
