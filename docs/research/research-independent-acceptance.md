@@ -250,13 +250,13 @@ An independent audit of the cross-track empirical comparison and the formal rese
   - Verified across all three batches in Track 2: persistent flow yields negative average returns at both +60s and +180s in Batch 1, Batch 2, and Batch 3.
   - Confirmed the methodological conclusion: survivorship bias in Track 1 caused earlier analyses to misinterpret low-volume drift as predictive signal; in the active market, persistent flow co-occurs with elevated secondary selling proceeds and subsequent price declines.
 - **Formal Research Backlog Verification (`docs/research/research-backlog.md`):**
-  - Audited backlog formulation for deferred workstreams:
-    1. **BL-01 (Track 3 Prospective Shadow Engine)**: 0 provider credits; mock socket test fixtures and arrival jitter emulation.
-    2. **BL-02 (Deepen Track 2 Post-Graduation AMM Analysis)**: 0 provider credits; saved raw histories for 4 migrated tokens and future graduates.
+  - Audited backlog formulation and verified offline execution of completed workstreams:
+    1. **BL-01 (Track 3 Prospective Shadow Engine)**: **Completed & Verified**; 0 provider credits; implemented in `suite/shadow_engine.py` with zero lookahead guarantee, 100% fail-closed transport gating, 400ms/800ms inclusion drift modeling, and verified offline replay across 203 launches (`docs/research/research-track-3-shadow-prototype-report.md`).
+    2. **BL-02 (Deepen Track 2 Post-Graduation AMM Analysis)**: **Completed & Verified**; 0 provider credits; native `boost_buy_and_burn` decoding, SPL token burn extraction, 84.9904 SOL split verification, and 0 continuity gaps across all 4 pools (`docs/research/research-track-2-amm-graduation-analysis.md`).
     3. **BL-03 (Next Live Allocation Proposal toward Gate 3)**: Budgeted cap required; subject to explicit user authorization and pre-registered hypotheses.
 - **Automated Test Suite Verification:**
-  - Verified 7 dedicated tests in `tests/test_cross_track.py` passing: stats math, Cliff's delta / Mann-Whitney, cohort counts, selection bias findings, persistent flow reversal, track isolation, and PBS vs total sells distinction.
-  - Verified full test suite passing: **115 tests in 7.4s with 0 errors**.
+  - Verified 7 dedicated tests in `tests/test_cross_track.py`, 12 dedicated tests in `tests/test_piecewise_recovery.py`, and 6 dedicated tests in `tests/test_shadow_engine.py`.
+  - Verified full test suite passing: **126 tests in 7.66s with 0 errors**.
 - **Dashboard & Report Routing Verification:**
   - Audited cumulative results dashboard (`/results?batch=cumulative`) and confirmed live rendering of the cross-track comparison table and selection bias findings.
   - Verified report routing in `Handler.route()` for `/reports/cross-track-comparison` and `/reports/research-backlog`.

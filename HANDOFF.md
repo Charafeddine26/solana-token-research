@@ -203,17 +203,35 @@ An offline empirical comparison between the **Track 1 Standard-Pump Benchmark Co
 - **Predictive Scoring Prohibition Reaffirmed**: Live buying scores and automated purchase rules remain strictly prohibited.
 - Published in [`docs/research/research-cross-track-comparison.md`](docs/research/research-cross-track-comparison.md). Accessible in operator dashboard via cumulative view (`/results?batch=cumulative`).
 
-### Formal Research Backlog Established (`docs/research/research-backlog.md`)
+### Backlog Progress: BL-01 & BL-02 Completed (Strictly Offline)
 
-The alternative research options have been formalized into a prioritized research backlog:
-- **BL-01 (Track 3 Prospective Real-Time Shadow Engine Prototype)**: 0 provider credits; evaluate real-time stream ingestion, zero lookahead bias, and network arrival jitter (100–500ms) using offline replayed mock socket feeds.
-- **BL-02 (Deepen Track 2 Post-Graduation AMM Analysis)**: 0 provider credits; decode Raydium / AMM pool creation and post-migration trade trajectories using existing saved raw histories for the 4 migrated tokens and future graduates.
+- **BL-02 Completed & Corrected (`docs/research/research-track-2-amm-graduation-analysis.md`)**:
+  - Independent audit revealed 0 transactions were omitted from the saved `mint` history. The 36 apparent gaps were native PumpSwap AMM `boost_buy_and_burn` instructions.
+  - Implemented `boost_buy_and_burn` decoding, SPL Token `burn`/`burnChecked` extraction, and initial `migrate_v2` liquidity split verification (84.9904 SOL partitioned into 67.4059 SOL quote vault + 17.5845 SOL boost vault).
+  - Achieved **0 continuity gaps** across all 4 graduated pools ($2,190$ verified swaps, $100.0\%$ consecutive matches).
+  - Graduated launches correctly retain `is_recovered = 0` due to page caps before 240s and pump curve ending at 0s.
+
+- **BL-01 Completed (`docs/research/research-track-3-shadow-prototype-report.md`)**:
+  - Implemented offline shadow evaluation engine (`suite/shadow_engine.py`) with monotonic receipt clock framing ($t_{\text{recv}}$), sequence tracking, and transport health ledgers.
+  - Enforced strict **Decision-Time Snapshot Isolation**: frames with $t_{\text{recv}} > t_{\text{cutoff}}$ are quarantined as late even if $t_{\text{block}} \le t_{\text{cutoff}}$ (zero lookahead leakage verified).
+  - Enforced **Transport-Gap Fail-Closed Gating**: socket drops, sequence gaps, or dropped frames during $[0, \text{age}]$ trigger `status = 'unavailable'` (100% fail-closed across 406 checkpoints in simulated disconnect and verified on real prospective journal).
+  - Evaluated **Quote Freshness & Inclusion Drift**: measured $+40.47\text{ to }+72.74\text{ bps}$ average drift across 400ms–800ms inclusion delays, with fixed friction hurdle rates of $14.01\%$ (entry) and $28.02\%$ (round-trip) on $0.05\text{ SOL}$.
+  - Under 1.0–2.5s transit spikes, identified 629 quarantined late frames and a $13.79\%$ feature discrepancy rate against retrospective finalized history.
+  - Audit outputs persisted in isolated [`work/token-research-suite/research/shadow_audit.sqlite`](work/token-research-suite/research/shadow_audit.sqlite) (2,038 decisions, 3,248 drift evaluations).
+  - All 126 unit tests pass offline with 0 provider calls and 0 credits spent.
+
+### Formal Research Backlog Status (`docs/research/research-backlog.md`)
+
+- **BL-01 (Track 3 Prospective Real-Time Shadow Engine Prototype)**: **Completed** (Report: `docs/research/research-track-3-shadow-prototype-report.md`).
+- **BL-02 (Deepen Track 2 Post-Graduation AMM Analysis)**: **Completed** (Report: `docs/research/research-track-2-amm-graduation-analysis.md`).
 - **BL-03 (Next Live Allocation Proposal toward Gate 3 1,000-Attempt Target)**: Subject to explicit user authorization and strict worst-case credit caps; addresses PumpPortal WebSocket connection drop defect and integrates piecewise multi-epoch ingestion natively into live collection.
 
-Strictly zero provider spending was authorized or occurred during this project. Full test suite passes: **115 unit tests in 7.4s with 0 errors**.
+Strictly zero provider spending was authorized or occurred during this project. Full test suite passes: **126 unit tests in 7.66s with 0 errors**.
 
 ## Main modules
 
+- `suite/shadow_engine.py`: Track 3 prospective shadow evaluation engine, arrival jitter simulator, transport health ledger, quote drift calculator, and isolated shadow audit logger.
+- `suite/pumpswap.py`: PumpSwap AMM IDL decoder, swap and `boost_buy_and_burn` validation, token balances with v0 ALT resolution, and vault continuity checking.
 - `suite/cross_track.py`: Track 1 vs Track 2 empirical comparison engine, statistical tests (Mann-Whitney U, Cliff's delta), and cohort metrics.
 - `suite/piecewise_recovery.py`: Track 2 piecewise multi-epoch recovery model and continuity verifier.
 

@@ -6,7 +6,7 @@ This document defines the technical specification and evidence standards for **T
 
 > [!IMPORTANT]
 > **Live Scoring and Automated Trading Remain Strictly Prohibited.**  
-> Neither the Track 1 standard-Pump retrospective benchmark ($N = 103$) nor the Track 2 piecewise recovered cohort ($N = 84$) validate a live buying score or automated trade rule. Retrospective finalized chain data cannot establish execution viability. No live spending or trading is authorized.
+> Neither the Track 1 standard-Pump retrospective benchmark ($N = 103$) nor the Track 2 piecewise recovered cohort ($N = 87$) validate a live buying score or automated trade rule. Retrospective finalized chain data cannot establish execution viability. No live spending or trading is authorized.
 
 ---
 

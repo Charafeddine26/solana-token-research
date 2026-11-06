@@ -8,8 +8,8 @@ This backlog formalizes unselected research options and future engineering works
 
 | Item ID | Title | Track | Provider Credits Required | Prerequisites | Priority |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **BL-01** | Track 3 Prospective Shadow Engine | Track 3 | **0 Credits** (Offline Replay / Mock Sockets) | Track 3 Specification (`research-track-3-specification.md`) | High |
-| **BL-02** | Deepen Track 2 Post-Graduation AMM Analysis | Track 2 | **0 Credits** (Offline Saved Histories) | Track 2 Recovery Report (`research-track-2-recovery-report.md`) | Medium |
+| **BL-01** | Track 3 Prospective Shadow Engine | Track 3 | **0 Credits** (Offline Replay / Mock Sockets) | Track 3 Report (`research-track-3-shadow-prototype-report.md`) | Completed |
+| **BL-02** | Deepen Track 2 Post-Graduation AMM Analysis | Track 2 | **0 Credits** (Offline Saved Histories) | Track 2 AMM Report (`research-track-2-amm-graduation-analysis.md`) | Completed |
 | **BL-03** | Next Live Allocation Proposal (Gate 3 Milestone) | Track 1 & 2 | **Budgeted Cap Required** (Requires Operator Authorization) | Cross-Track Comparison (`research-cross-track-comparison.md`) | Planning |
 
 ---
@@ -18,19 +18,20 @@ This backlog formalizes unselected research options and future engineering works
 
 ### BL-01: Track 3 Prospective Real-Time Shadow Engine Prototype
 * **Track**: Track 3 (Prospective Shadow Stream)
-* **Status**: Backlog / Ready for Implementation
+* **Status**: Completed (Offline Analysis & Replay Verified - Zero Provider Spending)
 * **Provider Cost**: Exactly **0 provider credits** (Executed exclusively using local mock WebSocket test harnesses and recorded transaction streams).
 * **Objective**:
   Implement the execution-separated shadow evaluation engine specified in `docs/research/research-track-3-specification.md`. Ingest simulated live stream frames without lookahead bias, compute decision-time behavioral features under simulated network arrival jitter, evaluate quote freshness, and record shadow decisions without executing trades or consuming credits.
 * **Technical Scope**:
-  1. **Shadow Pipeline Core**: Implement `suite/shadow_engine.py` consuming event-driven streams decoupled from retrospective block timestamps.
-  2. **Arrival Watermark & Jitter Emulation**: Enforce strict wall-clock arrival boundaries; evaluate feature stability when transactions arrive out-of-order or with 100–500ms network jitter.
-  3. **Quote Freshness & Slippage Accounting**: Emulate curve state transitions at the instant of signal evaluation versus execution receipt.
-  4. **Mock Feed Test Fixtures**: Build offline unit and integration test fixtures simulating high-frequency PumpPortal WebSocket events, disconnects, reconnects, and message drops.
+  1. **Shadow Pipeline Core**: Implemented `suite/shadow_engine.py` consuming event-driven streams decoupled from retrospective block timestamps.
+  2. **Arrival Watermark & Jitter Emulation**: Enforced strict wall-clock arrival boundaries; evaluated feature stability when transactions arrive out-of-order or with 100–2500ms network jitter (629 quarantined late frames under spike latency).
+  3. **Quote Freshness & Slippage Accounting**: Evaluated marginal curve price drift across 400ms and 800ms inclusion lag windows (+40.47 to +72.74 bps drift, ~15.1 bps price impact on 0.05 SOL).
+  4. **Transport-Gap & Disconnect Fail-Closed**: Enforced 100% fail-closed status (`unavailable`) during socket drops or sequence gaps (verified on 406/406 checkpoints under disconnect profile and real prospective journal).
+  5. **Mock Feed Test Fixtures**: Built unit test suite (`tests/test_shadow_engine.py`) with 6 dedicated tests verifying zero lookahead leakage, out-of-order deduplication, disconnect gating, and cohort invariants.
 * **Safety & Governance Rules**:
   - Exactly 0 provider calls, 0 network sockets to external providers.
   - Zero buying scores or trade generation; outputs are logged to a dedicated `shadow_audit.sqlite` database.
-  - Independent test suite validating zero lookahead bias (ensuring no future block data leaks into decision checkpoints).
+  - Certified executable returns fail closed as `unavailable` (`reason = 'execution_boundary_evidence_missing'`).
 
 ---
 
@@ -40,10 +41,10 @@ This backlog formalizes unselected research options and future engineering works
 * **Provider Cost**: Exactly **0 provider credits** (Saved raw transaction histories in batch archives).
 * **Objective**:
   Deepen the piecewise outcome model to decode and reconstruct post-graduation liquidity pool dynamics for tokens that successfully complete the Pump curve and migrate to Raydium / AMM pools (specifically the 4 graduated launches identified in the 100-partial inventory:
-  * `batch-100-01` Ord 7: `7C8Up3xn1S5AHngdBjY3CRF3tezbe9rR37UvtpRopump` (pool `DaC6odu43iP2Htc94eC5w8e9sbZHxT9Eo6Gh2KoVhdYN`, `mint` page_cap at 51s, 423 saved `PUMPSWAP_AMM` txs)
-  * `batch-100-01` Ord 18: `XeZDzWwBB2boZCY68ggxKL1dp2nBCxXAiEENQYMpump` (pool `CfwaQ5ByFBy386p2XSVYZdZUrpKa2gS67RtxnkUwf9XA`, `mint` page_cap at 84s, 365 saved `PUMPSWAP_AMM` txs)
-  * `batch-100-01` Ord 137: `HD3YicTJQ6feHEWx65Me9zZx4QADnufzgnaRxYrzpump` (pool `HuNZEPHgF1YNRuhnob9NVbmf4aKvpEaWHjCt7rxuWnxo`, `mint` page_cap at 67s, 786 saved `PUMPSWAP_AMM` txs)
-  * `batch-100-02` Ord 106: `3RWWrY7FcyikEb9V2PFxR7PCBJU6ZW9kkE6pTSYqpump` (pool `4oGkmpQintwsBbhyUf6xS5jMzGKcuXn8Ju7qrQC9HzV3`, `mint` page_cap at 193s, 615 saved `PUMPSWAP_AMM` txs)).
+  * `batch-100-01` Ord 7: `7C8Up3xn1S5AHngdBjY3CRF3tezbe9rR37UvtpRopump` (pool `DaC6odu43iP2Htc94eC5w8e9sbZHxT9Eo6Gh2KoVhdYN`, `mint` page_cap at 51s, 423 saved verified `PUMPSWAP_AMM` swaps)
+  * `batch-100-01` Ord 18: `XeZDzWwBB2boZCY68ggxKL1dp2nBCxXAiEENQYMpump` (pool `CfwaQ5ByFBy386p2XSVYZdZUrpKa2gS67RtxnkUwf9XA`, `mint` page_cap at 84s, 365 saved verified `PUMPSWAP_AMM` swaps)
+  * `batch-100-01` Ord 137: `HD3YicTJQ6feHEWx65Me9zZx4QADnufzgnaRxYrzpump` (pool `HuNZEPHgF1YNRuhnob9NVbmf4aKvpEaWHjCt7rxuWnxo`, `mint` page_cap at 67s, 786 saved verified `PUMPSWAP_AMM` swaps)
+  * `batch-100-02` Ord 106: `3RWWrY7FcyikEb9V2PFxR7PCBJU6ZW9kkE6pTSYqpump` (pool `4oGkmpQintwsBbhyUf6xS5jMzGKcuXn8Ju7qrQC9HzV3`, `mint` page_cap at 193s, 616 saved verified `PUMPSWAP_AMM` swaps across 614 txs)).
 * **Technical Scope**:
   1. **Raydium Migration & AMM Decoder**: Implement decoders for Raydium liquidity pool initialization, LP minting, and initial swap routing.
   2. **Cross-Protocol Liquidity Continuity**: Model liquidity bridging between the bonding curve migration transaction and the first AMM pool swap without assuming seamless price parity.
