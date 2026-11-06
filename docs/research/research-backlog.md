@@ -10,7 +10,7 @@ This backlog formalizes unselected research options and future engineering works
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **BL-01** | Track 3 Prospective Shadow Engine | Track 3 | **0 Credits** (Offline Replay / Mock Sockets) | Track 3 Report (`research-track-3-shadow-prototype-report.md`) | Completed |
 | **BL-02** | Deepen Track 2 Post-Graduation AMM Analysis | Track 2 | **0 Credits** (Offline Saved Histories) | Track 2 AMM Report (`research-track-2-amm-graduation-analysis.md`) | Completed |
-| **BL-03** | Next Live Allocation Proposal (Gate 3 Milestone) | Track 1 & 2 | **Budgeted Cap Required** (Requires Operator Authorization) | Cross-Track Comparison (`research-cross-track-comparison.md`) | Planning |
+| **BL-03** | Next Live Allocation Proposal (Gate 3 Milestone) | Track 1 & 2 | **50,300 Credits Hard Cap** (Proposal Ready; Zero Spend Authorized) | Cross-Track Comparison (`research-cross-track-comparison.md`) | Completed (Preparation) |
 
 ---
 
@@ -59,23 +59,27 @@ This backlog formalizes unselected research options and future engineering works
 
 ### BL-03: Next Live Allocation Proposal toward Gate 3 (1,000-Attempt Target)
 * **Track**: Cross-Track Integration (Track 1 & Track 2 Live Intake)
-* **Status**: Planning / Requires Explicit User Authorization
-* **Provider Cost**: Subject to formal hard credit cap (e.g. 50,000 Helius credits / 7,100 operations), strictly zero spend until authorized.
+* **Status**: Completed (Offline Pre-Registration & Pipeline Preparation — Live Execution Requires Operator Authorization)
+* **Provider Cost**: Exactly **0 provider credits** consumed during offline preparation. Proposal registers hard ceiling of **50,300 credits / 7,172 operations** (expected use: 10,000–18,000 credits / 1,200–2,500 operations).
 * **Objective**:
-  Design the protocol and registration proposal for Batch 4 to progress toward the research roadmap's Gate 3 target (1,000 attempted launches). Address intake resilience and integrate the verified piecewise recovery pipeline into the live collection workflow.
-* **Technical Scope**:
-  1. **Intake Resilience Architecture**: Resolve the PumpPortal connection drop defect identified in Batch 3 (implement persistent heartbeat monitors, multi-endpoint failover, and exponential reconnect backoff).
-  2. **Hybrid Ingestion Engine**: Enable the piecewise multi-epoch decoder directly within the pipeline so that active, migrating, and multi-program tokens are fully captured rather than relegated to partial status.
-  3. **Pre-Registered Hypothesis Testing**:
-     - Pre-register formal hypotheses based on cross-track findings (e.g. testing whether high-activity tokens with creator dumping consistently experience severe price decay across multiple market windows).
-     - Incorporate pre-defined interaction models between market time-of-day, activity stratum, and post-60s price trajectory.
-  4. **Strict Safety Gates**:
-     - Hard worst-case credit and RPC operation limits derived directly from code paths.
-     - Single-allocation authorization model with zero automated renewals.
-     - Predictive buying scores remain disabled throughout collection.
+  Design the protocol and pre-registration proposal for `batch-100-04` to progress toward the research roadmap's Gate 3 target (1,000 attempted launches). Address intake resilience and integrate the verified dual-track recovery pipeline into the live collection workflow.
+* **Completed Offline Preparation**:
+  1. **Intake Resilience Architecture (`suite/discovery_cohort.py`, `tests/test_discovery_cohort.py`)**:
+     - Configurable `connection_cap` (raised from 3 to 6 attempts).
+     - Bounded exponential backoff schedule ($t_{\text{sleep}} = \min(30.0, 2^{\text{attempt}+1})$) with callable/list test override support.
+     - Auditable gap telemetry with `reconnect_backoff_seconds` and deadline truncation preventing segment budget extension.
+  2. **Dual-Track Materialization Helper (`suite/research_materialize.py`, `tests/test_dual_track_materialize.py`)**:
+     - Evaluates batch databases under Track 1 benchmark and Track 2 piecewise recovery separately.
+     - Reproduces exact verified invariants across historical batches: Track 1 ($N = 103$), Track 2 ($N = 87$ outcome-recovered, $N = 93$ behavior-recovered, 4 graduated AMM pools with 0 vault continuity gaps).
+     - Strict population disjointness invariant enforced; cross-track pooling prohibited.
+  3. **Formal Pre-Registration Proposal (`docs/research/research-batch-100-04-proposal.md`)**:
+     - Exact code-derived worst-case hard ceilings: 7,172 operations / 50,300 credits (expected: 1,200–2,500 ops / 10,000–18,000 credits).
+     - Four neutral falsifiable hypotheses (H1: activity-associated barrier selection bias; H2: prior-buyer selling vs generic sells; H3: creator net outflows; H4: post-60s persistent flow trajectories) with non-parametric tests, Cliff's $\delta$, and bootstrap CIs.
+     - Absolute prohibition on predictive buying scores, ranking models, and automated execution.
 * **Safety & Governance Rules**:
-  - Must not be executed until an explicit authorization request is formulated, audited by the independent reviewer, and approved by the user.
-  - Retain all historical batches (Batches 1, 2, and 3) immutable.
+  - Live collection must not start until an explicit authorization request is approved by the operator with confirmed funding.
+  - Zero live sockets, zero RPC calls, and no registration of `batch-100-04` in `research_run.py` during offline preparation.
+  - Retain all historical batches (Batches 1, 2, and 3), `recovered_piecewise.sqlite`, and `shadow_audit.sqlite` strictly immutable.
 
 ---
 *Document frozen as formal research backlog.*

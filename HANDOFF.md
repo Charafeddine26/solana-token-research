@@ -8,6 +8,9 @@ Build a large evidence-backed Solana launch knowledge base, study favorable purc
 
 - [Acceptance matrix](docs/research/research-acceptance-matrix.md)
 - [Independent offline acceptance](docs/research/research-independent-acceptance.md)
+- [Gate 3 batch-100-04 pre-registration proposal](docs/research/research-batch-100-04-proposal.md)
+- [Track 3 shadow prototype report](docs/research/research-track-3-shadow-prototype-report.md)
+- [Track 2 AMM graduation analysis](docs/research/research-track-2-amm-graduation-analysis.md)
 - [Cross-track empirical comparison](docs/research/research-cross-track-comparison.md)
 - [Research backlog](docs/research/research-backlog.md)
 - [Partial launch inventory](docs/research/research-partial-launch-inventory.md)
@@ -227,9 +230,9 @@ An offline empirical comparison between the **Track 1 Standard-Pump Benchmark Co
 
 - **BL-01 (Track 3 Prospective Real-Time Shadow Engine Prototype)**: **Completed & Audited** (Report: `docs/research/research-track-3-shadow-prototype-report.md`).
 - **BL-02 (Deepen Track 2 Post-Graduation AMM Analysis)**: **Completed & Verified** (Report: `docs/research/research-track-2-amm-graduation-analysis.md`).
-- **BL-03 (Next Live Allocation Proposal toward Gate 3 1,000-Attempt Target)**: Subject to explicit user authorization and strict worst-case credit caps; addresses PumpPortal WebSocket connection drop defect and integrates piecewise multi-epoch ingestion natively into live collection.
+- **BL-03 (Next Live Allocation Proposal toward Gate 3 1,000-Attempt Target)**: **Completed (Offline Preparation)** (Proposal: `docs/research/research-batch-100-04-proposal.md`). Implemented intake resilience with configurable `connection_cap` and bounded exponential backoff in `suite/discovery_cohort.py`, implemented dual-track materialization helper in `suite/research_materialize.py` reproducing exact historical invariants (Track 1 $N = 103$, Track 2 $N = 87$ outcome-recovered, $N = 93$ behavior-recovered, 4 continuous AMM pools), formulated neutral hypotheses H1–H4 with non-parametric tests, and specified exact worst-case hard ceilings (7,172 operations / 50,300 credits; expected: 1,200–2,500 operations / 10,000–18,000 credits). Live execution requires explicit operator authorization.
 
-Strictly zero provider spending was authorized or occurred during this project. Full test suite passes: **132 unit tests in 7.77s with 0 errors**.
+Strictly zero provider spending was authorized or occurred during this project. Full test suite passes: **138 unit tests with 0 errors**.
 
 ## Main modules
 

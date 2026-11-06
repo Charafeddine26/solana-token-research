@@ -18,10 +18,11 @@ from .decode import valid
 from .store import STATE
 
 SOURCE = 'pumpportal_creation'
-ATTEMPTS = 3
+ATTEMPTS = 6
 STORAGE = 32_000_000
 FRAME_LIMIT = 100_000
 SECONDS = 3600
+DEFAULT_MAX_BACKOFF = 30.0
 
 
 def open_log(path, cohort):
@@ -30,18 +31,33 @@ def open_log(path, cohort):
     db.execute('PRAGMA synchronous=FULL')
     db.executescript("""
         CREATE TABLE IF NOT EXISTS config (cohort TEXT PRIMARY KEY, deadline REAL, attempts INTEGER DEFAULT 0,
-            status TEXT DEFAULT 'ready', last_seen REAL, bytes INTEGER DEFAULT 0);
+            status TEXT DEFAULT 'ready', last_seen REAL, bytes INTEGER DEFAULT 0,
+            connection_cap INTEGER DEFAULT 6, reconnect_backoff_seconds REAL DEFAULT 0.0);
         CREATE TABLE IF NOT EXISTS frames (id INTEGER PRIMARY KEY, received REAL NOT NULL, raw BLOB NOT NULL,
             mint TEXT, signature TEXT, name TEXT, disposition TEXT NOT NULL, reason TEXT);
-        CREATE TABLE IF NOT EXISTS gaps (id INTEGER PRIMARY KEY, started REAL NOT NULL, ended REAL, reason TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS gaps (id INTEGER PRIMARY KEY, started REAL NOT NULL, ended REAL, reason TEXT NOT NULL,
+            reconnect_backoff_seconds REAL DEFAULT 0.0);
     """)
+    for col, typ, default in [
+        ('connection_cap', 'INTEGER', '6'),
+        ('reconnect_backoff_seconds', 'REAL', '0.0')
+    ]:
+        try:
+            db.execute(f'ALTER TABLE config ADD COLUMN {col} {typ} DEFAULT {default}')
+        except sqlite3.OperationalError:
+            pass
+    try:
+        db.execute('ALTER TABLE gaps ADD COLUMN reconnect_backoff_seconds REAL DEFAULT 0.0')
+    except sqlite3.OperationalError:
+        pass
+
     db.execute('DROP INDEX IF EXISTS unique_candidate')
     db.execute("""CREATE INDEX IF NOT EXISTS hint_candidates ON frames(mint,signature)
                   WHERE disposition='candidate'""")
     db.execute(f'PRAGMA max_page_count={STORAGE//db.execute("PRAGMA page_size").fetchone()[0]}')
     current = db.execute('SELECT cohort FROM config').fetchone()
     if current is None:
-        db.execute('INSERT INTO config(cohort) VALUES(?)',(cohort,))
+        db.execute('INSERT INTO config(cohort, connection_cap) VALUES(?, ?)',(cohort, ATTEMPTS))
     elif current['cohort']!=cohort:
         db.close()
         raise ValueError('Existing capture belongs to another cohort')
@@ -84,25 +100,34 @@ def ingest(db, received, raw):
     return disposition,event
 
 
-def open_gap(db, started, reason):
-    if not db.execute('SELECT 1 FROM gaps WHERE ended IS NULL').fetchone():
-        db.execute('INSERT INTO gaps(started,reason) VALUES(?,?)',(started,reason))
+def open_gap(db, started, reason, reconnect_backoff=0.0):
+    cur = db.execute('SELECT id FROM gaps WHERE ended IS NULL').fetchone()
+    if not cur:
+        db.execute('INSERT INTO gaps(started,reason,reconnect_backoff_seconds) VALUES(?,?,?)',
+                   (started,reason,reconnect_backoff))
+    elif reconnect_backoff > 0.0:
+        db.execute('UPDATE gaps SET reconnect_backoff_seconds=? WHERE id=?',
+                   (reconnect_backoff, cur['id']))
 
 
-async def capture(db, stop, websocket=connect, *, duration=SECONDS):
+async def capture(db, stop, websocket=connect, *, duration=SECONDS, connection_cap=None, backoff_schedule=None, max_backoff=DEFAULT_MAX_BACKOFF):
     now = time.time()
     state = db.execute('SELECT * FROM config').fetchone()
     if state['deadline'] is None:
         db.execute('UPDATE config SET deadline=?',(now+duration,))
     elif state['deadline']<=now:
         return 'session_deadline'
+
+    cap = connection_cap if connection_cap is not None else (state['connection_cap'] or ATTEMPTS)
+    db.execute('UPDATE config SET connection_cap=?', (cap,))
+
     open_gap(db,state['last_seen'] or now,'start, restart or unobserved discovery')
     while not stop.is_set():
         state = db.execute('SELECT * FROM config').fetchone()
         remaining = state['deadline']-time.time()
         if remaining<=0:
             return 'session_deadline'
-        if state['attempts']>=ATTEMPTS:
+        if state['attempts']>=cap:
             return 'connection_cap'
         db.execute("UPDATE config SET attempts=attempts+1,status='connecting'")
         started = time.time()
@@ -135,9 +160,24 @@ async def capture(db, stop, websocket=connect, *, duration=SECONDS):
                             db.execute("UPDATE config SET status='capturing'")
                             ack = True
         except (TimeoutError,OSError,WebSocketException):
-            open_gap(db,last,'discovery connection interrupted')
+            attempt_idx = state['attempts']
+            if callable(backoff_schedule):
+                backoff_secs = float(backoff_schedule(attempt_idx))
+            elif isinstance(backoff_schedule, (list, tuple)):
+                backoff_secs = float(backoff_schedule[min(attempt_idx, len(backoff_schedule)-1)])
+            else:
+                backoff_secs = min(max_backoff, float(2 ** (attempt_idx + 1)))
+
+            db.execute('UPDATE config SET reconnect_backoff_seconds=?', (backoff_secs,))
+            open_gap(db,last,'discovery connection interrupted', reconnect_backoff=backoff_secs)
+
+            rem_after_err = state['deadline'] - time.time()
+            if rem_after_err <= 0:
+                return 'session_deadline'
+            sleep_time = min(backoff_secs, rem_after_err)
+
             with suppress(TimeoutError):
-                await asyncio.wait_for(stop.wait(),timeout=2**(state['attempts']+1))
+                await asyncio.wait_for(stop.wait(),timeout=sleep_time)
         except sqlite3.OperationalError as error:
             if getattr(error,'sqlite_errorcode',None)==sqlite3.SQLITE_FULL:
                 return 'storage_cap'
@@ -167,8 +207,10 @@ def records(db, *, include_rejections=False):
                    evidence=dict(database=db.execute('PRAGMA database_list').fetchone()['file'],
                                  table='frames',id=row['id'],sha256=hashlib.sha256(row['raw']).hexdigest()))
     for row in db.execute('SELECT * FROM gaps ORDER BY id'):
+        row_keys = row.keys()
+        backoff = row['reconnect_backoff_seconds'] if 'reconnect_backoff_seconds' in row_keys else 0.0
         yield dict(kind='gap',cohort=cohort,received_at=row['started'],ended_at=row['ended'],
-                   source=SOURCE,reason=row['reason'],evidence=dict(
+                   source=SOURCE,reason=row['reason'],reconnect_backoff_seconds=backoff,evidence=dict(
                        database=db.execute('PRAGMA database_list').fetchone()['file'],table='gaps',id=row['id']))
 
 

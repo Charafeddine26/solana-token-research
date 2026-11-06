@@ -253,16 +253,40 @@ An independent audit of the cross-track empirical comparison and the formal rese
   - Audited backlog formulation and verified offline execution of completed workstreams:
     1. **BL-01 (Track 3 Prospective Shadow Engine)**: **Completed & Audited**; 0 provider credits; implemented in `suite/shadow_engine.py` with deterministic sub-second slot resolution, full population stratification (Track 1 $N=103$, Track 2 Recovered $N=87$, Track 2 Behavior-Only $N=6$, Unverified Partials $N=7$), zero lookahead guarantee, 100% fail-closed transport and coverage gating (preserving `None`/`NULL` missing data), exact virtual reserve inclusion drift modeling (37.23 bps at 400ms, 65.11 bps at 800ms), and verified offline replay across all 203 launches (`docs/research/research-track-3-shadow-prototype-report.md`).
     2. **BL-02 (Deepen Track 2 Post-Graduation AMM Analysis)**: **Completed & Verified**; 0 provider credits; native `boost_buy_and_burn` decoding, SPL token burn extraction, 84.9904 SOL split verification, and 0 continuity gaps across all 4 pools (`docs/research/research-track-2-amm-graduation-analysis.md`).
-    3. **BL-03 (Next Live Allocation Proposal toward Gate 3)**: Budgeted cap required; subject to explicit user authorization and pre-registered hypotheses.
+    3. **BL-03 (Next Live Allocation Proposal toward Gate 3)**: **Completed (Offline Preparation)**; 0 provider credits; intake resilience architecture (`suite/discovery_cohort.py`, `tests/test_discovery_cohort.py`), dual-track materialization helper (`suite/research_materialize.py`, `tests/test_dual_track_materialize.py`), and formal pre-registration proposal (`docs/research/research-batch-100-04-proposal.md`) specifying 7,172 operations / 50,300 credits hard ceilings, neutral hypotheses H1–H4, and operator authorization gate.
 - **Automated Test Suite Verification:**
-  - Verified 7 dedicated tests in `tests/test_cross_track.py`, 16 dedicated tests in `tests/test_piecewise_recovery.py`, and 12 dedicated tests in `tests/test_shadow_engine.py`.
-  - Verified full test suite passing: **132 tests in 7.77s with 0 errors**.
+  - Verified 7 dedicated tests in `tests/test_cross_track.py`, 16 dedicated tests in `tests/test_piecewise_recovery.py`, 12 dedicated tests in `tests/test_shadow_engine.py`, 5 dedicated discovery intake tests in `tests/test_discovery_cohort.py`, and 2 dedicated dual-track materialization tests in `tests/test_dual_track_materialize.py`.
+  - Verified full test suite passing: **138 tests with 0 errors**.
 - **Dashboard & Report Routing Verification:**
   - Audited cumulative results dashboard (`/results?batch=cumulative`) and confirmed live rendering of the cross-track comparison table and selection bias findings.
   - Verified report routing in `Handler.route()` for `/reports/cross-track-comparison` and `/reports/research-backlog`.
 - **Zero Spending & Safety Determination:**
   - Confirmed exactly 0 provider requests or credits consumed.
   - Live buying scores and automated trading rules remain **STRICTLY PROHIBITED**.
+
+## BL-03 Offline Engineering, Dual-Track Materialization & Pre-Registration Audit
+
+An independent audit of backlog item BL-03 verified the offline deliverables:
+1. **Intake Resilience Implementation (`suite/discovery_cohort.py` & `tests/test_discovery_cohort.py`):**
+   - Verified that `connection_cap` is configurable (default elevated from 3 to 6 attempts) and persisted in `config` and `gaps` tables.
+   - Verified that reconnect backoff follows a bounded exponential schedule ($t_{\text{sleep}} = \min(30.0, 2^{\text{attempt}+1})$) with full support for deterministic callable/list overrides in tests.
+   - Verified that gap records capture `started`, `ended`, `reason`, and the exact `reconnect_backoff_seconds`.
+   - Verified that backoff sleep is strictly truncated by remaining segment deadlines, ensuring segment budgets cannot be extended.
+   - All 7 discovery tests passed cleanly.
+2. **Offline Dual-Track Materialization Helper (`suite/research_materialize.py` & `tests/test_dual_track_materialize.py`):**
+   - Verified `materialize_dual_track_cohort` and `materialize_dual_track_all_batches` evaluate completed batch databases under Track 1 benchmark and Track 2 piecewise recovery without pooling.
+   - Verified exact invariant reproduction across all 3 historical batches:
+     * Track 1 Benchmark Complete: $N = 103$ ($72 + 24 + 7$).
+     * Track 2 Outcome-Recovered: $N = 87$ ($23 + 56 + 8$).
+     * Track 2 Behavior-Complete: $N = 93$ ($24 + 59 + 10$).
+     * Track 2 Behavior-Only: $N = 6$ ($1 + 3 + 2$).
+     * Track 2 Unverified Partials: $N = 7$ ($4 + 3 + 0$).
+     * Graduated AMM Pools: Exactly 4 pools (B1 Ords 7, 18, 137; B2 Ord 106), all with 0 vault continuity gaps (`vault_continuity_status = 'verified_continuous'`).
+   - Verified that populations are strictly disjoint ($M_{\text{T1}} \cap M_{\text{T2}} = \emptyset$) and pooling is explicitly flagged as prohibited.
+3. **Formal Pre-Registration Proposal (`docs/research/research-batch-100-04-proposal.md`):**
+   - Verified mathematical derivation of hard operational ceilings directly from code paths: **7,172 operations / 50,300 credits** (expected use: **1,200–2,500 operations / 10,000–18,000 credits**).
+   - Verified neutral, falsifiable formulations of hypotheses H1 (activity-associated barrier selection bias), H2 (prior-buyer selling vs generic secondary sells), H3 (creator net outflows), and H4 (post-60s persistent flow return trajectories) with non-parametric tests, Cliff's $\delta$, median differences, and bootstrap CIs.
+   - Reaffirmed that `batch-100-04` is NOT registered in `suite/research_run.py`, no credits or sockets are authorized, and execution requires separate explicit operator authorization.
 
 The production evidence index (`work/token-research-suite/knowledge.sqlite`) was queried read-only. It holds **59,327 rows across seven archived cohorts and 964 distinct token mints** (including 6,848 rows and 50 mints from `batch-100-03`, 29,127 rows and 338 mints from `batch-100-02`, 20,027 rows and 220 mints from `batch-100-01`, 1,914 rows from `finalized-checkout-01`, 881 rows from `operational-checkout-02`, 500 rows from `pilot-100-frozen`, and 30 rows from `integrated-prospective-20261105-01`). All archived audit views rendered. The frozen pilot retained 95 complete and five partial cases, with 78 numerical price outcomes at age 120 + 60 and 74 at age 120 + 180. The earlier integrated run audit reproduced the frozen hashes, phase ledger, receipt ordering and the fact that all six scheduled checkpoints followed stream closure.
 

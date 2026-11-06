@@ -145,3 +145,223 @@ def materialize(pipeline, job):
                     receipt_availability='not_measured',outcome='marginal_curve_price_only',
                     holders='not_measured',wallet_relationships='not_measured',social='not_measured')
     return dict(coverage=coverage,features=feature_rows,outcomes=outcome_rows,events=events)
+
+
+def materialize_dual_track_cohort(db_path_or_conn, batch_name=None):
+    """Evaluate a completed batch database under Track 1 and Track 2 separately.
+
+    Keeps Track 1 (standard single-epoch benchmark) and Track 2 (piecewise multi-epoch &
+    PumpSwap AMM recovery) populations, denominators, and coverage statuses strictly
+    separate and never pooled.
+
+    Parameters:
+        db_path_or_conn: Path to pipeline SQLite database (str or Path) or sqlite3.Connection.
+        batch_name: Optional batch identifier string (e.g., 'batch-100-01').
+
+    Returns:
+        Dictionary containing strictly disjoint track_1 and track_2 cohorts.
+    """
+    import sqlite3
+    from pathlib import Path
+    from .piecewise_recovery import recover_launch
+
+    close_when_done = False
+    if isinstance(db_path_or_conn, (str, Path)):
+        conn = sqlite3.connect(str(db_path_or_conn))
+        conn.row_factory = sqlite3.Row
+        close_when_done = True
+        batch_label = batch_name or Path(db_path_or_conn).parent.name
+    else:
+        conn = db_path_or_conn
+        batch_label = batch_name or 'unknown_cohort'
+
+    try:
+        jobs = conn.execute(
+            'SELECT * FROM research_jobs WHERE result IS NOT NULL ORDER BY ordinal'
+        ).fetchall()
+
+        t1_items = []
+        t2_outcome_recovered = []
+        t2_behavior_only = []
+        t2_unverified = []
+        t2_all_items = []
+        amm_pools = []
+
+        for job in jobs:
+            res = json.loads(job['result'])
+            cov = res.get('coverage', {})
+            identity = json.loads(job['identity'])
+            mint = identity['mint']
+            ordinal = job['ordinal']
+
+            if cov.get('coverage') == 'complete':
+                # Track 1: standard single-epoch benchmark
+                t1_items.append(dict(
+                    mint=mint,
+                    ordinal=ordinal,
+                    track='track_1_benchmark',
+                    coverage='complete',
+                    behavior_complete=cov.get('behavior_complete', True),
+                    outcomes_complete=cov.get('outcomes_complete', True),
+                    features=res.get('features'),
+                    outcomes=res.get('outcomes'),
+                    barriers=cov.get('barriers', []),
+                    result=res
+                ))
+            else:
+                # Track 2: piecewise multi-epoch recovery
+                rec = recover_launch(conn, job)
+                beh_valid = all(f['status'] == 'verified' for f in rec['features'].values())
+                out_valid = (len(rec['supported_horizons']) == 4)
+                is_recovered = bool(rec['is_recovered'])
+
+                classification = (
+                    'outcome_recovered' if is_recovered
+                    else 'behavior_only' if beh_valid
+                    else 'unverified'
+                )
+
+                t2_entry = dict(
+                    mint=mint,
+                    ordinal=ordinal,
+                    track='track_2_piecewise',
+                    classification=classification,
+                    is_recovered=is_recovered,
+                    behavior_complete=beh_valid,
+                    outcomes_complete=out_valid,
+                    history_coverage_limit=rec.get('history_coverage_limit'),
+                    epochs_count=len(rec.get('epochs', [])),
+                    transitions_count=len(rec.get('transitions', [])),
+                    supported_horizons=rec.get('supported_horizons', []),
+                    remaining_uncertainty=rec.get('remaining_uncertainty'),
+                    features=rec.get('features'),
+                    outcomes=rec.get('outcomes'),
+                    suitability=rec.get('suitability'),
+                    amm_graduation_analysis=rec.get('amm_graduation_analysis')
+                )
+                t2_all_items.append(t2_entry)
+
+                if is_recovered:
+                    t2_outcome_recovered.append(t2_entry)
+                elif beh_valid:
+                    t2_behavior_only.append(t2_entry)
+                else:
+                    t2_unverified.append(t2_entry)
+
+                if rec.get('amm_graduation_analysis'):
+                    amm_pools.append(dict(
+                        batch=batch_label,
+                        ordinal=ordinal,
+                        mint=mint,
+                        analysis=rec['amm_graduation_analysis']
+                    ))
+
+        # Enforce strict population disjointness invariant
+        t1_mints = {x['mint'] for x in t1_items}
+        t2_mints = {x['mint'] for x in t2_all_items}
+        assert t1_mints.isdisjoint(t2_mints), 'Invariant violation: Track 1 and Track 2 mints overlap!'
+
+        return dict(
+            batch=batch_label,
+            total_jobs=len(jobs),
+            track_1=dict(
+                name='Track 1 Benchmark (Single-Epoch Pump Curve)',
+                count=len(t1_items),
+                denominator=len(t1_items),
+                benchmark_complete=t1_items
+            ),
+            track_2=dict(
+                name='Track 2 Piecewise Multi-Epoch Recovery',
+                total_partials_count=len(t2_all_items),
+                outcome_recovered_count=len(t2_outcome_recovered),
+                outcome_recovered=t2_outcome_recovered,
+                behavior_complete_count=len(t2_outcome_recovered) + len(t2_behavior_only),
+                behavior_complete=t2_outcome_recovered + t2_behavior_only,
+                behavior_only_count=len(t2_behavior_only),
+                behavior_only=t2_behavior_only,
+                unverified_count=len(t2_unverified),
+                unverified=t2_unverified,
+                graduated_amm_pools_count=len(amm_pools),
+                graduated_amm_pools=amm_pools,
+                denominator_outcomes=len(t2_outcome_recovered),
+                denominator_behavior=len(t2_outcome_recovered) + len(t2_behavior_only)
+            ),
+            pooling_prohibited=True,
+            prohibition_note=(
+                'Track 1 single-epoch benchmark and Track 2 multi-epoch piecewise recovery '
+                'populations must remain strictly disjoint and never pooled.'
+            )
+        )
+    finally:
+        if close_when_done:
+            conn.close()
+
+
+def materialize_dual_track_all_batches(base_dir=None, batches=None):
+    """Aggregate dual-track materialization across multiple completed batches.
+
+    Parameters:
+        base_dir: Base directory containing batch subdirectories (default: work/token-research-suite/research).
+        batches: List of batch directory names (default: ['batch-100-01', 'batch-100-02', 'batch-100-03']).
+
+    Returns:
+        Aggregated summary dictionary verifying cross-batch invariants.
+    """
+    from pathlib import Path
+
+    if base_dir is None:
+        base_dir = Path('work/token-research-suite/research')
+    else:
+        base_dir = Path(base_dir)
+
+    if batches is None:
+        batches = ['batch-100-01', 'batch-100-02', 'batch-100-03']
+
+    per_batch = {}
+    tot_jobs = 0
+    t1_tot = 0
+    t2_partials_tot = 0
+    t2_outcome_tot = 0
+    t2_behavior_tot = 0
+    t2_beh_only_tot = 0
+    t2_unverified_tot = 0
+    amm_pools_all = []
+
+    for bname in batches:
+        db_path = base_dir / bname / 'pipeline.sqlite'
+        if not db_path.exists():
+            continue
+        res = materialize_dual_track_cohort(db_path, batch_name=bname)
+        per_batch[bname] = res
+
+        tot_jobs += res['total_jobs']
+        t1_tot += res['track_1']['count']
+        t2_partials_tot += res['track_2']['total_partials_count']
+        t2_outcome_tot += res['track_2']['outcome_recovered_count']
+        t2_behavior_tot += res['track_2']['behavior_complete_count']
+        t2_beh_only_tot += res['track_2']['behavior_only_count']
+        t2_unverified_tot += res['track_2']['unverified_count']
+        amm_pools_all.extend(res['track_2']['graduated_amm_pools'])
+
+    return dict(
+        batches=per_batch,
+        totals=dict(
+            total_jobs=tot_jobs,
+            track_1_benchmark_complete=t1_tot,
+            track_2_total_partials=t2_partials_tot,
+            track_2_outcome_recovered=t2_outcome_tot,
+            track_2_behavior_complete=t2_behavior_tot,
+            track_2_behavior_only=t2_beh_only_tot,
+            track_2_unverified=t2_unverified_tot,
+            graduated_amm_pools_count=len(amm_pools_all),
+            graduated_amm_continuous_count=sum(
+                1 for p in amm_pools_all
+                if p['analysis'].get('vault_continuity_status') == 'verified_continuous'
+            )
+        ),
+        pooling_prohibited=True,
+        prohibition_note=(
+            'Track 1 single-epoch benchmark and Track 2 multi-epoch piecewise recovery '
+            'populations must remain strictly disjoint and never pooled.'
+        )
+    )
