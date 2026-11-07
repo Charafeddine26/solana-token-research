@@ -190,6 +190,59 @@ would isolate winning launches. We evaluated this filter across the entire activ
 
 This proves empirically that broad buyer participation and high volume are **necessary conditions for upward price movement, but they are NOT sufficient positive-EV separators**. High-volume curve environments attract intense sniper and creator liquidity extraction that overpowers secondary buyers within 60 to 180 seconds.
 
+### 4. Post-Graduation PumpSwap AMM Net-Return Evaluation (Backlog BL-06)
+
+Because 100% of graduated tokens ($N = 4$) completed their bonding curve in slot 0 (age 0s) and traded exclusively on PumpSwap AMM thereafter, we evaluated hypothetical realistic net returns on $0.05\text{ SOL}$ positions (accounting for constant-product AMM vault impact, standard PumpSwap $120\text{ bps}$ swap fees, and $2.11\text{M}$ lamports round-trip Jito tip/priority fee) across all 4 continuous AMM pools up to each token's `mint` page-cap ceiling:
+- `batch-100-01` Ord 7: `7C8Up3xn...` (pool `DaC6...`, ceiling `51s`, 423 verified swaps)
+- `batch-100-01` Ord 18: `XeZDzWwB...` (pool `Cfwa...`, ceiling `84s`, 365 verified swaps)
+- `batch-100-01` Ord 137: `HD3YicTJ...` (pool `HuNZ...`, ceiling `67s`, 786 verified swaps)
+- `batch-100-02` Ord 106: `3RWWrY7F...` (pool `4oGk...`, ceiling `193s`, 616 verified swaps)
+
+Any horizon extending past a pool's page-cap ceiling fails closed as `unavailable` (`reason = 'horizon_exceeds_page_cap'`).
+
+#### Empirical AMM Trajectory & Net Return Table
+
+| Launch | Horizon / Checkpoint | Duration | Status | Gross Marginal Price Return | Realistic Net Return ($0.05\text{ SOL}$) | Net PnL (SOL) | Ruling & Dynamics |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **B1 Ord 7** | `age = 5s -> 30s` | 25s | `supported` | $-384.89\text{ bps}$ | **$-1,002.18\text{ bps}$** | $-0.005117$ | Immediate post-migration selloff |
+| (cap: 51s) | `age = 15s -> 45s` | 30s | `supported` | $+254.10\text{ bps}$ | **$-390.78\text{ bps}$** | $-0.001995$ | Gain insufficient to clear friction |
+| | `age = 30s -> 50s` | 20s | `supported` | $+170.01\text{ bps}$ | **$-471.24\text{ bps}$** | $-0.002406$ | Gain insufficient to clear friction |
+| | `age = 30s -> 60s+` | $\ge 30\text{s}$ | `unavailable` | `None` | `None` | `None` | Page cap ceiling hit at 51s |
+| **B1 Ord 18** | `age = 5s -> 30s` | 25s | `supported` | $+70.24\text{ bps}$ | **$-566.51\text{ bps}$** | $-0.002892$ | Drag eliminates modest gain |
+| (cap: 84s) | `age = 15s -> 45s` | 30s | `supported` | $+263.12\text{ bps}$ | **$-381.92\text{ bps}$** | $-0.001950$ | Friction exceeds price appreciation |
+| | `age = 30s -> 50s` | 20s | `supported` | $+210.27\text{ bps}$ | **$-432.45\text{ bps}$** | $-0.002208$ | Friction exceeds price appreciation |
+| | `age = 30s -> 60s` | 30s | `supported` | $+328.72\text{ bps}$ | **$-319.08\text{ bps}$** | $-0.001629$ | Friction exceeds price appreciation |
+| | `age = 30s -> 84s` | 54s | `supported` | $+518.80\text{ bps}$ | **$-137.16\text{ bps}$** | $-0.000700$ | $+5.19\%$ gross gain still net-negative |
+| | `age = 30s -> 90s+` | $\ge 60\text{s}$ | `unavailable` | `None` | `None` | `None` | Page cap ceiling hit at 84s |
+| **B1 Ord 137** | `age = 5s -> 30s` | 25s | `supported` | $-320.61\text{ bps}$ | **$-940.74\text{ bps}$** | $-0.004803$ | Post-migration distribution selloff |
+| (cap: 67s) | `age = 15s -> 45s` | 30s | `supported` | $-182.23\text{ bps}$ | **$-808.28\text{ bps}$** | $-0.004127$ | Continuous secondary dump |
+| | `age = 30s -> 50s` | 20s | `supported` | $+150.69\text{ bps}$ | **$-489.80\text{ bps}$** | $-0.002501$ | Friction exceeds price appreciation |
+| | `age = 30s -> 60s` | 30s | `supported` | $+291.41\text{ bps}$ | **$-355.12\text{ bps}$** | $-0.001813$ | Friction exceeds price appreciation |
+| | `age = 30s -> 84s+` | $\ge 54\text{s}$ | `unavailable` | `None` | `None` | `None` | Page cap ceiling hit at 67s |
+| **B2 Ord 106** | `age = 5s -> 30s` | 25s | `supported` | $+929.68\text{ bps}$ | **$+254.62\text{ bps}$** | $+0.001300$ | Early secondary momentum |
+| (cap: 193s) | `age = 15s -> 45s` | 30s | `supported` | $+407.20\text{ bps}$ | **$-245.28\text{ bps}$** | $-0.001252$ | Distribution dip flips net return negative |
+| | `age = 30s -> 50s` | 20s | `supported` | $-191.18\text{ bps}$ | **$-817.59\text{ bps}$** | $-0.004174$ | Severe secondary dump ($-8.18\%$) |
+| | `age = 30s -> 60s` | 30s | `supported` | $+327.75\text{ bps}$ | **$-320.96\text{ bps}$** | $-0.001639$ | Rebound insufficient to clear friction |
+| | `age = 30s -> 84s` | 54s | `supported` | $+1,047.48\text{ bps}$ | **$+367.82\text{ bps}$** | $+0.001878$ | Secondary run clears friction |
+| | `age = 30s -> 90s` | 60s | `supported` | $+1,088.59\text{ bps}$ | **$+407.17\text{ bps}$** | $+0.002079$ | Secondary run clears friction |
+| | `age = 60s -> 120s` | 60s | `supported` | $+938.69\text{ bps}$ | **$+263.89\text{ bps}$** | $+0.001347$ | Secondary run clears friction |
+| | `age = 30s -> 180s` | 150s | `supported` | $+1,228.99\text{ bps}$ | **$+541.57\text{ bps}$** | $+0.002765$ | Sustained run up to cap ceiling |
+| | `age = 30s -> 193s` | 163s | `supported` | $+966.43\text{ bps}$ | **$+290.32\text{ bps}$** | $+0.001482$ | Terminal pre-cap checkpoint |
+| | `age = 30s -> 240s+` | $\ge 210\text{s}$ | `unavailable` | `None` | `None` | `None` | Page cap ceiling hit at 193s |
+
+#### Key Findings from AMM Evaluation:
+1. **100% Loss Rate at Core Intermediate Checkpoints**:
+   - At `15s -> 45s`, **4 of 4 pools (100.0%) produce net losses** after friction.
+   - At `30s -> 50s`, **4 of 4 pools (100.0%) produce net losses** after friction.
+   - At `30s -> 60s`, **3 of 3 verified pools (100.0%) produce net losses** after friction (1 pool unavailable due to page cap).
+2. **Sniper Liquidity Extraction Overwhelms Migrated Pools**:
+   - Across the 3 Batch 1 graduated tokens (Ords 7, 18, 137), **100% of verified post-graduation checkpoints produce net losses**. The gross price gains are either negative or insufficient ($<600\text{ bps}$) to cover the round-trip AMM swap fee ($120\text{ bps} \times 2 = 240\text{ bps}$), price impact, and $2.11\text{M}$ lamports ($413\text{ bps}$) fixed transaction friction.
+   - In B1 Ord 18, even a strong gross price increase of $+518.80\text{ bps}$ ($+5.19\%$) at age 84s fails to break even, resulting in a net return of **$-137.16\text{ bps}$**.
+3. **Severe Distribution Dip Even in Secondary Winners**:
+   - In Batch 2 Ord 106 (the only token that rallied past 84s), early post-migration trading suffered severe distribution selloffs: the net return plummeted to **$-817.59\text{ bps}$ ($-8.18\%$)** at `30s -> 50s` and **$-320.96\text{ bps}$** at `30s -> 60s`. A trader entering at 30s would have suffered an immediate drawdown before any hypothetical recovery.
+4. **Conclusion on Secondary AMM Viability**:
+   - Migrating to an AMM pool does not create an immediate buying edge for outside participants. Rather, the newly seeded AMM pool provides instant exit liquidity for the coordinated slot-0 curve accumulators who captured the graduation bundle. Post-graduation AMM trading exhibits the exact same adverse-selection dynamics as bonding curve trading.
+
 ---
 
 ## 5. Go / No-Go Recommendation for `batch-100-04` ($50,300$ Credits)
@@ -234,6 +287,6 @@ This proves empirically that broad buyer participation and high volume are **nec
 The complete diagnostic is fully implemented and tested offline:
 - Diagnostic Engine: [`suite/microstructure_diagnostic.py`](file:///Users/charafeddine/.gemini/antigravity/scratch/solana-token-research/suite/microstructure_diagnostic.py)
 - CLI Audit Tool: [`scripts/audit_net_positive_and_graduated.py`](file:///Users/charafeddine/.gemini/antigravity/scratch/solana-token-research/scripts/audit_net_positive_and_graduated.py)
-- Unit Tests: [`tests/test_microstructure_diagnostic.py`](file:///Users/charafeddine/.gemini/antigravity/scratch/solana-token-research/tests/test_microstructure_diagnostic.py) (7 passing unit tests, $13.29\text{s}$)
-- Full Test Suite: 165 passing tests across the repository.
-- Total Credits Consumed in `BL-05`: **0 Helius Credits** (17,348 cumulative).
+- Unit Tests: [`tests/test_microstructure_diagnostic.py`](file:///Users/charafeddine/.gemini/antigravity/scratch/solana-token-research/tests/test_microstructure_diagnostic.py) (8 passing unit tests, $13.56\text{s}$)
+- Full Test Suite: 166 passing tests across the repository.
+- Total Credits Consumed in `BL-05` & `BL-06`: **0 Helius Credits** (17,348 cumulative).

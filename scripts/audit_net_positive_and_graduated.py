@@ -83,8 +83,26 @@ def main():
             print(f"  Loss at +60s:  {item['loss_count_at_plus_60']} / {item['selected_launches_count']} ({item['loss_rate_at_plus_60']}%)")
             print(f"  Loss at +180s: {item['loss_count_at_plus_180']} / {item['selected_launches_count']} ({item['loss_rate_at_plus_180']}%)")
 
+    amm_res = diag.get('post_graduation_amm_returns', {})
+    if amm_res:
+        print("\n" + "="*80)
+        print("4. POST-GRADUATION PUMPSWAP AMM NET-RETURN CHECK (N = 4 Graduated Launches)")
+        print("="*80)
+        for pool in amm_res['pools']:
+            print(f"\n  {pool['batch']} | Ord {pool['ordinal']:3d} | Mint: {pool['mint']} | Pool: {pool['pool']}")
+            print(f"  Max Verified History Age: {pool['max_verified_age']}s (Page Cap: {pool['page_cap_ceiling_age']}s)")
+            for chk_label, chk in pool['checkpoints'].items():
+                if chk['status'] == 'supported':
+                    print(f"    {chk_label:14s}: Gross = {chk['gross_marginal_bps']:+8.2f} bps | Net = {chk['net_return_bps']:+8.2f} bps | PnL = {chk['net_pnl_sol']:+.6f} SOL")
+                else:
+                    print(f"    {chk_label:14s}: unavailable ({chk['reason']})")
+        print("\n  Early Horizon Loss Summary:")
+        for chk_label, s in amm_res['summary_early'].items():
+            print(f"    {chk_label:14s}: {s['loss_count']} / {s['total_tested']} losses ({s['loss_rate']}%), {s['unavailable_count']} unavailable")
+        print(f"\n  AMM Evaluation Verdict: {amm_res['verdict']}")
+
     print("\n" + "="*80)
-    print("4. BATCH-100-04 GO / NO-GO RECOMMENDATION")
+    print("5. BATCH-100-04 GO / NO-GO RECOMMENDATION & FORMAL CLOSURE")
     print("="*80)
     print(f"Decision: {rec['recommendation']}")
     print(f"Positive-EV Hypothesis Identified: {rec['falsifiable_positive_ev_hypothesis_exists']}")

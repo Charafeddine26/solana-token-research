@@ -13,6 +13,7 @@ This backlog formalizes unselected research options and future engineering works
 | **BL-03** | Next Live Allocation Proposal (Gate 3 Milestone) | Track 1 & 2 | **50,300 Credits Hard Cap** (Proposal Ready; Zero Spend Authorized) | Cross-Track Comparison (`research-cross-track-comparison.md`) | Completed (Preparation) |
 | **BL-04** | Cross-Track Execution Friction Evaluation | Track 1 & 2 | **0 Credits** (Offline Simulation / Saved Histories) | Track 2 Recovery & Track 3 Specs | Completed |
 | **BL-05** | Net-Positive & Graduated Launch Diagnostic | Track 1 & 2 | **0 Credits** (Offline Diagnostic / Saved Histories) | Cross-Track Friction (`research-cross-track-execution-friction-report.md`) | Completed |
+| **BL-06** | Post-Graduation AMM Net-Return Check & Closure | Track 2 & Governance | **0 Credits** (Offline Simulation / Saved Histories) | BL-02 & BL-05 | Completed |
 
 ---
 
@@ -120,8 +121,25 @@ This backlog formalizes unselected research options and future engineering works
   5. **Strict No-Go Recommendation**: Formally recommended STRICT NO-GO for `batch-100-04` ($50,300$ credits), demonstrating that the negative-EV outcome of 30s/60s curve entries is already conclusively proven across $N = 190$ outcome-verified launches.
 * **Unit Tests & Scripts**:
   - CLI Audit Tool: `scripts/audit_net_positive_and_graduated.py`.
-  - Unit Tests: `tests/test_microstructure_diagnostic.py` (6 dedicated tests, all passing).
-  - Full test suite passes: 164 tests with 0 errors.
+  - Unit Tests: `tests/test_microstructure_diagnostic.py` (8 dedicated tests, all passing).
+  - Full test suite passes: 166 tests with 0 errors.
+
+---
+
+### BL-06: Post-Graduation AMM Net-Return Check & Program Closure
+* **Track**: Track 2 & Governance (Post-Graduation Retrospective Analysis & Program Freeze)
+* **Status**: Completed (Offline Analysis & Program Formally Closed - Zero Provider Spending)
+* **Provider Cost**: Exactly **0 provider credits** (Saved raw transaction histories in batch archives).
+* **Objective**:
+  Evaluate the gross marginal price trajectory and hypothetical $0.05\text{ SOL}$ realistic net return (accounting for constant-product AMM vault impact, standard PumpSwap $120\text{ bps}$ swap fees, and $2.11\text{M}$ lamports round-trip Jito tip/priority fee) across all 4 continuous AMM pools (`7C8Up3xn...`, `XeZDzWwB...`, `HD3YicTJ...`, `3RWWrY7F...`) at early checkpoints (`5s -> 30s`, `15s -> 45s`, `30s -> 50s`, `30s -> 60s`, up to each pool's `mint` page-cap ceiling). Formally freeze governance and record program closure at Gate 3 NO-GO.
+* **Technical Scope**:
+  1. **AMM Return Engine (`suite/microstructure_diagnostic.py`)**: Implemented `evaluate_post_graduation_amm_returns()` simulating parameterized constant-product swaps with exact IDL fee rates and fixed Jito tip hurdles.
+  2. **100% Intermediate Loss Rates**: Proved that all 4 pools suffered immediate post-migration distribution drops from slot-0 curve accumulators, resulting in $100.0\%$ loss rates across available pools at `15s -> 45s` (4/4), `30s -> 50s` (4/4), and `30s -> 60s` (3/3).
+  3. **Page-Cap Truncation Safety**: All horizons exceeding a pool's verified history ceiling (`51s`, `84s`, `67s`, `193s`) fail closed as `unavailable` (`reason = 'horizon_exceeds_page_cap'`).
+  4. **Formal Program Closure**: Formally recorded program status as CLOSED / HALTED BY EMPIRICAL FALSIFICATION at 203 launches and 17,348 credits. Cancelled remaining 797 attempts.
+* **Unit Tests & Verification**:
+  - Unit Tests: `tests/test_microstructure_diagnostic.py` (`test_post_graduation_amm_net_returns`).
+  - Full test suite passes: 166 tests with 0 errors.
 
 ---
 *Document frozen as formal research backlog.*

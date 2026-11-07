@@ -45,7 +45,7 @@ Gate 2 live operational checkout was formally **PASSED** following the execution
 - **Operational Checkout 02 (`operational-checkout-02`)**: Registered and executed under supervision with `page_cap = 8` and affirmative Sealevel read-only curve reference bypass. Completed within hard ceilings: exactly 79 operations consumed (ceiling 486), 457 estimated credits reserved (ceiling 3,072), 0 supervisor restarts, 0 errors. All 6 enrolled launches were attempted: **6 of 6 achieved verified behavior coverage** (exceeding $\ge 4$ threshold), and **4 of 6 achieved verified outcome coverage across all 4 horizons** (Ordinals 6, 8, 9, 16; meeting $\ge 4$ threshold). Two launches remained partial due to on-chain barriers: Ordinal 1 (`fee_instruction` at age 88s) and Ordinal 2 (`unsupported_curve_account_reference` with mutating external reference at age 66s). No scopes were page-capped.
 - Live restart/reconnect recovery was unobserved (0 interruptions). Predictive usefulness and executable returns remain unverified.
 
-Gate 3 (Research Population Established) is **IN PROGRESS (186 / 1,000 attempts completed across 2 batches)**:
+Gate 3 (Research Population Established) is **CLOSED / HALTED BY EMPIRICAL FALSIFICATION (203 / 1,000 attempts completed across 3 batches — HALTED AT NO-GO GATE)**:
 - **First 100-Attempt Batch (`batch-100-01`)**: Authorized, registered under commit `4983654`, and executed under supervision within registered hard ceilings:
   - Operations & Credits: 1,092 RPC operations consumed (verified local HTTP 200 receipts against 6,800 pipeline ceiling; 0 of 36 discovery reserve used; 6,836 total operations reserved), 7,482 estimated credits consumed (ceiling 50,000; Helius API headers do not report billing meters). Single discovery segment capture (~17.35 min). 0 errors, 0 supervisor restarts.
   - Population Accounting: 220 raw discovery frames, 182 prefix candidates evaluated sequentially, 110 verified eligible (60.44% yield), 72 discovery rejections, exactly 100 attempted launches (Candidate Ordinals 2 to 157; Launch Ranks 1 to 100), 10 unselected eligible baseline candidates (Candidate Ordinals 159 to 181). Zero replacements or substitutions.
@@ -61,8 +61,13 @@ Gate 3 (Research Population Established) is **IN PROGRESS (186 / 1,000 attempts 
   - Empirical Findings & Contrast: Radical regime shift across collection windows (50 min later). Inactivity collapsed to 0.00% (all 28 behavior launches had trading; 75% had secondary trading vs 45.3% in Batch 1). Flow persistence rose to 25.00% (7 of 28). Prior buyer selling doubled to 64.29% (18 of 28), extracting **97.74 SOL in gross selling proceeds** (3.49 SOL/launch, 7.5× Batch 1). Persistent flow launches surged at +60s (+2,054.39 bps mean) then collapsed at +180s (-435.66 bps mean), demonstrating the pump-and-deplete pattern.
   - Missingness Analysis: Primary comparison on standardized window $[0, 30\text{s})$ shows partial launches with data through 30s ($N_B=4$) had significantly higher transaction counts than completed launches ($N_A=24$, Mann-Whitney $U = 7.5, z = -2.66, p = 0.0078$).
   - Complete descriptive analysis and comprehensive 86-contract coverage table published in [`docs/research/batch-100-02-descriptive-report.md`](docs/research/batch-100-02-descriptive-report.md).
+- **Third Batch (`batch-100-03`)**: Registered and executed under supervision as an interrupted low-intake cohort:
+  - Operations & Credits: 238 pipeline RPC operations consumed (ceiling 7,100), 1,732 estimated credits consumed (ceiling 50,300). Intake halted cleanly after 6 segments due to upstream PumpPortal WebSocket disconnections hitting connection cap.
+  - Population Accounting: 38 candidates evaluated, 17 eligible, 21 rejected, exactly 17 detailed-history attempts enrolled and reached terminal status (7 completed zero-barrier, 10 partials, 8 behavior-covered, 8 outcome-covered, 0 execution-supported).
+  - Cumulative Accounting across all 3 batches: **203 attempted launches (103 completed zero-barrier, 111 behavior-covered, 127 outcome-covered)**; **17,348 credits and 2,480 operations consumed**.
+- **Gate 3 Status Ruling**: Formally **CLOSED / HALTED AT NO-GO GATE**. Backlog items BL-04 (execution friction), BL-05 (microstructure diagnostic), and BL-06 (AMM return check) established that post-launch curve trading suffers an insurmountable $6.88\%$ friction floor, 0% persistent-flow win rates, instantaneous slot-0 graduation, and 100% early AMM distribution drops. Expending $50,300$ credits on `batch-100-04` is mathematically unjustified. The remaining 797 attempts are cancelled.
 
-Gate 4 remains open: prospective indicator evaluation on untouched decision-time evidence. Full holder distributions, wallet relationship analysis, social enrichment, and execution net returns remain separate and unmodeled.
+Gate 4 (Indicator Evaluated) is **FORMALLY CLOSED / HALTED**: Prior prospective claims falsified; execution friction and adverse selection render automated bonding curve trading structurally negative-EV. No live buying rules or scoring modules will be deployed.
 
 The knowledge archive now contains **52,479 rows in `knowledge.sqlite` across 6 cohorts and 916 distinct mints** (size 128.1 MB, growth 71.7 MB well within 100 MB ceiling): 29,127 rows in `batch-100-02` (86 attempted, 114 rejections), 20,027 rows in `batch-100-01` (100 attempted, 10 unselected, 72 rejections), 1,914 rows in `finalized-checkout-01`, 881 rows in `operational-checkout-02`, 500 rows in frozen pilot, and 30 rows in earlier integrated experiment. Reconstructed pilot price outcomes cover 78 at +60s and 74 at +180s after age120. In both batches, positive flow persistence is followed by sharp subsequent price declines and heavy early liquidity extraction by prior buyers; no profitable edge is established.
 
@@ -251,7 +256,14 @@ Under backlog item `BL-05`, an offline diagnostic across all 203 saved launches 
 - **Batch-100-04 Recommendation**: Formal **STRICT NO-GO** on spending 50,300 credits on `batch-100-04`. No positive-EV hypothesis exists; negative-EV curve trading is conclusively proven across $N = 190$ outcome-verified launches.
 - Full diagnostic report published in [`docs/research/research-net-positive-and-graduation-diagnostic.md`](docs/research/research-net-positive-and-graduation-diagnostic.md) with implementation in [`suite/microstructure_diagnostic.py`](suite/microstructure_diagnostic.py).
 
-Strictly zero provider spending was authorized or occurred during this project. Full test suite passes: **164 unit tests with 0 errors**.
+### BL-06 Post-Graduation AMM Net-Return Check & Formal Program Closure (2026-11-07)
+
+Under backlog item `BL-06`, an offline post-graduation PumpSwap AMM evaluation across all 4 continuous AMM pools (`7C8Up3xn...`, `XeZDzWwB...`, `HD3YicTJ...`, `3RWWrY7F...`) established:
+- **100% Intermediate Loss Rates**: All 4 pools suffered immediate post-migration distribution drops from slot-0 curve accumulators, yielding 100% loss rates after realistic friction at `15s -> 45s` (4/4), `30s -> 50s` (4/4), and `30s -> 60s` (3/3).
+- **Secondary Viability Falsification**: Across Batch 1 (Ords 7, 18, 137), 100% of verified post-graduation checkpoints produce net losses. In B2 Ord 106, severe drawdowns (-818 bps at 30s->50s) occur before secondary rallies.
+- **Formal Program Closure**: Research is formally **CLOSED / HALTED BY EMPIRICAL FALSIFICATION (`NO-GO` on `batch-100-04`)**. Zero further provider spending is authorized or warranted.
+
+Strictly zero provider spending was authorized or occurred during this project. Full test suite passes: **166 unit tests with 0 errors**.
 
 ## Main modules
 

@@ -20,6 +20,7 @@ from suite.microstructure_diagnostic import (
     compare_microstructure_groups,
     evaluate_batch_100_04_recommendation,
     evaluate_filter_falsification,
+    evaluate_post_graduation_amm_returns,
     extract_graduated_launches_microstructure,
     run_bl05_diagnostic
 )
@@ -173,6 +174,81 @@ class MicrostructureDiagnosticTests(unittest.TestCase):
         self.assertEqual(rec['budget_requested_credits'], 50_300)
         self.assertIn('NO-GO', rec['summary'])
         self.assertGreaterEqual(len(rec['reasons']), 4)
+
+    def test_post_graduation_amm_net_returns(self):
+        """Verify post-graduation PumpSwap AMM net returns across all 4 graduated pools (BL-06).
+        
+        Tests:
+        1. 4 pools evaluated with ceilings matching exact mint page caps (51s, 84s, 67s, 193s).
+        2. Horizons exceeding page caps fail closed as unavailable ('horizon_exceeds_page_cap').
+        3. 100% loss rates across available pools at 15s->45s (4/4), 30s->50s (4/4), and 30s->60s (3/3).
+        4. Demonstrates post-migration distribution drops from slot-0 curve accumulators.
+        """
+        amm = evaluate_post_graduation_amm_returns()
+        self.assertEqual(len(amm['pools']), 4)
+
+        # Check ceilings
+        ceilings = {p['mint']: p['max_verified_age'] for p in amm['pools']}
+        self.assertEqual(ceilings['7C8Up3xn1S5AHngdBjY3CRF3tezbe9rR37UvtpRopump'], 51)
+        self.assertEqual(ceilings['XeZDzWwBB2boZCY68ggxKL1dp2nBCxXAiEENQYMpump'], 84)
+        self.assertEqual(ceilings['HD3YicTJQ6feHEWx65Me9zZx4QADnufzgnaRxYrzpump'], 67)
+        self.assertEqual(ceilings['3RWWrY7FcyikEb9V2PFxR7PCBJU6ZW9kkE6pTSYqpump'], 193)
+
+        # Check unavailable past page caps
+        ord7 = next(p for p in amm['pools'] if p['ordinal'] == 7)
+        self.assertEqual(ord7['checkpoints']['30s -> 60s']['status'], 'unavailable')
+        self.assertEqual(ord7['checkpoints']['30s -> 60s']['reason'], 'horizon_exceeds_page_cap')
+
+        ord18 = next(p for p in amm['pools'] if p['ordinal'] == 18)
+        self.assertEqual(ord18['checkpoints']['30s -> 90s']['status'], 'unavailable')
+        self.assertEqual(ord18['checkpoints']['30s -> 90s']['reason'], 'horizon_exceeds_page_cap')
+
+        ord137 = next(p for p in amm['pools'] if p['ordinal'] == 137)
+        self.assertEqual(ord137['checkpoints']['30s -> 84s']['status'], 'unavailable')
+        self.assertEqual(ord137['checkpoints']['30s -> 84s']['reason'], 'horizon_exceeds_page_cap')
+
+        # Check 100% loss rate on core early checkpoints
+        s_early = amm['summary_early']
+        self.assertEqual(s_early['15s -> 45s']['loss_count'], 4)
+        self.assertEqual(s_early['15s -> 45s']['total_tested'], 4)
+        self.assertEqual(s_early['15s -> 45s']['loss_rate'], 100.0)
+
+        self.assertEqual(s_early['30s -> 50s']['loss_count'], 4)
+        self.assertEqual(s_early['30s -> 50s']['total_tested'], 4)
+        self.assertEqual(s_early['30s -> 50s']['loss_rate'], 100.0)
+
+        self.assertEqual(s_early['30s -> 60s']['loss_count'], 3)
+        self.assertEqual(s_early['30s -> 60s']['total_tested'], 3)
+        self.assertEqual(s_early['30s -> 60s']['loss_rate'], 100.0)
+        self.assertEqual(s_early['30s -> 60s']['unavailable_count'], 1)
+
+        # Check individual launch net returns
+        # Ord 7 (Batch 1): 100% loss across all available
+        self.assertEqual(ord7['checkpoints']['5s -> 30s']['net_return_bps'], -1002.18)
+        self.assertEqual(ord7['checkpoints']['15s -> 45s']['net_return_bps'], -390.78)
+        self.assertEqual(ord7['checkpoints']['30s -> 50s']['net_return_bps'], -471.24)
+
+        # Ord 18 (Batch 1): +518.80 bps gross gain at 84s still yields -137.16 bps net loss
+        self.assertEqual(ord18['checkpoints']['5s -> 30s']['net_return_bps'], -566.51)
+        self.assertEqual(ord18['checkpoints']['30s -> 84s']['gross_marginal_bps'], 518.80)
+        self.assertEqual(ord18['checkpoints']['30s -> 84s']['net_return_bps'], -137.16)
+
+        # Ord 137 (Batch 1): 100% loss across all available
+        self.assertEqual(ord137['checkpoints']['5s -> 30s']['net_return_bps'], -940.74)
+        self.assertEqual(ord137['checkpoints']['30s -> 60s']['net_return_bps'], -355.12)
+
+        # Ord 106 (Batch 2): dips negative at 15s->45s, 30s->50s, 30s->60s before later secondary rally
+        ord106 = next(p for p in amm['pools'] if p['ordinal'] == 106)
+        self.assertEqual(ord106['checkpoints']['5s -> 30s']['net_return_bps'], 254.62)
+        self.assertEqual(ord106['checkpoints']['15s -> 45s']['gross_marginal_bps'], 407.20)
+        self.assertEqual(ord106['checkpoints']['15s -> 45s']['net_return_bps'], -245.28)
+        self.assertEqual(ord106['checkpoints']['30s -> 50s']['gross_marginal_bps'], -191.18)
+        self.assertEqual(ord106['checkpoints']['30s -> 50s']['net_return_bps'], -817.59)
+        self.assertEqual(ord106['checkpoints']['30s -> 60s']['gross_marginal_bps'], 327.75)
+        self.assertEqual(ord106['checkpoints']['30s -> 60s']['net_return_bps'], -320.96)
+        self.assertEqual(ord106['checkpoints']['30s -> 90s']['gross_marginal_bps'], 1088.59)
+        self.assertEqual(ord106['checkpoints']['30s -> 90s']['net_return_bps'], 407.17)
+
 
 
 if __name__ == '__main__':

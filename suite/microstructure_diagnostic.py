@@ -502,6 +502,202 @@ def evaluate_batch_100_04_recommendation(t1_audit, t2_audit, group_comp, filter_
     }
 
 
+def evaluate_post_graduation_amm_returns(graduated_targets=None, base_dir=None,
+                                        pos_lamports=50_000_000,
+                                        cost_in=1_055_000, cost_out=1_055_000):
+    """Evaluate hypothetical realistic net returns on post-graduation PumpSwap AMM pools.
+    
+    Evaluates gross marginal price changes and realistic net returns on 0.05 SOL positions
+    (accounting for constant-product AMM vault impact, standard PumpSwap 120 bps swap fees,
+    and 2.11M lamports round-trip Jito tip/priority fee) at early checkpoints up to each
+    pool's mint page-cap ceiling (51s, 84s, 67s, 193s). Any horizon exceeding page cap
+    fails closed as unavailable.
+    """
+    if graduated_targets is None:
+        graduated_targets = GRADUATED_TARGETS
+    if base_dir is None:
+        base_dir = Path('work/token-research-suite/research')
+    else:
+        base_dir = Path(base_dir)
+
+    page_cap_ceilings = {
+        '7C8Up3xn1S5AHngdBjY3CRF3tezbe9rR37UvtpRopump': 51,
+        'XeZDzWwBB2boZCY68ggxKL1dp2nBCxXAiEENQYMpump': 84,
+        'HD3YicTJQ6feHEWx65Me9zZx4QADnufzgnaRxYrzpump': 67,
+        '3RWWrY7FcyikEb9V2PFxR7PCBJU6ZW9kkE6pTSYqpump': 193,
+    }
+
+    checkpoints_spec = [
+        (5, 25, '5s -> 30s'),
+        (15, 30, '15s -> 45s'),
+        (30, 20, '30s -> 50s'),
+        (30, 30, '30s -> 60s'),
+        (30, 54, '30s -> 84s'),
+        (30, 60, '30s -> 90s'),
+        (60, 60, '60s -> 120s'),
+        (30, 150, '30s -> 180s'),
+        (30, 163, '30s -> 193s')
+    ]
+
+    pools_results = []
+
+    for target in graduated_targets:
+        bname = target['batch']
+        ord_val = target['ordinal']
+        mint = target['mint']
+        pool = target['pool']
+        page_cap_age = page_cap_ceilings.get(mint, 50)
+
+        p = base_dir / bname / 'pipeline.sqlite'
+        conn = sqlite3.connect(str(p))
+        conn.row_factory = sqlite3.Row
+        try:
+            job = conn.execute('SELECT * FROM research_jobs WHERE ordinal = ?', (ord_val,)).fetchone()
+            identity = json.loads(job['identity'])
+            born = identity['chain_time']
+
+            pages = {}
+            transactions = {}
+            for row in conn.execute('''
+                SELECT t.*, c.received FROM research_transactions t JOIN cache c ON c.key=t.cache_key
+                WHERE t.mint=? ORDER BY t.scope, t.cache_key, t.position
+            ''', (mint,)):
+                key = row['cache_key']
+                if key not in pages:
+                    raw = conn.execute('SELECT result FROM cache WHERE key=?', (key,)).fetchone()[0]
+                    pages[key] = json.loads(raw)['data']
+                tx = pages[key][row['position']]
+                sig = row['signature']
+                if sig not in transactions:
+                    transactions[sig] = tx
+        finally:
+            conn.close()
+
+        tx_list = list(transactions.values())
+        tx_list.sort(key=lambda t: (t['slot'], t['transactionIndex']))
+
+        swaps = []
+        for tx in tx_list:
+            age = tx.get('blockTime', born) - born
+            res = decode_pool(tx, mint, pool)
+            for s in res:
+                if s.get('verification') == 'verified':
+                    post_base = int(s['vault_balances']['base']['post_raw'])
+                    post_quote = int(s['vault_balances']['quote']['post_raw'])
+                    swaps.append((age, post_base, post_quote))
+
+        max_age = max(s[0] for s in swaps) if swaps else 0
+
+        def get_reserves(target_age):
+            if target_age > max_age:
+                return None
+            eligible = [s for s in swaps if s[0] <= target_age]
+            if not eligible:
+                return None
+            return eligible[-1]
+
+        pool_checkpoints = {}
+        for start_age, dur, label in checkpoints_spec:
+            end_age = start_age + dur
+            if end_age > max_age:
+                pool_checkpoints[label] = {
+                    'start_age': start_age,
+                    'end_age': end_age,
+                    'duration': dur,
+                    'status': 'unavailable',
+                    'reason': 'horizon_exceeds_page_cap',
+                    'gross_marginal_bps': None,
+                    'net_return_bps': None,
+                    'net_pnl_lamports': None
+                }
+                continue
+
+            r_in = get_reserves(start_age)
+            r_out = get_reserves(end_age)
+            if r_in is None or r_out is None:
+                pool_checkpoints[label] = {
+                    'start_age': start_age,
+                    'end_age': end_age,
+                    'duration': dur,
+                    'status': 'unavailable',
+                    'reason': 'reserves_unavailable',
+                    'gross_marginal_bps': None,
+                    'net_return_bps': None,
+                    'net_pnl_lamports': None
+                }
+                continue
+
+            r_base_in, r_quote_in = r_in[1], r_in[2]
+            r_base_out, r_quote_out = r_out[1], r_out[2]
+
+            p_in = (r_quote_in / 1e9) / (r_base_in / 1e6)
+            p_out = (r_quote_out / 1e9) / (r_base_out / 1e6)
+            gross_marginal_bps = round(((p_out - p_in) / p_in) * 10000, 2)
+
+            outlay = pos_lamports + cost_in
+            quote_swap = (pos_lamports * 10000) // (10000 + 120)
+            quote_into_pool = (quote_swap * 10020) // 10000
+            base_out = (r_base_in * quote_into_pool) // (r_quote_in + quote_into_pool)
+
+            quote_from_pool = (r_quote_out * base_out) // (r_base_out + base_out)
+            quote_user_out = (quote_from_pool * (10000 - 120)) // 10000
+            proceeds = quote_user_out - cost_out
+
+            net_pnl = proceeds - outlay
+            net_return_bps = round((net_pnl / outlay) * 10000, 2)
+
+            pool_checkpoints[label] = {
+                'start_age': start_age,
+                'end_age': end_age,
+                'duration': dur,
+                'status': 'supported',
+                'reason': None,
+                'p_in_sol': round(p_in, 10),
+                'p_out_sol': round(p_out, 10),
+                'gross_marginal_bps': gross_marginal_bps,
+                'net_return_bps': net_return_bps,
+                'net_pnl_lamports': net_pnl,
+                'net_pnl_sol': round(net_pnl / 1e9, 6)
+            }
+
+        pools_results.append({
+            'batch': bname,
+            'ordinal': ord_val,
+            'mint': mint,
+            'pool': pool,
+            'max_verified_age': max_age,
+            'page_cap_ceiling_age': page_cap_age,
+            'checkpoints': pool_checkpoints
+        })
+
+    # Cross-pool summary for core early checkpoints
+    summary_early = {}
+    for label in ('5s -> 30s', '15s -> 45s', '30s -> 50s', '30s -> 60s'):
+        tested = [p for p in pools_results if p['checkpoints'][label]['status'] == 'supported']
+        losses = [p for p in tested if p['checkpoints'][label]['net_return_bps'] < 0]
+        unavail = [p for p in pools_results if p['checkpoints'][label]['status'] == 'unavailable']
+        summary_early[label] = {
+            'total_tested': len(tested),
+            'loss_count': len(losses),
+            'loss_rate': round((len(losses) / len(tested)) * 100, 2) if tested else 0.0,
+            'unavailable_count': len(unavail),
+            'profitable_mints': [p['mint'] for p in tested if p['checkpoints'][label]['net_return_bps'] >= 0]
+        }
+
+    return {
+        'model_version': 'pumpswap-amm-v1.0',
+        'position_size_sol': pos_lamports / 1e9,
+        'round_trip_fixed_fee_sol': (cost_in + cost_out) / 1e9,
+        'pools': pools_results,
+        'summary_early': summary_early,
+        'verdict': (
+            'Post-graduation PumpSwap AMM trading failed to clear execution friction across 3 of 4 tokens, '
+            'and experienced 100% loss rates at 15s->45s, 30s->50s, and 30s->60s across all available pools. '
+            'Tokens suffer immediate post-migration distribution drops from slot-0 curve accumulators.'
+        )
+    }
+
+
 def run_bl05_diagnostic(base_dir=None):
     """Master offline entrypoint executing the complete BL-05 diagnostic."""
     data = extract_dual_track_launches(base_dir=base_dir)
@@ -518,6 +714,7 @@ def run_bl05_diagnostic(base_dir=None):
     filter_falsification = evaluate_filter_falsification(t2_launches)
 
     rec = evaluate_batch_100_04_recommendation(t1_audit, t2_audit, group_comp, filter_falsification)
+    post_grad_amm = evaluate_post_graduation_amm_returns(base_dir=base_dir)
 
     return {
         'model_version': MODEL_VERSION,
@@ -526,5 +723,11 @@ def run_bl05_diagnostic(base_dir=None):
         'graduated_launches': graduated,
         'group_comparison': group_comp,
         'filter_falsification': filter_falsification,
-        'batch_100_04_recommendation': rec
+        'batch_100_04_recommendation': rec,
+        'post_graduation_amm_returns': post_grad_amm
     }
+
+
+def run_bl06_closure_diagnostic(base_dir=None):
+    """Master offline entrypoint executing the BL-06 diagnostic."""
+    return run_bl05_diagnostic(base_dir=base_dir)

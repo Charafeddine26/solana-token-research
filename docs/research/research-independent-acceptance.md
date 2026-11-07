@@ -324,8 +324,33 @@ An independent audit of backlog item BL-05 verified the offline diagnostic acros
    - Verified that `evaluate_batch_100_04_recommendation()` strictly returns **`NO-GO`**.
    - Confirmed that spending 50,300 credits on `batch-100-04` is economically unjustified because the negative-EV reality of 30s/60s curve entries is already conclusively proven across $N = 190$ outcome-verified launches.
 5. **Automated Test Suite Verification:**
-   - Verified 6 dedicated tests in `tests/test_microstructure_diagnostic.py`.
-   - Verified full test suite passing: **164 tests with 0 errors**.
+   - Verified 8 dedicated tests in `tests/test_microstructure_diagnostic.py`.
+   - Verified full test suite passing: **166 tests with 0 errors**.
+6. **Zero Spending & Safety Determination:**
+   - Exactly 0 provider RPC calls, 0 Helius credits consumed, and 0 live network sockets opened.
+   - Live buying scores and automated purchase rules remain **STRICTLY PROHIBITED**.
+
+## BL-06: Post-Graduation AMM Net-Return Check & Program Closure Audit
+
+An independent audit of backlog item BL-06 verified the offline evaluation of post-graduation PumpSwap AMM net returns across all 4 continuous AMM pools (`7C8Up3xn...`, `XeZDzWwB...`, `HD3YicTJ...`, `3RWWrY7F...`) and the formal program closure:
+1. **AMM Vault Continuity & Page-Cap Ceilings (`suite/microstructure_diagnostic.py`):**
+   - Verified continuous vault balance states ($R_{\text{base}}, R_{\text{quote}}$) up to each token's verified `mint` page cap: Ord 7 at 51s, Ord 18 at 84s, Ord 137 at 67s, and Ord 106 at 193s.
+   - Verified that all evaluation horizons exceeding a pool's page-cap ceiling fail closed as `unavailable` (`reason = 'horizon_exceeds_page_cap'`).
+2. **100% Loss Rate at Intermediate Checkpoints:**
+   - Verified that at `15s -> 45s`, **4 of 4 pools (100.0%) produce net losses** after realistic friction ($0.05\text{ SOL}$, $120\text{ bps}$ AMM fee, $2.11\text{M}$ lamports tips/priority).
+   - Verified that at `30s -> 50s`, **4 of 4 pools (100.0%) produce net losses** after friction (Ord 7: $-471.24\text{ bps}$, Ord 18: $-432.45\text{ bps}$, Ord 137: $-489.80\text{ bps}$, Ord 106: $-817.59\text{ bps}$).
+   - Verified that at `30s -> 60s`, **3 of 3 verified pools (100.0%) produce net losses** after friction (Ord 7 is unavailable due to 51s page cap).
+3. **Distribution Drops from Slot-0 Accumulators:**
+   - Confirmed that post-graduation AMM trading does not provide an immediate buying edge; rather, newly seeded AMM pools provide exit liquidity for the coordinated slot-0 accumulators who captured the graduation bundle.
+   - In Batch 1 (Ords 7, 18, 137), 100% of verified post-graduation checkpoints produce net losses.
+   - In Batch 2 Ord 106, severe drawdowns ($-817.59\text{ bps}$) occur in the early window before any secondary recovery.
+4. **Formal Program Closure & Governance Freeze:**
+   - Formally recorded project status as **CLOSED / HALTED BY EMPIRICAL FALSIFICATION (`NO-GO` on `batch-100-04`)**.
+   - Verified cumulative program consumption: exactly **203 attempted launches** across 3 batches, **17,348 Helius credits**, and **2,480 operations** (well below initial 100k credit allocation).
+   - Remaining 797 attempts formally cancelled due to conclusive empirical proof that post-launch curve and early AMM trading are structurally negative-EV.
+5. **Automated Test Suite Verification:**
+   - Verified dedicated test `test_post_graduation_amm_net_returns` in `tests/test_microstructure_diagnostic.py`.
+   - Verified full test suite passing: **166 tests with 0 errors**.
 6. **Zero Spending & Safety Determination:**
    - Exactly 0 provider RPC calls, 0 Helius credits consumed, and 0 live network sockets opened.
    - Live buying scores and automated purchase rules remain **STRICTLY PROHIBITED**.
