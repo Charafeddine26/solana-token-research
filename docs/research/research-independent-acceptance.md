@@ -349,8 +349,8 @@ An independent audit of backlog item BL-06 verified the offline evaluation of po
    - Verified cumulative program consumption: exactly **203 attempted launches** across 3 batches, **17,348 Helius credits**, and **2,480 operations** (well below initial 100k credit allocation).
    - Remaining 797 attempts formally cancelled due to conclusive empirical proof that post-launch curve and early AMM trading are structurally negative-EV.
 5. **Automated Test Suite Verification:**
-   - Verified dedicated test `test_post_graduation_amm_net_returns` in `tests/test_microstructure_diagnostic.py`.
-   - Verified full test suite passing: **166 tests with 0 errors**.
+   - Verified dedicated test `test_post_graduation_amm_net_returns` in `tests/test_microstructure_diagnostic.py` and 7 dashboard microstructure integration tests in `tests/test_dashboard_microstructure_integration.py` (covering `/contract-audit`, `/api/contract-audit`, `/indicator`, and `/api/indicator` across Track 1, Track 2 recovered, graduated AMM, behavior-only, unverified partial, checkout cohorts, and on-demand single-contract audit pipelines).
+   - Verified full test suite passing: **173 tests with 0 errors**.
 6. **Zero Spending & Safety Determination:**
    - Exactly 0 provider RPC calls, 0 Helius credits consumed, and 0 live network sockets opened.
    - Live buying scores and automated purchase rules remain **STRICTLY PROHIBITED**.

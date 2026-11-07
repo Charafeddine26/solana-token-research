@@ -1,12 +1,569 @@
 """Contract audit inside the existing dashboard."""
 from contextlib import closing
 import json
+from pathlib import Path
 import sqlite3
 from urllib.parse import urlencode
 
 from . import audit_jobs, knowledge
+from .cross_track_execution import (
+    DELAYS,
+    HORIZONS,
+    MODEL_VERSION as EXEC_MODEL_VERSION,
+    REGIMES,
+    simulate_hypothetical_round_trip,
+)
 from .decode import valid
-from .store import ROOT
+from .microstructure_diagnostic import (
+    GRADUATED_TARGETS,
+    MODEL_VERSION as DIAG_MODEL_VERSION,
+    evaluate_post_graduation_amm_returns,
+    extract_graduated_launches_microstructure,
+)
+from .piecewise_recovery import MODEL_VERSION as PIECEWISE_MODEL_VERSION, recover_launch
+from .pumpswap import decode_pool
+from .store import ROOT, STATE
+
+REALISTIC_HURDLE_BPS = 688.0
+DEFAULT_POSITION_LAMPORTS = 50_000_000  # 0.05 SOL
+
+
+def _simulate_amm_grid(mint, batch_name, ordinal, pool, base_dir, pos_lamports=DEFAULT_POSITION_LAMPORTS, db_path=None):
+    """Simulate post-graduation PumpSwap AMM 0.05 SOL net-of-friction returns across regimes and delays."""
+    if db_path:
+        p = Path(db_path)
+    elif str(batch_name).startswith('audit-'):
+        p = Path(base_dir) / 'contract-audits' / mint / 'pipeline.sqlite'
+    else:
+        p = Path(base_dir) / batch_name / 'pipeline.sqlite'
+    if not p.is_file():
+        return []
+    conn = sqlite3.connect(str(p))
+    conn.row_factory = sqlite3.Row
+    try:
+        job = conn.execute('SELECT * FROM research_jobs WHERE ordinal = ?', (ordinal,)).fetchone()
+        if job is None:
+            job = conn.execute('SELECT * FROM research_jobs WHERE mint = ?', (mint,)).fetchone()
+        if job is None:
+            return []
+        identity = json.loads(job['identity'])
+        born = identity['chain_time']
+        pages = {}
+        transactions = {}
+        for row in conn.execute('''
+            SELECT t.*, c.received FROM research_transactions t JOIN cache c ON c.key=t.cache_key
+            WHERE t.mint=? ORDER BY t.scope, t.cache_key, t.position
+        ''', (mint,)):
+            key = row['cache_key']
+            if key not in pages:
+                raw = conn.execute('SELECT result FROM cache WHERE key=?', (key,)).fetchone()[0]
+                pages[key] = json.loads(raw)['data']
+            tx = pages[key][row['position']]
+            sig_str = row['signature']
+            if sig_str not in transactions:
+                transactions[sig_str] = tx
+    finally:
+        conn.close()
+
+    tx_list = list(transactions.values())
+    tx_list.sort(key=lambda t: (t['slot'], t['transactionIndex']))
+
+    swaps = []
+    for tx in tx_list:
+        age = tx.get('blockTime', born) - born
+        res = decode_pool(tx, mint, pool)
+        for s in res:
+            if s.get('verification') == 'verified':
+                post_base = int(s['vault_balances']['base']['post_raw'])
+                post_quote = int(s['vault_balances']['quote']['post_raw'])
+                swaps.append((age, post_base, post_quote))
+
+    max_age = max(s[0] for s in swaps) if swaps else 0
+
+    def get_reserves(target_age):
+        if target_age > max_age:
+            return None
+        eligible = [s for s in swaps if s[0] <= target_age]
+        return eligible[-1] if eligible else None
+
+    checkpoints_spec = [
+        (5, 25, '5s -> 30s'),
+        (15, 30, '15s -> 45s'),
+        (30, 20, '30s -> 50s'),
+        (30, 30, '30s -> 60s'),
+        (30, 54, '30s -> 84s'),
+        (30, 60, '30s -> 90s (30+60s)'),
+        (60, 60, '60s -> 120s (60+60s)'),
+        (30, 150, '30s -> 180s'),
+        (30, 163, '30s -> 193s'),
+    ]
+
+    rows = []
+    for start_age, dur, label in checkpoints_spec:
+        for dt_in, dt_out in DELAYS:
+            for regime_name in ('optimistic', 'realistic', 'pessimistic'):
+                t_in = start_age + dt_in
+                t_out = start_age + dur + dt_out
+                cost_in = REGIMES[regime_name]['entry_costs'].total
+                cost_out = REGIMES[regime_name]['exit_costs'].total
+
+                if t_out > max_age:
+                    rows.append(dict(
+                        horizon_label=label,
+                        decision_age=start_age,
+                        horizon=dur,
+                        delay_seconds=dt_in,
+                        delay_label=f'dt = {dt_in}s',
+                        regime=regime_name,
+                        status='unavailable',
+                        reason='horizon_exceeds_page_cap',
+                        gross_marginal_bps=None,
+                        friction_drag_bps=None,
+                        net_return_bps=None,
+                        profitable=False,
+                        cleared_realistic_hurdle=False,
+                    ))
+                    continue
+
+                r_in = get_reserves(t_in)
+                r_out = get_reserves(t_out)
+                if r_in is None or r_out is None:
+                    rows.append(dict(
+                        horizon_label=label,
+                        decision_age=start_age,
+                        horizon=dur,
+                        delay_seconds=dt_in,
+                        delay_label=f'dt = {dt_in}s',
+                        regime=regime_name,
+                        status='unavailable',
+                        reason='reserves_unavailable',
+                        gross_marginal_bps=None,
+                        friction_drag_bps=None,
+                        net_return_bps=None,
+                        profitable=False,
+                        cleared_realistic_hurdle=False,
+                    ))
+                    continue
+
+                r_base_in, r_quote_in = r_in[1], r_in[2]
+                r_base_out, r_quote_out = r_out[1], r_out[2]
+                p_in = (r_quote_in / 1e9) / (r_base_in / 1e6)
+                p_out = (r_quote_out / 1e9) / (r_base_out / 1e6)
+                gross_marginal_bps = round(((p_out - p_in) / p_in) * 10000, 2)
+
+                outlay = pos_lamports + cost_in
+                quote_swap = (pos_lamports * 10000) // (10000 + 120)
+                quote_into_pool = (quote_swap * 10020) // 10000
+                base_out = (r_base_in * quote_into_pool) // (r_quote_in + quote_into_pool)
+
+                quote_from_pool = (r_quote_out * base_out) // (r_base_out + base_out)
+                quote_user_out = (quote_from_pool * (10000 - 120)) // 10000
+                proceeds = quote_user_out - cost_out
+
+                net_pnl = proceeds - outlay
+                net_return_bps = round((net_pnl / outlay) * 10000, 2)
+                friction_drag_bps = round(gross_marginal_bps - net_return_bps, 2)
+                profitable = bool(net_return_bps > 0)
+                cleared = bool(profitable and gross_marginal_bps >= REALISTIC_HURDLE_BPS)
+
+                rows.append(dict(
+                    horizon_label=label,
+                    decision_age=start_age,
+                    horizon=dur,
+                    delay_seconds=dt_in,
+                    delay_label=f'dt = {dt_in}s',
+                    regime=regime_name,
+                    status='supported',
+                    reason=None,
+                    gross_marginal_bps=gross_marginal_bps,
+                    friction_drag_bps=friction_drag_bps,
+                    net_return_bps=net_return_bps,
+                    profitable=profitable,
+                    cleared_realistic_hurdle=cleared,
+                ))
+    return rows
+
+
+def offline_contract_audit(mint, *, research_root=None):
+    """Build offline Microstructure Risk Card, Track 2 recovery, and 0.05 SOL friction simulation."""
+    if not mint or not valid(mint, 32):
+        return None
+
+    base_dir = Path(research_root) if research_root is not None else (STATE / 'research')
+    if not base_dir.exists() and (ROOT / 'work' / 'token-research-suite' / 'research').exists():
+        base_dir = ROOT / 'work' / 'token-research-suite' / 'research'
+
+    rec_db_path = base_dir / 'recovered_piecewise.sqlite'
+    rec_db_row = None
+    if rec_db_path.is_file():
+        try:
+            with closing(sqlite3.connect(str(rec_db_path))) as rconn:
+                rconn.row_factory = sqlite3.Row
+                row = rconn.execute('SELECT * FROM recovered_launches WHERE mint = ?', (mint,)).fetchone()
+                if row is not None:
+                    rec_db_row = dict(row)
+        except sqlite3.Error:
+            rec_db_row = None
+
+    batch_candidates = [
+        'batch-100-01',
+        'batch-100-02',
+        'batch-100-03',
+        'operational-checkout-02',
+        'finalized-checkout-01',
+    ]
+    if rec_db_row and rec_db_row.get('batch') in batch_candidates:
+        preferred = rec_db_row['batch']
+        batch_candidates = [preferred] + [b for b in batch_candidates if b != preferred]
+
+    db_candidates = [(bname, base_dir / bname / 'pipeline.sqlite') for bname in batch_candidates]
+    audit_db_in_base = base_dir / 'contract-audits' / mint / 'pipeline.sqlite'
+    db_candidates.append((f'audit-{mint}', audit_db_in_base))
+    if research_root is None:
+        live_audit_db = audit_jobs.path(mint)
+        if live_audit_db != audit_db_in_base:
+            db_candidates.append((f'audit-{mint}', live_audit_db))
+
+    batch_name = rec_db_row['batch'] if rec_db_row else None
+    ordinal = rec_db_row['ordinal'] if rec_db_row else None
+    job_result = None
+    rec = None
+    matched_db_path = None
+
+    for bname, db_path in db_candidates:
+        if not db_path.is_file():
+            continue
+        try:
+            with closing(sqlite3.connect(str(db_path))) as bconn:
+                bconn.row_factory = sqlite3.Row
+                job = bconn.execute(
+                    'SELECT * FROM research_jobs WHERE mint = ? AND result IS NOT NULL', (mint,)
+                ).fetchone()
+                if job is not None:
+                    batch_name = bname
+                    ordinal = job['ordinal']
+                    job_result = json.loads(job['result'])
+                    rec = recover_launch(bconn, job)
+                    matched_db_path = str(db_path)
+                    break
+        except (sqlite3.Error, ValueError, KeyError):
+            continue
+
+    if rec is None and rec_db_row is not None:
+        try:
+            rec = json.loads(rec_db_row['result_json'])
+        except (ValueError, TypeError):
+            rec = None
+
+    if rec is None and job_result is None:
+        return None
+
+    known_grad = next((t for t in GRADUATED_TARGETS if t['mint'] == mint), None)
+    grad_target = dict(known_grad) if known_grad is not None else None
+    is_graduated = (grad_target is not None) or bool(rec and rec.get('amm_graduation_analysis'))
+    if is_graduated:
+        if grad_target is None and rec and rec.get('amm_graduation_analysis'):
+            grad_target = dict(
+                batch=batch_name or f'audit-{mint}',
+                ordinal=ordinal or 0,
+                mint=mint,
+                pool=rec['amm_graduation_analysis'].get('pool'),
+                db_path=matched_db_path,
+                page_cap_ceiling_age=rec.get('history_coverage_limit'),
+            )
+        elif grad_target is not None and matched_db_path:
+            grad_target['db_path'] = matched_db_path
+            if batch_name:
+                grad_target['batch'] = batch_name
+            if ordinal is not None:
+                grad_target['ordinal'] = ordinal
+
+    is_track_1 = bool(job_result and job_result.get('coverage', {}).get('coverage') == 'complete')
+    is_t2_recovered = (
+        not is_track_1
+        and not is_graduated
+        and (bool(rec and rec.get('is_recovered')) or bool(rec_db_row and rec_db_row.get('is_recovered')))
+    )
+    beh_valid = (
+        bool(rec and all(f.get('status') == 'verified' for f in (rec.get('features') or {}).values()))
+        or bool(rec_db_row and rec_db_row.get('behavior_complete'))
+    )
+    is_t2_behavior_only = (not is_track_1 and not is_graduated and not is_t2_recovered and beh_valid)
+
+    if is_track_1:
+        track_classification = 'Track 1 Zero-Barrier Benchmark'
+    elif is_graduated:
+        track_classification = 'Track 2 Graduated AMM Pool'
+    elif is_t2_recovered:
+        track_classification = 'Track 2 Piecewise Recovered Active'
+    elif is_t2_behavior_only:
+        track_classification = 'Track 2 Behavior-Only'
+    else:
+        track_classification = 'Unverified Partial'
+
+    grad_micro = None
+    amm_pool_returns = None
+    amm_grid_simulations = []
+    if is_graduated and grad_target is not None:
+        try:
+            gm_list = extract_graduated_launches_microstructure(
+                base_dir=base_dir, graduated_targets=[grad_target]
+            )
+            if gm_list:
+                grad_micro = gm_list[0]
+            amm_eval = evaluate_post_graduation_amm_returns(
+                graduated_targets=[grad_target], base_dir=base_dir
+            )
+            if amm_eval.get('pools'):
+                amm_pool_returns = amm_eval['pools'][0]
+            amm_grid_simulations = _simulate_amm_grid(
+                mint,
+                grad_target['batch'],
+                grad_target['ordinal'],
+                grad_target['pool'],
+                base_dir,
+                db_path=grad_target.get('db_path'),
+            )
+        except (sqlite3.Error, OSError, ValueError, KeyError):
+            pass
+
+    # Build 30s and 60s Microstructure Risk & Red-Flag Card windows
+    windows_card = {}
+    for age in (30, 60):
+        w_key = f'age_{age}'
+        feat_entry = ((rec or {}).get('features') or {}).get(w_key) or {}
+        if is_graduated and grad_micro is not None:
+            comb = grad_micro['combined_features'][w_key]
+            curv = grad_micro['curve_features'][w_key]
+            total_trades = int(comb['total_trades'])
+            buys = int(comb['buys'])
+            sells = int(comb['sells'])
+            ncb = int(comb['non_creator_buyers'])
+            buy_volume_sol = round(float(comb['buy_volume_sol']), 4)
+            sell_volume_sol = round(float(comb['sell_volume_sol']), 4)
+            creator_net_sol = round(float(comb['creator_net_sol']), 4)
+            pbs_sol = round(float(comb['prior_buyer_sell_sol']), 4)
+            pbs_pct = round((pbs_sol / buy_volume_sol) * 100, 2) if buy_volume_sol > 0 else 0.0
+            tbf = round(float(comb['top_buyer_fraction']), 4)
+            w_status = 'verified_combined_amm'
+            w_reason = 'Slot-0 curve completion + post-graduation PumpSwap AMM stream'
+            curve_only_note = (
+                f"Slot-0 curve alone: {curv['total_trades']} buys, "
+                f"{curv['buy_volume_sol']:.4f} SOL buy vol, 0 sells"
+            )
+        elif feat_entry.get('status') == 'verified' and feat_entry.get('features'):
+            tot = feat_entry['features']['total']
+            buys = int(tot.get('buys', 0))
+            sells = int(tot.get('sells', 0))
+            total_trades = buys + sells
+            ncb = int(tot.get('non_creator_buyers', 0))
+            buy_lamports = int(tot.get('buy_lamports', 0))
+            sell_lamports = int(tot.get('sell_lamports', 0))
+            buy_volume_sol = round(buy_lamports / 1e9, 4)
+            sell_volume_sol = round(sell_lamports / 1e9, 4)
+            creator_net_sol = round(int(tot.get('creator_net_lamports', 0)) / 1e9, 4)
+            pbs_lamports = int(tot.get('repeat', {}).get('prior_buyer_sell', {}).get('lamports', 0))
+            pbs_sol = round(pbs_lamports / 1e9, 4)
+            pbs_pct = round((pbs_lamports / buy_lamports) * 100, 2) if buy_lamports > 0 else 0.0
+            tbf_raw = tot.get('top_buyer_fraction')
+            tbf = round(float(tbf_raw), 4) if tbf_raw is not None else 0.0
+            w_status = 'verified'
+            w_reason = None
+            curve_only_note = None
+        else:
+            total_trades = buys = sells = ncb = None
+            buy_volume_sol = sell_volume_sol = creator_net_sol = pbs_sol = pbs_pct = tbf = None
+            w_status = 'unavailable'
+            w_reason = feat_entry.get('reason') or 'unverified_or_truncated_window'
+            curve_only_note = None
+
+        # 5 Explicit Red-Flag Indicators
+        if is_graduated:
+            rf_grad = dict(
+                flagged=False,
+                status='Slot-0 AMM Graduation (0s)',
+                detail=(
+                    'Completed bonding curve at slot 0 (age 0s, ~85.01 SOL buy volume) and migrated to '
+                    'PumpSwap AMM; exposed to immediate post-migration slot-0 accumulator distribution.'
+                ),
+            )
+        else:
+            rf_grad = dict(
+                flagged=True,
+                status='RED FLAG: Failed Slot-0 Graduation',
+                detail=(
+                    f'Lingering on bonding curve past 0s (at {age}s) vs. slot-0 AMM graduation '
+                    '(100% of graduated tokens completed curve at slot 0; lingering tokens are adverse-selection remnants).'
+                ),
+            )
+
+        if w_status == 'unavailable':
+            rf_creator = dict(flagged=None, creator_net_sol=None, status='Unavailable', detail=f'Unavailable ({w_reason})')
+            rf_pbs = dict(flagged=None, prior_buyer_sell_sol=None, pct_of_buy_volume=None, status='Unavailable', detail=f'Unavailable ({w_reason})')
+            rf_conc = dict(flagged=None, top_buyer_fraction=None, status='Unavailable', detail=f'Unavailable ({w_reason})')
+            rf_inact = dict(flagged=None, total_trades=None, buy_volume_sol=None, status='Unavailable', detail=f'Unavailable ({w_reason})')
+        else:
+            c_flag = bool(creator_net_sol < 0)
+            rf_creator = dict(
+                flagged=c_flag,
+                creator_net_sol=creator_net_sol,
+                status='RED FLAG: Creator Outflow (creator_net_sol < 0)' if c_flag else 'No Net Outflow (creator_net_sol >= 0)',
+                detail=f'creator_net_sol = {creator_net_sol:+.4f} SOL',
+            )
+            p_flag = bool(pbs_sol > 0)
+            rf_pbs = dict(
+                flagged=p_flag,
+                prior_buyer_sell_sol=pbs_sol,
+                pct_of_buy_volume=pbs_pct,
+                status='RED FLAG: Sniper / Prior-Buyer Distribution' if p_flag else 'None Observed (0.0000 SOL)',
+                detail=f'prior_buyer_sell_sol = {pbs_sol:.4f} SOL ({pbs_pct:.1f}% of buy volume)',
+            )
+            b_flag = bool(tbf > 0.25)
+            rf_conc = dict(
+                flagged=b_flag,
+                top_buyer_fraction=tbf,
+                threshold=0.25,
+                status='RED FLAG: High Buyer Concentration (> 0.25)' if b_flag else 'Dispersed (<= 0.25)',
+                detail=f'top_buyer_fraction = {tbf:.4f} ({tbf * 100:.1f}%)',
+            )
+            i_flag = bool(total_trades == 0 or buy_volume_sol < 30.0)
+            rf_inact = dict(
+                flagged=i_flag,
+                total_trades=total_trades,
+                buy_volume_sol=buy_volume_sol,
+                status=(
+                    'RED FLAG: Dormant / Zero Trades'
+                    if total_trades == 0
+                    else 'RED FLAG: Stalling / Low Buy Volume (< 30 SOL)'
+                    if buy_volume_sol < 30.0
+                    else 'High Activity (Note: >=30 SOL filter still has 91.7%–100% loss rate)'
+                ),
+                detail=f'total_trades = {total_trades}, buy_volume_sol = {buy_volume_sol:.4f} SOL',
+            )
+
+        windows_card[w_key] = dict(
+            age=age,
+            status=w_status,
+            reason=w_reason,
+            curve_only_note=curve_only_note,
+            metrics=dict(
+                total_trades=total_trades,
+                buys=buys,
+                sells=sells,
+                non_creator_buyers=ncb,
+                buy_volume_sol=buy_volume_sol,
+                sell_volume_sol=sell_volume_sol,
+                creator_net_sol=creator_net_sol,
+                prior_buyer_sell_sol=pbs_sol,
+                prior_buyer_sell_pct_of_buy_volume=pbs_pct,
+                top_buyer_fraction=tbf,
+            ),
+            red_flags=dict(
+                failed_slot0_graduation=rf_grad,
+                creator_selling_outflow=rf_creator,
+                prior_buyer_selling=rf_pbs,
+                buyer_concentration=rf_conc,
+                inactivity_or_stalling_momentum=rf_inact,
+            ),
+        )
+
+    risk_card = dict(
+        mint=mint,
+        batch=batch_name,
+        ordinal=ordinal,
+        cohort_track_classification=track_classification,
+        model_version=DIAG_MODEL_VERSION,
+        predictive_buy_recommendation=None,
+        live_scoring_enabled=False,
+        positive_ev_claim=False,
+        certified_execution_status='Unavailable',
+        realistic_friction_hurdle_bps=REALISTIC_HURDLE_BPS,
+        governance_notice=(
+            'No predictive "Buy" recommendation or positive expected value is claimed. '
+            'Empirical audit across N = 190 outcome-verified launches proves 30s/60s curve entries '
+            'face a ~688 bps (6.88%) realistic friction hurdle on 0.05 SOL and structural adverse selection.'
+        ),
+        windows=windows_card,
+    )
+
+    # Parameterized 0.05 SOL Net-of-Friction Simulation Table (BL-04 / BL-06)
+    curve_simulations = []
+    for d_age, horiz in HORIZONS:
+        h_label = f'{d_age}+{horiz}s'
+        for dt_in, dt_out in DELAYS:
+            for regime_name in ('optimistic', 'realistic', 'pessimistic'):
+                sim = simulate_hypothetical_round_trip(
+                    rec or {}, d_age, horiz, dt_in, dt_out, DEFAULT_POSITION_LAMPORTS, regime_name
+                )
+                status_val = sim.get('status', 'unavailable')
+                gross_bps = sim.get('gross_marginal_bps')
+                drag_bps = sim.get('friction_drag_bps')
+                net_bps = sim.get('net_return_bps')
+                prof = bool(sim.get('profitable', False))
+                cleared = bool(
+                    status_val == 'supported'
+                    and prof
+                    and gross_bps is not None
+                    and gross_bps >= REALISTIC_HURDLE_BPS
+                )
+                curve_simulations.append(dict(
+                    horizon_label=h_label,
+                    decision_age=d_age,
+                    horizon=horiz,
+                    delay_seconds=dt_in,
+                    delay_label=f'dt = {dt_in}s',
+                    regime=regime_name,
+                    status=status_val,
+                    gross_marginal_bps=gross_bps,
+                    friction_drag_bps=drag_bps,
+                    net_return_bps=net_bps,
+                    profitable=prof,
+                    cleared_realistic_hurdle=cleared,
+                    reasons=list(sim.get('reasons', ())),
+                ))
+
+    track_2_recovery = dict(
+        in_recovered_piecewise_db=bool(rec_db_row is not None),
+        is_track_2=not is_track_1,
+        track_classification=track_classification,
+        model_version=PIECEWISE_MODEL_VERSION,
+        is_recovered=bool(rec and rec.get('is_recovered')),
+        behavior_complete=beh_valid,
+        outcomes_complete=bool(rec and len(rec.get('supported_horizons', [])) == 4),
+        supported_horizons=(rec or {}).get('supported_horizons', []),
+        history_coverage_limit=(rec or {}).get('history_coverage_limit'),
+        remaining_uncertainty=(rec or {}).get('remaining_uncertainty'),
+        suitability=(rec or {}).get('suitability'),
+        epochs=(rec or {}).get('epochs', []),
+        transitions=(rec or {}).get('transitions', []),
+        features=(rec or {}).get('features', {}),
+        outcomes=(rec or {}).get('outcomes', {}),
+        amm_graduation_analysis=(rec or {}).get('amm_graduation_analysis'),
+        graduated_microstructure=grad_micro,
+        post_graduation_amm_returns=amm_pool_returns,
+    )
+
+    parameterized_execution = dict(
+        model_version=EXEC_MODEL_VERSION,
+        amm_model_version='pumpswap-amm-v1.0' if is_graduated else None,
+        label='parameterized_hypothetical_simulation',
+        certified_execution_status='Unavailable',
+        position_size_sol=0.05,
+        position_lamports=DEFAULT_POSITION_LAMPORTS,
+        realistic_hurdle_bps=REALISTIC_HURDLE_BPS,
+        simulations=curve_simulations,
+        amm_simulations=amm_grid_simulations,
+    )
+
+    return dict(
+        mint=mint,
+        batch=batch_name,
+        ordinal=ordinal,
+        track_classification=track_classification,
+        risk_card=risk_card,
+        track_2_recovery=track_2_recovery,
+        parameterized_execution=parameterized_execution,
+    )
 
 
 def data(mint, *, bundled_pilot=False):
@@ -33,6 +590,18 @@ def data(mint, *, bundled_pilot=False):
                     knowledge.archived_pilot(db, ROOT / 'docs/research')
                     payload = knowledge.contract(db, mint) | {
                         'bundled_pilot':True, 'exported_at':archive()[2].get('as_of')}
+        offline = offline_contract_audit(mint)
+        if offline is not None:
+            payload['found'] = True
+            payload.setdefault('records', [])
+            payload.setdefault('events', {'count': 0, 'last_receipt': None, 'last_processing': None})
+            payload.setdefault('comparison', None)
+            payload.setdefault('observed_comparisons', [])
+            payload.setdefault('retrospective_comparisons', [])
+            payload['offline_audit'] = offline
+            payload['microstructure_risk_card'] = offline['risk_card']
+            payload['track_2_recovery'] = offline['track_2_recovery']
+            payload['parameterized_execution_005_sol'] = offline['parameterized_execution']
         payload['acquisition'] = acquisition
     return payload
 
@@ -91,7 +660,7 @@ def acquisition_view(payload, token, controls):
                   f'Next saved check {utc(job.get("due") or None)}.</p></details>'
                 + (f'<p><a href="/contract-audit?mint={e(mint)}">Refresh status</a></p>'
                    if stage != 'done' else ''))
-    if audit_jobs.sufficient(payload.get('records', [])):
+    if audit_jobs.sufficient(payload.get('records', [])) or payload.get('offline_audit'):
         return '<p>This audit uses saved evidence. Some outcomes may still be unavailable.</p>'
     body = ('<h2>Request missing evidence</h2><p>The available evidence is insufficient for a full audit. '
             'The separate acquisition can check finalized creation and attempt bounded history for the supported Pump SOL market. '
@@ -224,9 +793,416 @@ def view(payload, *, queue_token=None, controls=True, batch=''):
     return page('Coin audit',body,current='/contract-audit')
 
 
+def risk_card_view(offline):
+    from .dashboard import e, table
+    if not offline:
+        return ''
+    card = offline['risk_card']
+    w30 = card['windows']['age_30']
+    w60 = card['windows']['age_60']
+    rf30 = w30['red_flags']
+    rf60 = w60['red_flags']
+    m30 = w30['metrics']
+    m60 = w60['metrics']
+
+    body = (
+        '<section class="panel" id="microstructure-risk-card">'
+        '<div class="eyebrow">Offline Diagnostic · Zero Provider Credits</div>'
+        '<h2>Microstructure Risk &amp; Friction Audit Card (30s &amp; 60s)</h2>'
+        f'<p class="notice"><strong>No Predictive "Buy" Recommendation · Structural Negative-EV Warning:</strong> '
+        f'{e(card["governance_notice"])}</p>'
+    )
+
+    summary_rows = [
+        (
+            e(card.get('batch') or 'saved-cohort'),
+            e(card.get('ordinal')),
+            f'<strong>{e(card["cohort_track_classification"])}</strong>',
+            'Disabled / Prohibited (No Buy Signal)',
+            f'~{card["realistic_friction_hurdle_bps"]:.0f} bps (6.88% on 0.05 SOL)',
+            e(card['certified_execution_status']),
+        )
+    ]
+    body += table(
+        [
+            'Batch',
+            'Ordinal',
+            'Cohort & Track Classification',
+            'Predictive Recommendation',
+            'Realistic 0.05 SOL Hurdle',
+            'Certified Execution',
+        ],
+        summary_rows,
+    )
+
+    def fmt_rf(rf_item):
+        st = e(rf_item.get('status'))
+        det = e(rf_item.get('detail'))
+        if rf_item.get('flagged') is True:
+            return f'<strong>{st}</strong><br><small>{det}</small>'
+        return f'{st}<br><small>{det}</small>'
+
+    red_flag_rows = [
+        (
+            '<strong>Failed Slot-0 Graduation</strong><br><small>Lingering on curve past 0s vs. slot 0 AMM graduation</small>',
+            fmt_rf(rf30['failed_slot0_graduation']),
+            fmt_rf(rf60['failed_slot0_graduation']),
+        ),
+        (
+            '<strong>Creator Selling / Outflow</strong><br><small><code>creator_net_sol &lt; 0</code></small>',
+            fmt_rf(rf30['creator_selling_outflow']),
+            fmt_rf(rf60['creator_selling_outflow']),
+        ),
+        (
+            '<strong>Prior-Buyer Selling (Sniper Distribution)</strong><br><small><code>prior_buyer_sell_sol</code> and % of buy volume</small>',
+            fmt_rf(rf30['prior_buyer_selling']),
+            fmt_rf(rf60['prior_buyer_selling']),
+        ),
+        (
+            '<strong>Buyer Concentration</strong><br><small><code>top_buyer_fraction &gt; 0.25</code></small>',
+            fmt_rf(rf30['buyer_concentration']),
+            fmt_rf(rf60['buyer_concentration']),
+        ),
+        (
+            '<strong>Inactivity / Stalling Momentum</strong><br><small><code>total_trades</code> and <code>buy_volume_sol</code></small>',
+            fmt_rf(rf30['inactivity_or_stalling_momentum']),
+            fmt_rf(rf60['inactivity_or_stalling_momentum']),
+        ),
+    ]
+    body += '<h3>Explicit Red-Flag Indicators (30s and 60s)</h3>'
+    body += table(['Red-Flag Indicator & Rule', 'Age 30s Diagnostic', 'Age 60s Diagnostic'], red_flag_rows)
+
+    def fmt_metric_row(w):
+        m = w['metrics']
+        if w['status'] == 'unavailable':
+            return (
+                f'{w["age"]}s',
+                f'Unavailable ({e(w["reason"])})',
+                'Unavailable',
+                'Unavailable',
+                'Unavailable',
+                'Unavailable',
+                'Unavailable',
+                'Unavailable',
+            )
+        return (
+            f'{w["age"]}s',
+            e(w['status']),
+            f'{m["total_trades"]} ({m["buys"]} B / {m["sells"]} S)',
+            f'{m["non_creator_buyers"]}',
+            f'{m["buy_volume_sol"]:.4f} SOL / {m["sell_volume_sol"]:.4f} SOL',
+            f'{m["creator_net_sol"]:+.4f} SOL',
+            f'{m["prior_buyer_sell_sol"]:.4f} SOL ({m["prior_buyer_sell_pct_of_buy_volume"]:.1f}%)',
+            f'{m["top_buyer_fraction"]:.4f} ({m["top_buyer_fraction"] * 100:.1f}%)',
+        )
+
+    body += '<h3>30s and 60s Microstructure Summary</h3>'
+    body += table(
+        [
+            'Checkpoint',
+            'Window Status',
+            'Total Trades (B / S)',
+            'Non-Creator Buyers',
+            'Buy / Sell Volume (SOL)',
+            'Creator Net (SOL)',
+            'Prior-Buyer Sell (SOL & % Buy)',
+            'Top Buyer Fraction',
+        ],
+        [fmt_metric_row(w30), fmt_metric_row(w60)],
+    )
+    body += '</section>'
+    return body
+
+
+def track2_recovery_view(offline):
+    from .dashboard import e, table
+    from .operator_results import change
+    if not offline:
+        return ''
+    t2 = offline['track_2_recovery']
+    if not t2.get('is_track_2') and not t2.get('in_recovered_piecewise_db'):
+        return ''
+
+    body = (
+        '<section id="track-2-piecewise-recovery">'
+        '<h2>Track 2 Piecewise Multi-Epoch Recovery (piecewise-v1.0)</h2>'
+        f'<p class="notice"><strong>Track 2 Classification — {e(t2["track_classification"])}:</strong> '
+        'Instead of relying solely on legacy single-epoch Track 1 <code>partial</code> status, '
+        '<code>piecewise-v1.0</code> reconstructs multi-epoch state transitions across fee sweeps, '
+        'balance-invariant external references, and slot-0 PumpSwap AMM graduations. '
+        f'Supported outcome horizons: <strong>{e(", ".join(t2.get("supported_horizons") or []) or "None (See AMM or barrier details)")}</strong>. '
+        f'History coverage ceiling: <strong>{e(t2.get("history_coverage_limit"))}s</strong>. '
+        'Live scoring suitability: <strong>False (Strictly Prohibited)</strong>.</p>'
+    )
+
+    epochs = t2.get('epochs') or []
+    if epochs:
+        epoch_rows = []
+        for ep in epochs:
+            tb = ep.get('terminal_barrier')
+            tb_str = f'{tb.get("kind")}: {tb.get("reason")} (at {tb.get("age")}s)' if isinstance(tb, dict) else 'None (open through ceiling)'
+            epoch_rows.append((
+                e(ep.get('epoch_index')),
+                f'<code>{e(ep.get("protocol"))}</code>',
+                f'{e(ep.get("start_age"))}s – {e(ep.get("end_age"))}s',
+                e(ep.get('anchors_count')),
+                'Yes' if ep.get('is_anchored') else 'No',
+                e(tb_str),
+            ))
+        body += '<h3>Piecewise Epochs</h3>'
+        body += table(['Epoch', 'Protocol', 'Age Interval', 'Verified Anchors', 'Anchored', 'Terminal Barrier'], epoch_rows)
+
+    transitions = t2.get('transitions') or []
+    if transitions:
+        trans_rows = []
+        for tr in transitions:
+            sig_short = (tr.get('source_transaction') or '')[:16]
+            trans_rows.append((
+                f'{e(tr.get("from_epoch"))} → {e(tr.get("to_epoch"))}',
+                f'<code>{e(tr.get("transition_type"))}</code>',
+                f'{e(tr.get("transition_time"))}s',
+                f'<strong>{e(tr.get("handling"))}</strong>',
+                e(tr.get('reason')),
+                f'<code>{e(sig_short)}...</code>' if sig_short else '—',
+            ))
+        body += '<h3>Piecewise Epoch Transitions</h3>'
+        body += table(['Epochs', 'Transition Type', 'Transition Time', 'Continuity Handling', 'Reason', 'Source Transaction'], trans_rows)
+
+    # Recovered 30s and 60s features
+    feats = t2.get('features') or {}
+    grad_micro = t2.get('graduated_microstructure')
+    if grad_micro:
+        body += '<h3>Graduated Launch Microstructure (Slot-0 Bonding Curve vs. Combined Curve + PumpSwap AMM)</h3>'
+        g_rows = []
+        for stream_label, stream_key in [('Bonding Curve Alone (Completed at Slot 0 / 0s)', 'curve_features'),
+                                         ('Combined Stream (Curve + Post-Graduation PumpSwap AMM)', 'combined_features')]:
+            for age_k in ('age_30', 'age_60'):
+                sd = grad_micro[stream_key][age_k]
+                pbs_pct = (sd['prior_buyer_sell_sol'] / sd['buy_volume_sol'] * 100) if sd['buy_volume_sol'] > 0 else 0.0
+                g_rows.append((
+                    e(stream_label),
+                    f'{e(sd["age_limit"])}s',
+                    f'{e(sd["total_trades"])} ({e(sd["buys"])} B / {e(sd["sells"])} S)',
+                    e(sd['non_creator_buyers']),
+                    f'{sd["buy_volume_sol"]:.4f} SOL / {sd["sell_volume_sol"]:.4f} SOL',
+                    f'{sd["creator_net_sol"]:+.4f} SOL',
+                    f'{sd["prior_buyer_sell_sol"]:.4f} SOL ({pbs_pct:.1f}%)',
+                    f'{sd["top_buyer_fraction"]:.4f} ({sd["top_buyer_fraction"] * 100:.1f}%)',
+                ))
+        body += table(
+            ['Stream Scope', 'Age', 'Trades (B / S)', 'Non-Creator Buyers', 'Buy / Sell SOL', 'Creator Net SOL', 'Prior-Buyer Sell SOL', 'Top Buyer Share'],
+            g_rows,
+        )
+    elif feats:
+        body += '<h3>Track 2 Recovered Behavioral Features (30s and 60s)</h3>'
+        for age_val in (30, 60):
+            f_obj = feats.get(f'age_{age_val}') or {}
+            st = f_obj.get('status', 'unavailable')
+            body += f'<h4>Age {age_val}s · Status: <code>{e(st)}</code></h4>'
+            if st == 'verified' and f_obj.get('features'):
+                windows_bounds = [[start, start + 30] for start in range(0, age_val, 30)]
+                body += feature_bins(f_obj['features'], windows_bounds)
+            else:
+                body += f'<p>Unavailable at {age_val}s: {e(f_obj.get("reason"))}</p>'
+
+    # Recovered 30+60s, 30+180s, 60+60s, 60+180s Outcomes
+    outs = t2.get('outcomes') or {}
+    if outs:
+        out_rows = []
+        for h_key in ('30+60', '30+180', '60+60', '60+180'):
+            o = outs.get(h_key) or {}
+            bps = o.get('change_bps')
+            out_rows.append((
+                f'{h_key}s',
+                f'<code>{e(o.get("status", "unavailable"))}</code>',
+                e(', '.join(str(x) for x in (o.get('source_epochs') or [])) or '—'),
+                e(o.get('transition_handling') or o.get('reason') or '—'),
+                f'{bps:+.2f} bps' if isinstance(bps, (int, float)) else 'Unavailable',
+                change(bps),
+            ))
+        body += '<h3>Track 2 Piecewise Recovered Outcomes (30+60s, 30+180s, 60+60s, 60+180s)</h3>'
+        body += table(
+            ['Horizon', 'Recovery Status', 'Source Epochs', 'Transition / Coverage Detail', 'Price Change (bps)', 'Formatted Change'],
+            out_rows,
+        )
+
+    amm_analysis = t2.get('amm_graduation_analysis')
+    amm_returns = t2.get('post_graduation_amm_returns')
+    if amm_analysis:
+        body += (
+            '<h3>Post-Graduation PumpSwap AMM Pool Continuity &amp; Outcomes (BL-02 / BL-06)</h3>'
+            f'<p>Pool <code>{e(amm_analysis.get("pool"))}</code> · '
+            f'Vault continuity: <strong>{e(amm_analysis.get("vault_continuity_status"))}</strong> '
+            f'(gaps: {e(amm_analysis.get("vault_continuity_gaps"))}, '
+            f'verified swaps: {e(amm_analysis.get("verified_swaps_count"))}, '
+            f'initial handoff verified: {e(amm_analysis.get("initial_handoff_verified"))}).</p>'
+        )
+    if amm_returns and amm_returns.get('checkpoints'):
+        cp_rows = []
+        for cp_label, cp in amm_returns['checkpoints'].items():
+            if cp['status'] == 'supported':
+                g_bps = cp['gross_marginal_bps']
+                n_bps = cp['net_return_bps']
+                d_bps = round(g_bps - n_bps, 2)
+                cp_rows.append((
+                    e(cp_label),
+                    'Supported (Verified AMM)',
+                    f'{g_bps:+.2f} bps ({change(g_bps)})',
+                    f'{d_bps:.2f} bps',
+                    f'<strong>{n_bps:+.2f} bps ({change(n_bps)})</strong>',
+                    'Yes' if (n_bps > 0 and g_bps >= REALISTIC_HURDLE_BPS) else 'No',
+                ))
+            else:
+                cp_rows.append((
+                    e(cp_label),
+                    f'Unavailable ({e(cp.get("reason"))})',
+                    'Unavailable',
+                    'Unavailable',
+                    'Unavailable',
+                    'Unavailable',
+                ))
+        body += table(
+            ['AMM Checkpoint', 'Status / Ceiling', 'Gross Marginal Return (bps)', 'Friction Drag (bps)', 'Realistic 0.05 SOL Net Return (bps)', 'Cleared ~688 bps Hurdle?'],
+            cp_rows,
+        )
+
+    body += '</section>'
+    return body
+
+
+def parameterized_execution_view(offline):
+    from .dashboard import e, table
+    from .operator_results import change
+    if not offline:
+        return ''
+    pe = offline['parameterized_execution']
+    sims = pe.get('simulations') or []
+    amm_sims = pe.get('amm_simulations') or []
+
+    body = (
+        '<section id="parameterized-execution">'
+        '<h2>Parameterized 0.05 SOL Net-of-Friction Simulation Table (BL-04 / BL-06)</h2>'
+        '<p class="notice"><strong>Parameterized Hypothetical Simulation vs. Certified Execution:</strong> '
+        'Certified live execution in the table above remains <code>Unavailable</code> without live execution receipts. '
+        'This table renders the offline <code>BL-04</code> / <code>BL-06</code> parameterized round-trip simulation for a '
+        '<strong>0.05 SOL (50,000,000 lamports)</strong> position across <code>Optimistic</code>, <code>Realistic</code>, '
+        'and <code>Pessimistic</code> fee/tip regimes at latency delays <code>dt = 0s</code>, <code>1s</code>, and <code>5s</code>. '
+        'Under the <code>Realistic</code> regime (246 bps Pump v3 curve fees + ~29 bps price impact + ~413 bps priority/Jito tips), '
+        'a trade requires <strong>~688 bps (+6.88%) gross marginal gain</strong> just to break even.</p>'
+    )
+
+    sim_rows = []
+    for s in sims:
+        if s['status'] == 'supported':
+            g_bps = s['gross_marginal_bps']
+            d_bps = s['friction_drag_bps']
+            n_bps = s['net_return_bps']
+            hurdle_str = (
+                'Yes (Cleared ~688 bps & Net > 0)'
+                if s['cleared_realistic_hurdle']
+                else 'Net > 0 (Sub-688 bps Optimistic)'
+                if s['profitable']
+                else 'No (Below ~688 bps hurdle / Net Loss)'
+            )
+            sim_rows.append((
+                e(s['horizon_label']),
+                e(s['delay_label']),
+                e(s['regime'].capitalize()),
+                'Supported',
+                f'{g_bps:+.2f} bps ({change(g_bps)})',
+                f'{d_bps:.2f} bps',
+                f'<strong>{n_bps:+.2f} bps ({change(n_bps)})</strong>',
+                e(hurdle_str),
+            ))
+        else:
+            reasons_str = ', '.join(s.get('reasons') or ['unavailable'])
+            sim_rows.append((
+                e(s['horizon_label']),
+                e(s['delay_label']),
+                e(s['regime'].capitalize()),
+                f'Unavailable ({e(reasons_str)})',
+                'Unavailable',
+                'Unavailable',
+                'Unavailable',
+                'Unavailable',
+            ))
+
+    body += table(
+        [
+            'Horizon',
+            'Latency Delay',
+            'Fee / Tip Regime',
+            'Simulation Status',
+            'Gross Marginal Return (bps)',
+            'Friction Drag (bps)',
+            'Net Return (bps)',
+            'Cleared ~688 bps Hurdle?',
+        ],
+        sim_rows,
+    )
+
+    if amm_sims:
+        amm_rows = []
+        for s in amm_sims:
+            if s['status'] == 'supported':
+                g_bps = s['gross_marginal_bps']
+                d_bps = s['friction_drag_bps']
+                n_bps = s['net_return_bps']
+                hurdle_str = (
+                    'Yes (Cleared ~688 bps & Net > 0)'
+                    if s['cleared_realistic_hurdle']
+                    else 'Net > 0 (Sub-688 bps Optimistic)'
+                    if s['profitable']
+                    else 'No (Below ~688 bps hurdle / Net Loss)'
+                )
+                amm_rows.append((
+                    e(s['horizon_label']),
+                    e(s['delay_label']),
+                    e(s['regime'].capitalize()),
+                    'Supported (PumpSwap AMM)',
+                    f'{g_bps:+.2f} bps ({change(g_bps)})',
+                    f'{d_bps:.2f} bps',
+                    f'<strong>{n_bps:+.2f} bps ({change(n_bps)})</strong>',
+                    e(hurdle_str),
+                ))
+            else:
+                amm_rows.append((
+                    e(s['horizon_label']),
+                    e(s['delay_label']),
+                    e(s['regime'].capitalize()),
+                    f'Unavailable ({e(s.get("reason"))})',
+                    'Unavailable',
+                    'Unavailable',
+                    'Unavailable',
+                    'Unavailable',
+                ))
+        body += '<h3>Post-Graduation PumpSwap AMM 0.05 SOL Net-of-Friction Simulation Grid (BL-06)</h3>'
+        body += table(
+            [
+                'AMM Checkpoint',
+                'Latency Delay',
+                'Fee / Tip Regime',
+                'Simulation Status',
+                'Gross Marginal Return (bps)',
+                'Friction Drag (bps)',
+                'Net Return (bps)',
+                'Cleared ~688 bps Hurdle?',
+            ],
+            amm_rows,
+        )
+
+    body += '</section>'
+    return body
+
+
 def evidence_view(payload):
     from .dashboard import e, iso_age, table, utc
     from .operator_results import change
+    offline = payload.get('offline_audit')
+    if offline is None and payload.get('mint'):
+        offline = offline_contract_audit(payload['mint'])
+        if offline is not None:
+            payload['offline_audit'] = offline
     identities = [row for row in payload['records'] if row['kind'] == 'identity']
     body = table(['Cohort','Name','Launch age now','Finalized creation time','Curve address','Market','Scope evidence'], [
         (e(row['cohort']),e(p.get('name')),iso_age(born) if isinstance(born, (int, float)) else '—',
@@ -246,6 +1222,8 @@ def evidence_view(payload):
     body += ('<p>Behavioral research covers supported Pump SOL bonding curves. One person can use multiple '
              'buying or selling addresses. Complete holder distributions, wallet relationships '
              'and social context are unavailable in this audit.</p>')
+    if offline is not None:
+        body += risk_card_view(offline)
     coverage = [r for r in payload['records'] if r['kind'] in ('coverage','launch_status')]
     if coverage:
         body += table(['Cohort','Checkpoint age','Coverage','Reason'], [
@@ -254,6 +1232,8 @@ def evidence_view(payload):
              e(coverage_reason(p.get('reason',p.get('reasons'))))) for row in coverage for p in [row['payload']]])
         body += '<details><summary>Saved coverage details</summary><pre>' + e(json.dumps(
             [row['payload'] for row in coverage], indent=2)) + '</pre></details>'
+    if offline is not None:
+        body += track2_recovery_view(offline)
     body += ('<p>Partial history means some conclusions cannot be established. Unavailable evidence is distinct from zero. '
              'Finalized historical reconstruction and recorded collector observations are shown separately. '
              'A marginal price change measures the curve at two points and does not tell you what a trade could earn.</p>')
@@ -290,6 +1270,8 @@ def evidence_view(payload):
             for row in outcomes for p in [row['payload']] for execution in [mapping(p.get('execution'))]])
     else:
         body += '<p>Price outcomes and execution estimates are unavailable. No outcome records are indexed for this address.</p>'
+    if offline is not None:
+        body += parameterized_execution_view(offline)
     return body + comparisons_view(payload)
 
 

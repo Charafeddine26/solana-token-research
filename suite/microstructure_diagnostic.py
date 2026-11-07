@@ -129,13 +129,15 @@ def audit_net_positive_launches(launches, pos_lamports=50_000_000, regime_name='
     }
 
 
-def extract_graduated_launches_microstructure(base_dir=None):
+def extract_graduated_launches_microstructure(base_dir=None, graduated_targets=None):
     """Extract and compute microstructure features for the 4 graduated launches.
 
     Computes features at age 30s and age 60s for:
     1. Bonding curve alone (Epoch 0)
     2. Combined stream (Bonding Curve + Post-Graduation AMM Swaps)
     """
+    if graduated_targets is None:
+        graduated_targets = GRADUATED_TARGETS
     if base_dir is None:
         base_dir = Path('work/token-research-suite/research')
     else:
@@ -143,17 +145,24 @@ def extract_graduated_launches_microstructure(base_dir=None):
 
     results = []
 
-    for target in GRADUATED_TARGETS:
+    for target in graduated_targets:
         bname = target['batch']
         ord_val = target['ordinal']
         mint = target['mint']
         pool = target['pool']
 
-        p = base_dir / bname / 'pipeline.sqlite'
+        if target.get('db_path'):
+            p = Path(target['db_path'])
+        elif str(bname).startswith('audit-'):
+            p = base_dir / 'contract-audits' / mint / 'pipeline.sqlite'
+        else:
+            p = base_dir / bname / 'pipeline.sqlite'
         conn = sqlite3.connect(str(p))
         conn.row_factory = sqlite3.Row
         try:
             job = conn.execute('SELECT * FROM research_jobs WHERE ordinal = ?', (ord_val,)).fetchone()
+            if job is None:
+                job = conn.execute('SELECT * FROM research_jobs WHERE mint = ?', (mint,)).fetchone()
             identity = json.loads(job['identity'])
             born = identity['chain_time']
             creator = identity['creator']
@@ -546,13 +555,19 @@ def evaluate_post_graduation_amm_returns(graduated_targets=None, base_dir=None,
         ord_val = target['ordinal']
         mint = target['mint']
         pool = target['pool']
-        page_cap_age = page_cap_ceilings.get(mint, 50)
 
-        p = base_dir / bname / 'pipeline.sqlite'
+        if target.get('db_path'):
+            p = Path(target['db_path'])
+        elif str(bname).startswith('audit-'):
+            p = base_dir / 'contract-audits' / mint / 'pipeline.sqlite'
+        else:
+            p = base_dir / bname / 'pipeline.sqlite'
         conn = sqlite3.connect(str(p))
         conn.row_factory = sqlite3.Row
         try:
             job = conn.execute('SELECT * FROM research_jobs WHERE ordinal = ?', (ord_val,)).fetchone()
+            if job is None:
+                job = conn.execute('SELECT * FROM research_jobs WHERE mint = ?', (mint,)).fetchone()
             identity = json.loads(job['identity'])
             born = identity['chain_time']
 
@@ -587,6 +602,7 @@ def evaluate_post_graduation_amm_returns(graduated_targets=None, base_dir=None,
                     swaps.append((age, post_base, post_quote))
 
         max_age = max(s[0] for s in swaps) if swaps else 0
+        page_cap_age = target.get('page_cap_ceiling_age') or page_cap_ceilings.get(mint, max_age)
 
         def get_reserves(target_age):
             if target_age > max_age:
