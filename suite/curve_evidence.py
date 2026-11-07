@@ -183,6 +183,8 @@ def classify(token, tx, curve_signature):
             creation_path=path
         elif method in TRADES and path in trades and accounts.get('bonding_curve')==token['curve']:
             swap_roles[path]=accounts.get('associated_user') or accounts.get('associated_base_user')
+        elif method in ('extend_account', 'set_creator', 'migrate_bonding_curve_creator', 'sweep_creator_fee', 'collect_creator_fee', 'distribute_creator_fees', 'distribute_creator_fees_v2'):
+            continue
         else:
             return [],('transition',method or 'unknown_curve_instruction')
     if sig(tx)==token['signature'] and len(anchors)!=1:

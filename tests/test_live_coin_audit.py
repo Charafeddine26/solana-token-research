@@ -271,6 +271,64 @@ class LiveCoinAuditTests(unittest.TestCase):
                 server.shutdown()
                 thread.join()
 
+    def test_real_world_live_audit_87CQtouHSb6YCXaPZ1pp8jD56VudRMXBVqU3oDMD1UJT_page_cap_and_rug_dump(self):
+        """Verify real-world burst coin 87CQtouHSb6YCXaPZ1pp8jD56VudRMXBVqU3oDMD1UJT with 0 RPC calls."""
+        mint = '87CQtouHSb6YCXaPZ1pp8jD56VudRMXBVqU3oDMD1UJT'
+        payload = knowledge_dashboard.data(mint)
+        self.assertTrue(payload['found'])
+
+        offline = payload.get('offline_audit')
+        self.assertIsNotNone(offline)
+        card = offline['risk_card']
+
+        # Verify safety guardrails
+        self.assertIsNone(card['predictive_buy_recommendation'])
+        self.assertFalse(card['live_scoring_enabled'])
+        self.assertFalse(card['positive_ev_claim'])
+
+        # Executive verdict banner renders RED with rug-dump detection
+        ev = card['executive_verdict']
+        self.assertEqual(ev['level'], 'red')
+        self.assertEqual(ev['badge'], 'HIGH TRAP RISK — Creator & Sniper Rug-Dump Detected in 0s–7s')
+        self.assertIn('Creator dumped 22.99 SOL net', ev['takeaway'])
+
+        # Window scorecard verification
+        windows = card['windows']
+        w30 = windows['age_30']
+        w60 = windows['age_60']
+        w_live = windows['live_snapshot']
+
+        self.assertEqual(w30['status'], 'unavailable')
+        self.assertEqual(w60['status'], 'unavailable')
+        self.assertEqual(w_live['status'], 'verified_live_snapshot')
+        self.assertEqual(w_live['age'], 7)
+        self.assertEqual(w_live['label'], 'Verified Opening Snapshot (0s–7s · 400-Tx Page Cap Reached)')
+
+        # Metrics verification across all 205 burst trades
+        metrics = w_live['metrics']
+        self.assertEqual(metrics['total_trades'], 205)
+        self.assertEqual(metrics['buys'], 108)
+        self.assertEqual(metrics['sells'], 97)
+        self.assertAlmostEqual(metrics['buy_volume_sol'], 127.36, delta=0.01)
+        self.assertAlmostEqual(metrics['sell_volume_sol'], 97.11, delta=0.01)
+        self.assertAlmostEqual(metrics['creator_net_sol'], -22.99, delta=0.01)
+        self.assertGreater(metrics['prior_buyer_sell_sol'], 90.0)
+        self.assertGreater(metrics['prior_buyer_sell_pct_of_buy_volume'], 70.0)
+
+        # Red flags: Creator outflow, sniper distribution, failed slot-0 graduation all TRIGGERED
+        rfs = w_live['red_flags']
+        self.assertTrue(rfs['failed_slot0_graduation']['flagged'])
+        self.assertTrue(rfs['creator_selling_outflow']['flagged'])
+        self.assertTrue(rfs['prior_buyer_selling']['flagged'])
+        self.assertFalse(rfs['buyer_concentration']['flagged'])
+        self.assertFalse(rfs['inactivity_or_stalling_momentum']['flagged'])
+
+        # Rendered HTML includes high trap risk verdict, snapshot label, and extend page cap button
+        html = knowledge_dashboard.view(payload, queue_token='test-tok', controls=True)
+        self.assertIn('HIGH TRAP RISK — Creator &amp; Sniper Rug-Dump Detected in 0s–7s', html)
+        self.assertIn('Verified Opening Snapshot (0s–7s · 400-Tx Page Cap Reached)', html)
+        self.assertIn('⚡ Fetch More Pages (Extend Page Cap 4 -&gt; 12 · Up to ~120 Credits)', html)
+
 
 if __name__ == '__main__':
     unittest.main()

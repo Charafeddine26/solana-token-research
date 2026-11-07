@@ -30,6 +30,23 @@ AGES = (30, 60)
 HORIZONS = (60, 180)
 
 
+class CoverageLimit(int):
+    """Integer representing coverage limit in seconds with metadata dictionary access."""
+    def __new__(cls, val, **metadata):
+        obj = super().__new__(cls, val)
+        obj._meta = dict(metadata)
+        return obj
+
+    def get(self, key, default=None):
+        return self._meta.get(key, default)
+
+    def __getitem__(self, key):
+        return self._meta[key]
+
+    def __contains__(self, key):
+        return key in self._meta
+
+
 def check_balance_invariance(tx, curve_pubkey, curve_ata_pubkey, expected_curve_deltas=0, expected_ata_delta=0):
     """Affirmatively verify whether curve PDA lamports and curve ATA tokens match expected deltas.
 
@@ -110,7 +127,7 @@ def check_balance_invariance(tx, curve_pubkey, curve_ata_pubkey, expected_curve_
     return is_invariant, reason, curve_delta, ata_delta
 
 
-def classify_piecewise_tx(token, tx, curve_signature):
+def classify_piecewise_tx(token, tx, curve_signature, curve_cap_order=None):
     """Classify transaction under piecewise multi-epoch model.
 
     Distinguishes:
@@ -135,6 +152,8 @@ def classify_piecewise_tx(token, tx, curve_signature):
 
     # Check for missing curve history parity: if trades occurred on mint/curve_ata but tx is missing from curve history
     if trades and not curve_signature:
+        if curve_cap_order is not None and (tx['slot'], tx.get('transactionIndex', 0)) > curve_cap_order:
+            return [], None, 'beyond_curve_page_cap', {}
         return [], ('insufficient', 'swap_missing_from_curve_history'), 'barrier', {}
 
     # Check for Migration / Graduation
@@ -168,6 +187,8 @@ def classify_piecewise_tx(token, tx, curve_signature):
         -int(d['token_raw']) * (1 if kind == 'buy' else -1)
         for _, kind, d in trades.values()
     )
+    if is_creation:
+        expected_ata_tokens += int(token.get('supply_raw') or 1000000000000000)
 
     allowed_curve_deltas = {
         reserve_delta + retained_fees - swept_fees,  # Pump v3 with retained fees
@@ -182,7 +203,7 @@ def classify_piecewise_tx(token, tx, curve_signature):
     )
 
     # Check for Fee Collection / Fee Instruction when NOT the creation transaction
-    is_fee = ('fee_instruction' in kinds or 'fee_collection' in kinds or
+    is_fee = ('fee_instruction' in kinds or 'fee_collection' in kinds or 'distribute_creator_fees' in kinds or
               any(k in kinds for k in ('curve_creator_config', 'curve_account_extension')))
     if not is_creation and is_fee and not (kinds & {'buy', 'sell'}):
         # Pure fee sweep or admin extension: check if virtual reserves are intact
@@ -199,6 +220,7 @@ def classify_piecewise_tx(token, tx, curve_signature):
     creation_path = None
     anchors = []
     swap_roles = {}
+    admin_paths = set()
     for path, ix, lineage in tree:
         if ix.get('programId') != PUMP:
             continue
@@ -223,7 +245,8 @@ def classify_piecewise_tx(token, tx, curve_signature):
             creation_path = path
         elif method in TRADES and path in trades and accounts.get('bonding_curve') == token['curve']:
             swap_roles[path] = accounts.get('associated_user') or accounts.get('associated_base_user')
-        elif method in ('extend_account', 'set_creator', 'migrate_bonding_curve_creator', 'sweep_creator_fee', 'collect_creator_fee'):
+        elif method in ('extend_account', 'set_creator', 'migrate_bonding_curve_creator', 'sweep_creator_fee', 'collect_creator_fee', 'distribute_creator_fees', 'distribute_creator_fees_v2'):
+            admin_paths.add(path)
             continue
         else:
             return [], ('transition', method or 'unknown_curve_instruction'), 'barrier', {}
@@ -231,7 +254,7 @@ def classify_piecewise_tx(token, tx, curve_signature):
     if signature == token['signature'] and len(anchors) != 1:
         return [], ('insufficient', 'missing_creation_reserve_anchor'), 'barrier', {}
 
-    recognized = set(swap_roles)
+    recognized = set(swap_roles) | admin_paths
     if creation_path is not None:
         recognized.add(creation_path)
     ancestors = {parent for path, _, lineage in tree if path in recognized for parent in lineage}
@@ -287,7 +310,7 @@ def classify_piecewise_tx(token, tx, curve_signature):
     return sorted_anchors, None, 'standard_or_invariant_trade', {}
 
 
-def reconstruct_piecewise_epochs(transactions, token, history_end=246):
+def reconstruct_piecewise_epochs(transactions, token, history_end=246, curve_page_capped=False, curve_scope=None, max_verified_age=246):
     """Reconstruct multi-epoch timeline preserving exact transitions and protocol boundaries."""
     epochs = []
     transitions = []
@@ -302,6 +325,9 @@ def reconstruct_piecewise_epochs(transactions, token, history_end=246):
     is_anchored = False
 
     for age, signature, tx, anchors, barrier, category, detail in transactions:
+        if category == 'beyond_curve_page_cap':
+            continue
+
         if category == 'curve_complete':
             # Apply any trade anchors in this completion transaction to Epoch 0 (pump_curve)
             for anchor in anchors:
@@ -489,6 +515,15 @@ def reconstruct_piecewise_epochs(transactions, token, history_end=246):
     # Close terminal epoch
     last_age = transactions[-1][0] if transactions else epoch_start_age
     terminal_age = history_end if (history_end and history_end > last_age) else last_age
+    terminal_barrier = None
+    if curve_page_capped and curve_scope is not None:
+        terminal_barrier = dict(
+            kind='page_cap',
+            reason='page_cap',
+            age=max_verified_age,
+            slot=curve_scope.get('last_slot'),
+            tx_index=curve_scope.get('last_index'),
+        )
     epochs.append(dict(
         epoch_index=current_epoch_idx,
         protocol=current_protocol,
@@ -496,7 +531,7 @@ def reconstruct_piecewise_epochs(transactions, token, history_end=246):
         end_age=terminal_age,
         anchors_count=len(epoch_anchors),
         is_anchored=is_anchored,
-        terminal_barrier=None
+        terminal_barrier=terminal_barrier
     ))
 
     return epochs, transitions, timeline_anchors
@@ -547,7 +582,7 @@ def evaluate_piecewise_features(trades, born, age, creator, epochs, history_cove
     )
 
 
-def evaluate_live_snapshot_features(trades, born, snapshot_age, creator, epochs, history_coverage_limit=246):
+def evaluate_live_snapshot_features(trades, born, snapshot_age, creator, epochs, history_coverage_limit=246, page_capped=False):
     """Evaluate behavioral features across all trades observed up to snapshot_age (even if < 30s or non-30s multiple)."""
     epoch_0 = next((ep for ep in epochs if ep['epoch_index'] == 0 and ep['protocol'] == 'pump_curve'), None)
     if epoch_0 is None or not epoch_0.get('is_anchored', False):
@@ -559,8 +594,17 @@ def evaluate_live_snapshot_features(trades, born, snapshot_age, creator, epochs,
         )
 
     effective_age = max(0, min(int(snapshot_age), int(history_coverage_limit), int(epoch_0['end_age'])))
-    if epoch_0.get('terminal_barrier') and epoch_0['terminal_barrier']['age'] < effective_age:
-        effective_age = int(epoch_0['terminal_barrier']['age'])
+    tb = epoch_0.get('terminal_barrier')
+    if tb and tb['age'] < effective_age:
+        effective_age = int(tb['age'])
+
+    is_page_capped = page_capped or (tb is not None and tb.get('kind') == 'page_cap')
+    status = 'verified_live_snapshot' if is_page_capped else 'verified'
+    label = (
+        f'Verified Opening Snapshot (0s–{effective_age}s · 400-Tx Page Cap Reached)'
+        if is_page_capped
+        else f'Current Live Snapshot (Age: {effective_age}s)'
+    )
 
     window_trades = [row for row in trades if 0 <= (row['block_time'] - born) <= effective_age]
     previously_bought = set()
@@ -618,11 +662,13 @@ def evaluate_live_snapshot_features(trades, born, snapshot_age, creator, epochs,
         ),
     )
     return dict(
-        status='verified',
+        status=status,
         age=effective_age,
         observed_age=int(snapshot_age),
         protocol='pump_curve',
         source_epoch=0,
+        page_capped=is_page_capped,
+        label=label,
         features=dict(total=total_summary, bins=[total_summary]),
     )
 
@@ -785,9 +831,25 @@ def recover_launch(pipeline_db, job_row):
     trades = []
     all_anchors = []
 
+    # Check scopes and pagination status from research_scopes
+    scope_rows = pipeline_db.execute('SELECT scope, state, reason, last_time, last_slot, last_index FROM research_scopes WHERE mint=?', (mint,)).fetchall()
+    scopes_dict = {r['scope']: dict(r) for r in scope_rows}
+
+    curve_scope = scopes_dict.get('curve')
+    curve_page_capped = bool(curve_scope and curve_scope['state'] == 'page_cap')
+    curve_cap_order = (curve_scope['last_slot'], curve_scope['last_index'] or 0) if (curve_page_capped and curve_scope.get('last_slot') is not None) else None
+    curve_last_slot = curve_scope.get('last_slot') if curve_scope else None
+    curve_last_index = curve_scope.get('last_index') if curve_scope else None
+    curve_last_time = curve_scope.get('last_time') if curve_scope else None
+    max_verified_age = max(0, int(curve_last_time - born)) if (curve_last_time and born) else 0
+
+    watermark_raw = job_row['watermark'] if 'watermark' in job_row.keys() else None
+    watermark_obj = json.loads(watermark_raw) if isinstance(watermark_raw, str) and watermark_raw else (watermark_raw if isinstance(watermark_raw, dict) else {})
+    live_age_limit = watermark_obj.get('observed_age_limit') if isinstance(watermark_obj, dict) else None
+
     for signature, (tx, scopes, _) in ordered:
         age = tx['blockTime'] - born
-        anchors, barrier, cat, detail = classify_piecewise_tx(identity, tx, 'curve' in scopes)
+        anchors, barrier, cat, detail = classify_piecewise_tx(identity, tx, 'curve' in scopes, curve_cap_order=curve_cap_order)
         classified_work.append((age, signature, tx, anchors, barrier, cat, detail))
         if anchors:
             all_anchors.extend(dict(a, age=age, signature=signature) for a in anchors)
@@ -804,36 +866,44 @@ def recover_launch(pipeline_db, job_row):
                 t_dict['instruction_path'] = d.get('instruction', '')
                 trades.append(t_dict)
 
-    # Check scopes and pagination status from research_scopes
-    scope_rows = pipeline_db.execute('SELECT scope, state, reason, last_time FROM research_scopes WHERE mint=?', (mint,)).fetchall()
-    scopes_dict = {r['scope']: r for r in scope_rows}
+    if curve_page_capped:
+        history_coverage_limit = CoverageLimit(
+            max_verified_age,
+            reason='page_cap',
+            age=max_verified_age,
+            slot=curve_last_slot,
+            tx_index=curve_last_index,
+        )
+    else:
+        cap_ages = []
+        for req_scope in ('curve', 'curve_ata', 'mint'):
+            s = scopes_dict.get(req_scope)
+            if s is None or s['state'] == 'page_cap':
+                if s and s['last_time']:
+                    cap_ages.append(s['last_time'] - born)
+                else:
+                    cap_ages.append(0)
 
-    cap_ages = []
-    for req_scope in ('curve', 'curve_ata', 'mint'):
-        s = scopes_dict.get(req_scope)
-        if s is None or s['state'] == 'page_cap':
-            if s and s['last_time']:
-                cap_ages.append(s['last_time'] - born)
-            else:
-                cap_ages.append(0)
+        swap_missing_ages = [
+            age for age, sig, tx, anchors, barrier, cat, detail in classified_work
+            if barrier and barrier[1] == 'swap_missing_from_curve_history'
+        ]
 
-    # Check for swap_missing_from_curve_history barriers
-    swap_missing_ages = [
-        age for age, sig, tx, anchors, barrier, cat, detail in classified_work
-        if barrier and barrier[1] == 'swap_missing_from_curve_history'
-    ]
+        limit_candidates = cap_ages + swap_missing_ages
+        if live_age_limit is not None and int(live_age_limit) < 246:
+            limit_candidates.append(int(live_age_limit))
+        history_coverage_limit = min(limit_candidates) if limit_candidates else 246
 
-    watermark_raw = job_row['watermark'] if 'watermark' in job_row.keys() else None
-    watermark_obj = json.loads(watermark_raw) if isinstance(watermark_raw, str) and watermark_raw else (watermark_raw if isinstance(watermark_raw, dict) else {})
-    live_age_limit = watermark_obj.get('observed_age_limit') if isinstance(watermark_obj, dict) else None
-
-    limit_candidates = cap_ages + swap_missing_ages
-    if live_age_limit is not None and int(live_age_limit) < 246:
-        limit_candidates.append(int(live_age_limit))
-    history_coverage_limit = min(limit_candidates) if limit_candidates else 246
     history_end = min(246, history_coverage_limit)
 
-    epochs, transitions, timeline_anchors = reconstruct_piecewise_epochs(classified_work, identity, history_end)
+    epochs, transitions, timeline_anchors = reconstruct_piecewise_epochs(
+        classified_work,
+        identity,
+        history_end,
+        curve_page_capped=curve_page_capped,
+        curve_scope=curve_scope,
+        max_verified_age=max_verified_age,
+    )
 
     # Evaluate age 30 and age 60 features
     recovered_features = {}
@@ -844,12 +914,16 @@ def recover_launch(pipeline_db, job_row):
 
     max_trade_age = max((t['block_time'] - born for t in trades), default=0)
     snapshot_target_age = (
-        min(246, max(int(live_age_limit), max_trade_age))
-        if live_age_limit is not None
-        else min(246, max(1, history_coverage_limit))
+        min(246, max_verified_age)
+        if curve_page_capped
+        else (
+            min(246, max(int(live_age_limit), max_trade_age))
+            if live_age_limit is not None
+            else min(246, max(1, history_coverage_limit))
+        )
     )
     live_snapshot = evaluate_live_snapshot_features(
-        trades, born, snapshot_target_age, identity['creator'], epochs, history_coverage_limit
+        trades, born, snapshot_target_age, identity['creator'], epochs, history_coverage_limit, page_capped=curve_page_capped
     )
 
     # Evaluate outcomes
@@ -1063,7 +1137,7 @@ def recover_launch(pipeline_db, job_row):
         transitions=transitions,
         features=recovered_features,
         live_snapshot=live_snapshot,
-        observed_age_limit=live_age_limit,
+        observed_age_limit=max_verified_age if curve_page_capped else live_age_limit,
         outcomes=recovered_outcomes,
         supported_horizons=supported_horizons,
         remaining_uncertainty='; '.join(remaining_uncertainty) if remaining_uncertainty else 'none',

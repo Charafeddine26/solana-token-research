@@ -399,7 +399,10 @@ async def run_instant_audit_async(pipeline, mint, *, refresh=False):
 
     wall_now = int(pipeline.clock())
     wall_age = int(wall_now - born)
-    if pipeline.transport is not None and wall_age > 86400:
+    any_page_cap = any(r.get('state') == 'page_cap' for r in scope_rows)
+    if any_page_cap and max_tx_age < 246:
+        observed_age = min(END_AGE, max_tx_age)
+    elif pipeline.transport is not None and wall_age > 86400:
         observed_age = min(END_AGE, max_tx_age)
     else:
         observed_age = min(END_AGE, max(max_tx_age, max(0, wall_age)))
@@ -411,6 +414,7 @@ async def run_instant_audit_async(pipeline, mint, *, refresh=False):
         mode='instant_live_confirmed',
         observed_age_limit=observed_age,
         max_tx_age=max_tx_age,
+        page_capped=any_page_cap,
     )
     with atomic(pipeline.db):
         pipeline.db.execute(

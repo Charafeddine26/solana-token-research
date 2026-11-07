@@ -410,12 +410,18 @@ class Handler(BaseHTTPRequestHandler):
             mint = normalize_mint_input(form.get('mint',[''])[0].strip())
             confirmed = form.get('confirm', ['yes']) == ['yes']
             refresh = form.get('refresh') in (['1'], ['yes'], ['true'])
+            page_cap_raw = form.get('page_cap', ['4'])[0]
+            try:
+                page_cap = int(page_cap_raw)
+            except (ValueError, TypeError):
+                page_cap = 4
             try:
                 status = run_instant(
                     mint,
                     form.get('token',[''])[0],
                     confirmed=confirmed,
                     refresh=refresh,
+                    page_cap=page_cap,
                 )
             except (OSError, ValueError):
                 self.respond('The instant live audit could not be completed. Check the local research state.', 'text/plain', 503)

@@ -111,7 +111,7 @@ def workspace_lock_free():
 
 
 def run_instant(mint, supplied_token, confirmed=True, *, root=None, index_path=None, refresh=False,
-                transport=None, key=None, clock=None, timeout=15.0):
+                transport=None, key=None, clock=None, timeout=15.0, page_cap=4):
     """Run an instant on-demand live coin snapshot audit synchronously in 2-4 seconds."""
     from .live_coin_audit import normalize_mint_input, run_instant_audit
     if not hmac.compare_digest(supplied_token.encode(), _TOKEN.encode()):
@@ -130,6 +130,7 @@ def run_instant(mint, supplied_token, confirmed=True, *, root=None, index_path=N
         transport=transport,
         key=key,
         timeout=timeout,
+        page_cap=page_cap,
     )
     if clock is not None:
         kwargs['clock'] = clock

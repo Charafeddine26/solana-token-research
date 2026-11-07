@@ -483,7 +483,7 @@ def offline_contract_audit(mint, *, research_root=None):
                 f"Slot-0 curve alone: {curv['total_trades']} buys, "
                 f"{curv['buy_volume_sol']:.4f} SOL buy vol, 0 sells"
             )
-        elif feat_entry.get('status') == 'verified' and feat_entry.get('features'):
+        elif feat_entry.get('status') in ('verified', 'verified_live_snapshot', 'verified_opening_prefix_page_capped') and feat_entry.get('features'):
             tot = feat_entry['features']['total']
             buys = int(tot.get('buys', 0))
             sells = int(tot.get('sells', 0))
@@ -499,7 +499,7 @@ def offline_contract_audit(mint, *, research_root=None):
             pbs_pct = round((pbs_lamports / buy_lamports) * 100, 2) if buy_lamports > 0 else 0.0
             tbf_raw = tot.get('top_buyer_fraction')
             tbf = round(float(tbf_raw), 4) if tbf_raw is not None else 0.0
-            w_status = 'verified'
+            w_status = feat_entry.get('status')
             w_reason = None
             curve_only_note = None
         else:
@@ -621,9 +621,12 @@ def offline_contract_audit(mint, *, research_root=None):
     )
     live_grad_key = 'age_30' if live_age_val <= 30 else 'age_60'
     live_label = (
-        f'Current Live Snapshot (Age: {live_age_val}s)'
-        if observed_age_limit is not None and int(observed_age_limit) < 246
-        else f'Current Snapshot (up to {live_age_val}s)'
+        (live_snap_entry or {}).get('label')
+        or (
+            f'Current Live Snapshot (Age: {live_age_val}s)'
+            if observed_age_limit is not None and int(observed_age_limit) < 246
+            else f'Current Snapshot (up to {live_age_val}s)'
+        )
     )
     windows_card['live_snapshot'] = _build_window_card(
         live_age_val, live_snap_entry or {}, grad_key=live_grad_key, label=live_label
@@ -836,7 +839,7 @@ def offline_contract_audit(mint, *, research_root=None):
             red_flags_live=rf_count_live,
         )
     elif w30['status'] == 'unavailable' and w60['status'] == 'unavailable':
-        if observed_age_limit is not None and w_live['status'] != 'unavailable':
+        if (observed_age_limit is not None or w_live.get('age') is not None) and w_live['status'] != 'unavailable':
             sim_note = ''
             if live_entry_sim is not None:
                 l_pct = live_entry_sim['net_return_bps'] / 100.0
@@ -845,14 +848,29 @@ def offline_contract_audit(mint, *, research_root=None):
                     f' Realistic 0.05 SOL simulation ({live_entry_sim["horizon_label"]}): '
                     f'{l_pct:+.1f}% after fees (0.050 SOL -> {l_sol:.3f} SOL).'
                 )
-            executive_verdict = dict(
-                level='red',
-                badge=f'LIVE SNAPSHOT ({w_live["age"]}s) — {rf_count_live}/5 Red Flags Triggered',
-                headline=f'Early Live Coin Snapshot at Age {w_live["age"]}s ({rf_count_live}/5 Red Flags Triggered)',
-                takeaway=(
+            creator_dumped = bool(w_live['red_flags']['creator_selling_outflow'].get('flagged'))
+            snipers_dumped = bool(w_live['red_flags']['prior_buyer_selling'].get('flagged'))
+            if creator_dumped and snipers_dumped:
+                badge = f'HIGH TRAP RISK — Creator & Sniper Rug-Dump Detected in 0s–{w_live["age"]}s'
+                headline = f'High Trap Risk: Immediate Creator & Sniper Distribution (0s–{w_live["age"]}s)'
+                takeaway = (
+                    f'Creator dumped {abs(w_live["metrics"]["creator_net_sol"]):.2f} SOL net and prior buyers dumped '
+                    f'{w_live["metrics"]["prior_buyer_sell_sol"]:.2f} SOL ({w_live["metrics"]["prior_buyer_sell_pct_of_buy_volume"]:.1f}% '
+                    f'of buy volume) in the first {w_live["age"]} seconds. Even with {w_live["metrics"]["total_trades"]} rapid trades, '
+                    f'retail buyers faced immediate adverse-selection distribution.{sim_note}'
+                )
+            else:
+                badge = f'LIVE SNAPSHOT ({w_live["age"]}s) — {rf_count_live}/5 Red Flags Triggered'
+                headline = f'Early Live Coin Snapshot at Age {w_live["age"]}s ({rf_count_live}/5 Red Flags Triggered)'
+                takeaway = (
                     f'Coin is currently {w_live["age"]}s old (< 30s checkpoint); live snapshot across all '
                     f'observed trades triggered {rf_count_live}/5 red flags.{sim_note}'
-                ),
+                )
+            executive_verdict = dict(
+                level='red',
+                badge=badge,
+                headline=headline,
+                takeaway=takeaway,
                 red_flags_30s=rf_count_30,
                 red_flags_60s=rf_count_60,
                 red_flags_live=rf_count_live,
@@ -985,12 +1003,16 @@ def observed_features(decision):
     return current if isinstance(current, dict) else mapping(decision.get('version')).get('features')
 
 
-def _live_audit_helper_panel(mint, token, controls, *, refresh=False, observed_age=None):
+def _live_audit_helper_panel(mint, token, controls, *, refresh=False, observed_age=None, page_capped=False):
     from .dashboard import e
     heading = (
-        f'Live Coin Snapshot (Currently {observed_age}s Old) — Refresh Live Data'
-        if refresh and observed_age is not None
-        else 'Run Instant Live Coin Audit (2–4 Seconds · No Terminal Required)'
+        f'Verified Opening Snapshot (0s–{observed_age}s · 400-Tx Page Cap Reached) — Extend History'
+        if page_capped and observed_age is not None
+        else (
+            f'Live Coin Snapshot (Currently {observed_age}s Old) — Refresh Live Data'
+            if refresh and observed_age is not None
+            else 'Run Instant Live Coin Audit (2–4 Seconds · No Terminal Required)'
+        )
     )
     panel = f'<div class="panel" id="live-coin-audit-helper"><h3>{e(heading)}</h3>'
     if controls and token is not None:
@@ -1010,6 +1032,17 @@ def _live_audit_helper_panel(mint, token, controls, *, refresh=False, observed_a
                 f'<button type="submit" id="run-instant-live-audit-btn">{e(btn_label)}</button>'
                 '</form>'
             )
+            if page_capped:
+                panel += (
+                    '<form action="/contract-audit/run-live" method="post" id="extend-page-cap-form" style="margin-top: 8px;">'
+                    f'<input type="hidden" name="mint" value="{e(mint)}">'
+                    f'<input type="hidden" name="token" value="{e(token)}">'
+                    '<input type="hidden" name="confirm" value="yes">'
+                    '<input type="hidden" name="refresh" value="1">'
+                    '<input type="hidden" name="page_cap" value="12">'
+                    '<button type="submit" id="extend-page-cap-btn" class="secondary">⚡ Fetch More Pages (Extend Page Cap 4 -&gt; 12 · Up to ~120 Credits)</button>'
+                    '</form>'
+                )
         elif not audit_jobs.workspace_lock_free():
             panel += '<p class="notice">Another collector currently holds the workspace lock. Wait for it to finish or run the Terminal command below afterwards.</p>'
         else:
@@ -1284,8 +1317,15 @@ def executive_verdict_and_scorecard_view(offline):
         ('age_60', 'Age 60s Red-Flag Scorecard'),
     ]
     w_live = card['windows'].get('live_snapshot')
+    w_live = card['windows'].get('live_snapshot')
     if w_live is not None:
-        window_defs.append(('live_snapshot', f'Current Live Snapshot (Age: {w_live["age"]}s) Red-Flag Scorecard'))
+        if w_live.get('page_capped') or w_live.get('status') == 'verified_live_snapshot':
+            snap_age = w_live.get('age', 0)
+            fallback_label = f'Verified Opening Snapshot (0s–{snap_age}s · 400-Tx Page Cap Reached)'
+            live_title = f'{w_live.get("label", fallback_label)} Red-Flag Scorecard'
+        else:
+            live_title = f'Current Live Snapshot (Age: {w_live["age"]}s) Red-Flag Scorecard'
+        window_defs.append(('live_snapshot', live_title))
 
     for w_key, w_title in window_defs:
         w = card['windows'][w_key]
@@ -1377,14 +1417,27 @@ def view(payload, *, queue_token=None, controls=True, batch=''):
             body += '<p>This address has no indexed local evidence. Launch type, behavior and comparable outcomes are unavailable.</p>'
             body += acquisition_view(payload, queue_token, controls, show_helper=False)
         else:
-            if offline and offline.get('observed_age_limit') is not None and int(offline['observed_age_limit']) < 246:
-                body += _live_audit_helper_panel(
-                    mint,
-                    queue_token,
-                    controls,
-                    refresh=True,
-                    observed_age=int(offline['observed_age_limit']),
+            if offline:
+                obs_age = offline.get('observed_age_limit')
+                risk_c = offline.get('risk_card') or offline.get('microstructure_risk_card') or {}
+                w_live = risk_c.get('windows', {}).get('live_snapshot')
+                t2_rec = offline.get('track_2_recovery') or {}
+                cov_limit = offline.get('history_coverage_limit') or t2_rec.get('history_coverage_limit')
+                is_page_capped = bool(
+                    (w_live and w_live.get('page_capped'))
+                    or (w_live and w_live.get('status') == 'verified_live_snapshot')
+                    or (cov_limit is not None and getattr(cov_limit, 'get', lambda k: None)('reason') == 'page_cap')
                 )
+                if (obs_age is not None and int(obs_age) < 246) or is_page_capped:
+                    effective_obs = int(obs_age) if obs_age is not None else (int(w_live['age']) if w_live else 7)
+                    body += _live_audit_helper_panel(
+                        mint,
+                        queue_token,
+                        controls,
+                        refresh=True,
+                        observed_age=effective_obs,
+                        page_capped=is_page_capped,
+                    )
             if payload.get('bundled_pilot'):
                 body += '<p>This audit uses the frozen pilot exports bundled with the repository.</p>'
             body += evidence_view(payload)
