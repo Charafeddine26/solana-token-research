@@ -27,6 +27,131 @@ from .store import ROOT, STATE
 REALISTIC_HURDLE_BPS = 688.0
 DEFAULT_POSITION_LAMPORTS = 50_000_000  # 0.05 SOL
 
+MINT_ALIASES = {
+    '8ceb18123989ac1c7d8f7fb1b5b49b1031e53c61': '8ReZDWoXiuryeEXpJQkDfUwKtMqBp97AqU5jdfqTMvQG',
+    'A1b2...pump': '7C8Up3xn1S5AHngdBjY3CRF3tezbe9rR37UvtpRopump',
+    'FDx3...pump': 'XeZDzWwBB2boZCY68ggxKL1dp2nBCxXAiEENQYMpump',
+    '7M9KJc...': 'HD3YicTJQ6feHEWx65Me9zZx4QADnufzgnaRxYrzpump',
+    '3va7s9...': '3RWWrY7FcyikEb9V2PFxR7PCBJU6ZW9kkE6pTSYqpump',
+}
+
+PRESET_CATEGORIES = (
+    (
+        '1. Rare Net-Positive Winners (6/190 Track 1 · 5/87 Track 2)',
+        'Rare outliers where sustained buyer accumulation overcame the ~6.88% fee & tip hurdle.',
+        (
+            ('8ceb18123989ac1c7d8f7fb1b5b49b1031e53c61', '8ceb1812...3c61 (B1 #48 Benchmark)', '+38.0% Net (0.050 SOL -> 0.069 SOL at 30+180s)'),
+            ('8ReZDWoXiuryeEXpJQkDfUwKtMqBp97AqU5jdfqTMvQG', '8ReZDWoX...MvQG (B1 #48 Track 1)', '+38.0% Net (0.050 SOL -> 0.069 SOL at 30+180s)'),
+            ('2yw1oDJNEJJpZGN1rqaj3mVVLK4M1MmXEKBfLuu8pump', '2yw1oDJN...pump (B2 #156 Track 2)', '+18.3% Net (0.050 SOL -> 0.059 SOL at 30+60s)'),
+            ('ESpaw163sCWfjP8FAv3LheqGQNUge1XbiCn9xKuipump', 'ESpaw163...pump (B2 #42 Latency-Fragile)', '+1.6% at 0s delay, flips to -7.7% at 5s delay'),
+        ),
+    ),
+    (
+        '2. Block-0 Graduated PumpSwap AMM Coins (4/190)',
+        '100% of graduated coins finished the curve at 0s via ~85 SOL bundles (A1b2...pump, FDx3...pump, 7M9KJc..., 3va7s9...).',
+        (
+            ('7C8Up3xn1S5AHngdBjY3CRF3tezbe9rR37UvtpRopump', '7C8Up3xn...pump (B1 #7 · A1b2...pump)', 'Block-0 AMM · -10.0% Net at 5s->30s (0.050 -> 0.045 SOL)'),
+            ('XeZDzWwBB2boZCY68ggxKL1dp2nBCxXAiEENQYMpump', 'XeZDzWwB...pump (B1 #18 · FDx3...pump)', 'Block-0 AMM · -5.7% Net at 5s->30s (0.050 -> 0.047 SOL)'),
+            ('HD3YicTJQ6feHEWx65Me9zZx4QADnufzgnaRxYrzpump', 'HD3YicTJ...pump (B1 #137 · 7M9KJc...)', 'Block-0 AMM · -9.4% Net at 5s->30s (0.050 -> 0.045 SOL)'),
+            ('3RWWrY7FcyikEb9V2PFxR7PCBJU6ZW9kkE6pTSYqpump', '3RWWrY7F...pump (B2 #106 · 3va7s9...)', 'Block-0 AMM · -8.2% dump at 30s->50s before +4.1% run'),
+        ),
+    ),
+    (
+        '3. Classic Sniper Exit-Liquidity Traps',
+        'High-buyer-count launches (>= 15 buyers at 30s/60s) that looked "hot" but collapsed -35% to -90% as snipers dumped.',
+        (
+            ('6smHesDmLAhr4P1sf4jYjNPS9esY9KGLLFcdxsxVpump', '6smHesDm...pump (B2 #53 · 191 Buyers)', 'Looked hot at 30s -> Lost -78.5% (0.050 -> 0.011 SOL)'),
+            ('JBPmX9pYQujyrXK2MiJMswWqehSbAatsqhJ3nv8wpump', 'JBPmX9pY...pump (B2 #186 · 167 Buyers)', 'Looked hot at 30s -> Lost -71.5% (0.050 -> 0.014 SOL)'),
+            ('27f95zKaZCbsTY96N9kmR1qRnEqhm6PCFCzFffbSpump', '27f95zKa...pump (B1 #78 · 96 Buyers)', 'Looked hot at 30s -> Lost -83.5% (0.050 -> 0.008 SOL)'),
+        ),
+    ),
+    (
+        '4. Creator-Dump / Stalled Launches',
+        'Launches where the creator sold into the curve or trading momentum stalled immediately after creation.',
+        (
+            ('9PWNbck73WAsGsKEw3Audd8nZeyJ6FoDXMLpuYPkpump', '9PWNbck7...pump (B1 #17 · Creator Outflow)', 'Creator net -0.11 SOL + 94.0% sniper selling (-8.5% at 30+60s)'),
+            ('6qzkgR8B5yfv8SiF11TmbKoHF5xbmZaffrwAnSZic95A', '6qzkgR8B...c95A (B1 #2 · Stalled Momentum)', 'Only 2 trades & 100% top buyer -> -6.8% fee loss (0.050 -> 0.047 SOL)'),
+        ),
+    ),
+)
+
+_SAVED_COINS_CACHE = {}
+
+
+def saved_coins_catalog(research_root=None):
+    """Return all saved coins across batch-100-01, batch-100-02, and batch-100-03 (0 RPC calls)."""
+    base_dir = Path(research_root) if research_root is not None else (STATE / 'research')
+    if not base_dir.exists() and (ROOT / 'work' / 'token-research-suite' / 'research').exists():
+        base_dir = ROOT / 'work' / 'token-research-suite' / 'research'
+    cache_key = str(base_dir.resolve()) if base_dir.exists() else str(base_dir)
+    if cache_key in _SAVED_COINS_CACHE:
+        return _SAVED_COINS_CACHE[cache_key]
+
+    grad_mints = {g['mint'] for g in GRADUATED_TARGETS}
+    rec_map = {}
+    rec_db = base_dir / 'recovered_piecewise.sqlite'
+    if rec_db.is_file():
+        try:
+            with closing(sqlite3.connect(str(rec_db))) as rconn:
+                rconn.row_factory = sqlite3.Row
+                for r in rconn.execute(
+                    'SELECT mint, is_recovered, behavior_complete, outcomes_complete FROM recovered_launches'
+                ):
+                    rec_map[r['mint']] = dict(r)
+        except sqlite3.Error:
+            pass
+
+    catalog = []
+    for bname in ('batch-100-01', 'batch-100-02', 'batch-100-03'):
+        db_path = base_dir / bname / 'pipeline.sqlite'
+        if not db_path.is_file():
+            continue
+        try:
+            with closing(sqlite3.connect(str(db_path))) as bconn:
+                bconn.row_factory = sqlite3.Row
+                for j in bconn.execute(
+                    'SELECT ordinal, mint, state, identity FROM research_jobs WHERE result IS NOT NULL ORDER BY ordinal'
+                ):
+                    m = j['mint']
+                    ident = json.loads(j['identity']) if j['identity'] else {}
+                    name = (ident.get('name') or ident.get('symbol') or 'Unnamed').strip() or 'Unnamed'
+                    st = j['state']
+                    rm = rec_map.get(m) or {}
+                    if st == 'completed':
+                        track_label = 'Track 1 Zero-Barrier Benchmark'
+                    elif m in grad_mints:
+                        track_label = 'Track 2 Graduated AMM Pool'
+                    elif rm.get('is_recovered'):
+                        track_label = 'Track 2 Piecewise Recovered Active'
+                    elif rm.get('behavior_complete'):
+                        track_label = 'Track 2 Behavior-Only'
+                    else:
+                        track_label = 'Unverified Partial'
+                    catalog.append(dict(
+                        batch=bname,
+                        ordinal=j['ordinal'],
+                        mint=m,
+                        name=name,
+                        state=st,
+                        track_classification=track_label,
+                    ))
+        except (sqlite3.Error, ValueError):
+            continue
+
+    if catalog:
+        _SAVED_COINS_CACHE[cache_key] = catalog
+    return catalog
+
+
+def _format_bps_and_sol(bps, pos_sol=0.05):
+    """Format basis points with plain-English percentage and ending SOL value for a 0.05 SOL trade."""
+    from .operator_results import change
+    if not isinstance(bps, (int, float)):
+        return 'Unavailable'
+    pct = bps / 100.0
+    end_sol = max(0.0, pos_sol * (1.0 + bps / 10000.0))
+    return f'{bps:+.2f} bps ({change(bps)} · {pct:+.1f}% · {pos_sol:.3f} SOL -> {end_sol:.3f} SOL)'
+
 
 def _simulate_amm_grid(mint, batch_name, ordinal, pool, base_dir, pos_lamports=DEFAULT_POSITION_LAMPORTS, db_path=None):
     """Simulate post-graduation PumpSwap AMM 0.05 SOL net-of-friction returns across regimes and delays."""
@@ -186,7 +311,11 @@ def _simulate_amm_grid(mint, batch_name, ordinal, pool, base_dir, pos_lamports=D
 
 def offline_contract_audit(mint, *, research_root=None):
     """Build offline Microstructure Risk Card, Track 2 recovery, and 0.05 SOL friction simulation."""
-    if not mint or not valid(mint, 32):
+    if not mint:
+        return None
+    requested_mint = mint.strip()
+    mint = MINT_ALIASES.get(requested_mint, requested_mint)
+    if not valid(mint, 32):
         return None
 
     base_dir = Path(research_root) if research_root is not None else (STATE / 'research')
@@ -555,8 +684,97 @@ def offline_contract_audit(mint, *, research_root=None):
         amm_simulations=amm_grid_simulations,
     )
 
+    # Compute Executive Verdict for plain-English owner summary banner
+    w30 = windows_card['age_30']
+    w60 = windows_card['age_60']
+    rf_count_30 = sum(1 for v in w30['red_flags'].values() if v.get('flagged') is True)
+    rf_count_60 = sum(1 for v in w60['red_flags'].values() if v.get('flagged') is True)
+    real_dt0_sims = [
+        s for s in curve_simulations
+        if s['regime'] == 'realistic' and s['delay_seconds'] == 0 and s['status'] == 'supported'
+    ]
+    best_real_sim = max(real_dt0_sims, key=lambda s: s['net_return_bps']) if real_dt0_sims else None
+    sim_30_60 = next((s for s in real_dt0_sims if s['horizon_label'] == '30+60s'), best_real_sim)
+
+    if is_graduated:
+        amm_dt0 = [
+            s for s in amm_grid_simulations
+            if s['regime'] == 'realistic' and s['delay_seconds'] == 0 and s['status'] == 'supported'
+        ]
+        early_amm = next((s for s in amm_dt0 if s['horizon_label'] in ('30s -> 50s', '5s -> 30s', '15s -> 45s')), amm_dt0[0] if amm_dt0 else None)
+        if early_amm is not None:
+            e_pct = early_amm['net_return_bps'] / 100.0
+            e_sol = max(0.0, 0.05 * (1.0 + early_amm['net_return_bps'] / 10000.0))
+            exec_takeaway = (
+                f'This coin graduated to PumpSwap AMM in Block 0 via an ~85.01 SOL bundle; '
+                f'buying the AMM pool at {early_amm["horizon_label"]} yielded {e_pct:+.1f}% '
+                f'(0.050 SOL -> {e_sol:.3f} SOL after fees) as early Slot-0 bundlers distributed.'
+            )
+        else:
+            exec_takeaway = (
+                'This coin graduated to PumpSwap AMM in Block 0 via an ~85.01 SOL bundle; '
+                'secondary AMM buyers face immediate distribution risk from Slot-0 bundlers.'
+            )
+        executive_verdict = dict(
+            level='amber',
+            badge='GRADUATED IN BLOCK 0 — HIGH POST-GRADUATION DUMP RISK',
+            headline='Slot-0 Bundled Graduation to PumpSwap AMM (100% of Graduations Occurred at 0s)',
+            takeaway=exec_takeaway,
+            red_flags_30s=rf_count_30,
+            red_flags_60s=rf_count_60,
+        )
+    elif best_real_sim is not None and best_real_sim['net_return_bps'] > 0:
+        b_pct = best_real_sim['net_return_bps'] / 100.0
+        b_sol = max(0.0, 0.05 * (1.0 + best_real_sim['net_return_bps'] / 10000.0))
+        executive_verdict = dict(
+            level='green',
+            badge='RARE NET-POSITIVE OUTLIER — Low Early Dumping',
+            headline=f'Rare Historical Winner ({b_pct:+.1f}% Realistic Net Return at {best_real_sim["horizon_label"]})',
+            takeaway=(
+                f'One of the rare launches (6/103 Track 1 · 5/87 Track 2 across 190 verified coins) '
+                f'where steady accumulation overcame the 6.88% fee hurdle '
+                f'({b_pct:+.1f}% realistic net return at {best_real_sim["horizon_label"]} · 0.050 SOL -> {b_sol:.3f} SOL).'
+            ),
+            red_flags_30s=rf_count_30,
+            red_flags_60s=rf_count_60,
+        )
+    elif w30['status'] == 'unavailable' and w60['status'] == 'unavailable':
+        executive_verdict = dict(
+            level='gray',
+            badge='INCOMPLETE / UNVERIFIED HISTORY',
+            headline='Fail-Closed: Early Observation Window Truncated by Barrier or Page Cap',
+            takeaway='History hit a page limit or barrier before all windows could be verified; fail-closed.',
+            red_flags_30s=rf_count_30,
+            red_flags_60s=rf_count_60,
+        )
+    else:
+        if sim_30_60 is not None:
+            l_pct = sim_30_60['net_return_bps'] / 100.0
+            l_sol = max(0.0, 0.05 * (1.0 + sim_30_60['net_return_bps'] / 10000.0))
+            trap_takeaway = (
+                f'Early buyers are already dumping into new buyers, or momentum has stalled; '
+                f'a realistic 0.05 SOL entry at {sim_30_60["horizon_label"]} loses {l_pct:+.1f}% after fees '
+                f'(0.050 SOL -> {l_sol:.3f} SOL).'
+            )
+        else:
+            trap_takeaway = (
+                f'Triggered {rf_count_30}/5 red flags at 30s ({rf_count_60}/5 at 60s), and a later on-chain '
+                f'barrier prevented full outcome completion; fail-closed.'
+            )
+        executive_verdict = dict(
+            level='red',
+            badge=f'HIGH TRAP RISK — {rf_count_30}/5 Red Flags at 30s',
+            headline=f'Negative-EV Bonding Curve Entry ({rf_count_30}/5 Red Flags at 30s · {rf_count_60}/5 at 60s)',
+            takeaway=trap_takeaway,
+            red_flags_30s=rf_count_30,
+            red_flags_60s=rf_count_60,
+        )
+
+    risk_card['executive_verdict'] = executive_verdict
+
     return dict(
-        mint=mint,
+        mint=requested_mint,
+        canonical_mint=mint,
         batch=batch_name,
         ordinal=ordinal,
         track_classification=track_classification,
@@ -568,12 +786,15 @@ def offline_contract_audit(mint, *, research_root=None):
 
 def data(mint, *, bundled_pilot=False):
     mint = mint.strip()
-    if mint and not valid(mint, 32):
+    lookup_mint = MINT_ALIASES.get(mint, mint)
+    if mint and not valid(lookup_mint, 32):
         return dict(mint=mint, error='Enter a valid Solana contract address.')
-    acquisition = audit_jobs.status(mint) if mint else None
+    acquisition = audit_jobs.status(lookup_mint) if mint else None
     if knowledge.DB.is_file():
         with closing(knowledge.connect(knowledge.DB, readonly=True)) as db:
-            payload = knowledge.contract(db, mint) if mint else dict(mint='', population=knowledge.population(db))
+            payload = knowledge.contract(db, lookup_mint) if mint else dict(mint='', population=knowledge.population(db))
+            if mint:
+                payload['mint'] = mint
     else:
         payload = dict(mint=mint, found=False, population=[], index_missing=True)
     if mint:
@@ -583,13 +804,13 @@ def data(mint, *, bundled_pilot=False):
                 pilot = archive()[0]['tokens']
             except (OSError, ValueError, KeyError):
                 pilot = []
-            if any(row['mint'] == mint for row in pilot):
+            if any(row['mint'] == lookup_mint for row in pilot):
                 with closing(sqlite3.connect(':memory:')) as db:
                     db.row_factory = sqlite3.Row
                     db.executescript(knowledge.SCHEMA)
                     knowledge.archived_pilot(db, ROOT / 'docs/research')
-                    payload = knowledge.contract(db, mint) | {
-                        'bundled_pilot':True, 'exported_at':archive()[2].get('as_of')}
+                    payload = knowledge.contract(db, lookup_mint) | {
+                        'mint': mint, 'bundled_pilot':True, 'exported_at':archive()[2].get('as_of')}
         offline = offline_contract_audit(mint)
         if offline is not None:
             payload['found'] = True
@@ -747,15 +968,160 @@ def behavior_view(row):
     return body
 
 
+def preset_examples_and_browser_view(selected_mint=''):
+    from .dashboard import e, table
+    cat_html = []
+    for title, desc, items in PRESET_CATEGORIES:
+        links = []
+        for m, label, subtitle in items:
+            active_cls = ' style="border-color:var(--mint);background:#20313d"' if m == selected_mint else ''
+            links.append(
+                f'<a class="preset-btn"{active_cls} href="/contract-audit?mint={e(m)}">'
+                f'<strong>{e(label)}</strong><span>{e(subtitle)}</span></a>'
+            )
+        cat_html.append(
+            f'<div class="preset-category"><h3>{e(title)}</h3><p>{e(desc)}</p>'
+            f'<div class="preset-links">{"".join(links)}</div></div>'
+        )
+
+    body = (
+        '<section class="panel" id="preset-examples-panel">'
+        '<div class="eyebrow">0 Helius Credits · Instant Local Lookup</div>'
+        '<h2>1-Click Example Coins (0 Credits — Instant Offline Lookup)</h2>'
+        '<p>No need to copy-paste a 44-character address—click any verified launch below to inspect its '
+        '<strong>Executive Verdict &amp; 5-Red-Flag Scorecard</strong> and <strong>0.05 SOL profit/loss simulation</strong>:</p>'
+        f'<div class="preset-grid">{"".join(cat_html)}</div>'
+        '</section>'
+    )
+
+    catalog = saved_coins_catalog()
+    if catalog:
+        open_attr = ' open' if not selected_mint else ''
+        rows = []
+        for item in catalog:
+            m = item['mint']
+            b = item['batch']
+            ord_num = item['ordinal']
+            name = item['name']
+            t_label = item['track_classification']
+            rows.append((
+                f'<code>{e(b)}</code> #{e(ord_num)}',
+                f'<strong>{e(name)}</strong>',
+                f'<code>{e(m[:8])}...{e(m[-6:])}</code><br><small><code>{e(m)}</code></small>',
+                e(t_label),
+                f'<a class="btn-link" href="/contract-audit?mint={e(m)}">Inspect Coin (0 Credits) →</a>',
+            ))
+        body += (
+            f'<details class="panel saved-coins-browser" id="saved-coin-browser"{open_attr}>'
+            f'<summary>Browse All Saved Coins Across All Batches ({len(catalog)} Saved Launches · 0 Credits)</summary>'
+            '<p>Click any saved coin from <code>batch-100-01</code> (100), <code>batch-100-02</code> (86), or '
+            '<code>batch-100-03</code> (17) below, or type in the filter box to narrow the table:</p>'
+            '<div class="coin-filter-bar">'
+            '<label for="saved-coin-filter">Quick filter:'
+            '<input id="saved-coin-filter" type="search" placeholder="Filter by batch, token name, track, or mint address..." '
+            'oninput="(function(q){q=q.toLowerCase();document.querySelectorAll(\'#saved-coin-browser tbody tr\').forEach(function(tr){tr.style.display=tr.textContent.toLowerCase().indexOf(q)!==-1?\'\':\'none\';});})(this.value)"></label>'
+            '</div>'
+            + table(
+                ['Batch & #', 'Token Name', 'Mint Address', 'Track & Coverage Classification', '1-Click Audit (0 Credits)'],
+                rows,
+            )
+            + '</details>'
+        )
+    return body
+
+
+def executive_verdict_and_scorecard_view(offline):
+    from .dashboard import e
+    if not offline:
+        return ''
+    card = offline['risk_card']
+    verdict = card.get('executive_verdict') or {}
+    v_level = verdict.get('level', 'red')
+    v_badge = verdict.get('badge', 'HIGH TRAP RISK')
+    v_headline = verdict.get('headline', 'Microstructure Risk & Friction Verdict')
+    v_takeaway = verdict.get('takeaway', '')
+
+    body = (
+        f'<div class="verdict-banner verdict-{e(v_level)}" id="executive-verdict-banner">'
+        f'<span class="verdict-badge">{e(v_badge)}</span>'
+        f'<div class="verdict-headline">{e(v_headline)}</div>'
+        f'<p class="verdict-takeaway">{e(v_takeaway)}</p>'
+        '</div>'
+    )
+
+    flag_specs = (
+        (
+            'failed_slot0_graduation',
+            '1. Failed Slot-0 Graduation',
+            '100% of graduated coins completed the curve in Block 0 (0s); coins lingering on the curve at 30s/60s missed the opening graduation burst.',
+        ),
+        (
+            'creator_selling_outflow',
+            '2. Creator Selling / Outflow',
+            'Token creator is net-selling tokens and pulling SOL out of the curve (creator_net_sol < 0).',
+        ),
+        (
+            'prior_buyer_selling',
+            '3. Prior-Buyer Selling (Sniper Distribution)',
+            'Early snipers who bought before 30s/60s are already cashing out into new buyers (exit liquidity).',
+        ),
+        (
+            'buyer_concentration',
+            '4. Buyer Concentration',
+            'A single wallet controls over 25% of buy volume (top_buyer_fraction > 0.25), creating concentrated dump risk.',
+        ),
+        (
+            'inactivity_or_stalling_momentum',
+            '5. Inactivity / Stalling Momentum',
+            'Trading activity has stalled (<= 5 trades or < 1.0 SOL volume), making it impossible to clear the +6.88% fee hurdle.',
+        ),
+    )
+
+    window_cards = []
+    for age_val in (30, 60):
+        w = card['windows'][f'age_{age_val}']
+        rfs = w['red_flags']
+        trig_count = sum(1 for v in rfs.values() if v.get('flagged') is True)
+        items_html = []
+        for rf_key, rf_title, rf_why in flag_specs:
+            rf_item = rfs[rf_key]
+            fl = rf_item.get('flagged')
+            if fl is True:
+                pill_html = '<span class="pill flag-triggered">TRIGGERED</span>'
+            elif fl is False:
+                pill_html = '<span class="pill flag-clear">CLEAR</span>'
+            else:
+                pill_html = '<span class="pill flag-unavail">UNAVAILABLE</span>'
+            items_html.append(
+                '<li class="redflag-item">'
+                f'<div class="redflag-item-top"><strong>{e(rf_title)}</strong>{pill_html}</div>'
+                f'<div><small><strong>Measured:</strong> {e(rf_item.get("detail"))}</small></div>'
+                f'<span class="redflag-why">{e(rf_why)}</span>'
+                '</li>'
+            )
+        count_cls = 'flag-triggered' if trig_count >= 2 else ('flag-clear' if w['status'] != 'unavailable' else 'flag-unavail')
+        window_cards.append(
+            '<div class="redflag-window-card">'
+            f'<h3><span>Age {age_val}s Red-Flag Scorecard</span>'
+            f'<span class="pill {count_cls}">{trig_count}/5 Red Flags Triggered</span></h3>'
+            f'<ul class="redflag-list">{"".join(items_html)}</ul>'
+            '</div>'
+        )
+
+    body += f'<div class="redflag-cards-grid" id="visual-5-red-flag-scorecard">{"".join(window_cards)}</div>'
+    return body
+
+
 def view(payload, *, queue_token=None, controls=True, batch=''):
     from .dashboard import e, page, table
     mint = payload['mint']
-    body = ('<div class="eyebrow">Saved evidence lookup</div><h1>Coin audit</h1><p class="lede">Inspect a specific '
+    body = ('<div class="eyebrow">Saved evidence lookup · 0 Helius Credits</div><h1>Coin audit</h1><p class="lede">Inspect a specific '
             'contract and compare its available evidence with historical cases. A lookup uses local saved data.</p>'
             '<form action="/contract-audit" method="get"><label for="mint">Solana contract address'
             f'<input id="mint" name="mint" value="{e(mint)}" maxlength="64" '
             'spellcheck="false" autocomplete="off" autocapitalize="off" required></label>'
             '<button type="submit">Look up saved evidence</button></form>')
+    body += preset_examples_and_browser_view(mint)
     if payload.get('error'):
         body += f'<p role="status">{e(payload["error"])}</p>'
     elif not mint:
@@ -807,9 +1173,10 @@ def risk_card_view(offline):
 
     body = (
         '<section class="panel" id="microstructure-risk-card">'
-        '<div class="eyebrow">Offline Diagnostic · Zero Provider Credits</div>'
+        '<div class="eyebrow">Executive Verdict &amp; 5-Red-Flag Scorecard · Zero Provider Credits</div>'
         '<h2>Microstructure Risk &amp; Friction Audit Card (30s &amp; 60s)</h2>'
-        f'<p class="notice"><strong>No Predictive "Buy" Recommendation · Structural Negative-EV Warning:</strong> '
+        + executive_verdict_and_scorecard_view(offline)
+        + f'<p class="notice"><strong>No Predictive "Buy" Recommendation · Structural Negative-EV Warning:</strong> '
         f'{e(card["governance_notice"])}</p>'
     )
 
@@ -1047,9 +1414,9 @@ def track2_recovery_view(offline):
                 cp_rows.append((
                     e(cp_label),
                     'Supported (Verified AMM)',
-                    f'{g_bps:+.2f} bps ({change(g_bps)})',
-                    f'{d_bps:.2f} bps',
-                    f'<strong>{n_bps:+.2f} bps ({change(n_bps)})</strong>',
+                    _format_bps_and_sol(g_bps),
+                    f'{d_bps:.2f} bps (-{d_bps / 100.0:.1f}% fees/tips)',
+                    f'<strong>{_format_bps_and_sol(n_bps)}</strong>',
                     'Yes' if (n_bps > 0 and g_bps >= REALISTIC_HURDLE_BPS) else 'No',
                 ))
             else:
@@ -1109,9 +1476,9 @@ def parameterized_execution_view(offline):
                 e(s['delay_label']),
                 e(s['regime'].capitalize()),
                 'Supported',
-                f'{g_bps:+.2f} bps ({change(g_bps)})',
-                f'{d_bps:.2f} bps',
-                f'<strong>{n_bps:+.2f} bps ({change(n_bps)})</strong>',
+                _format_bps_and_sol(g_bps),
+                f'{d_bps:.2f} bps (-{d_bps / 100.0:.1f}% · -{0.05 * (d_bps / 10000.0):.3f} SOL drag)',
+                f'<strong>{_format_bps_and_sol(n_bps)}</strong>',
                 e(hurdle_str),
             ))
         else:
@@ -1133,9 +1500,9 @@ def parameterized_execution_view(offline):
             'Latency Delay',
             'Fee / Tip Regime',
             'Simulation Status',
-            'Gross Marginal Return (bps)',
-            'Friction Drag (bps)',
-            'Net Return (bps)',
+            'Gross Marginal Return (bps · % · 0.05 SOL)',
+            'Friction Drag (bps · % · SOL)',
+            'Net Return (bps · % · 0.05 SOL Translator)',
             'Cleared ~688 bps Hurdle?',
         ],
         sim_rows,
@@ -1160,9 +1527,9 @@ def parameterized_execution_view(offline):
                     e(s['delay_label']),
                     e(s['regime'].capitalize()),
                     'Supported (PumpSwap AMM)',
-                    f'{g_bps:+.2f} bps ({change(g_bps)})',
-                    f'{d_bps:.2f} bps',
-                    f'<strong>{n_bps:+.2f} bps ({change(n_bps)})</strong>',
+                    _format_bps_and_sol(g_bps),
+                    f'{d_bps:.2f} bps (-{d_bps / 100.0:.1f}% · -{0.05 * (d_bps / 10000.0):.3f} SOL drag)',
+                    f'<strong>{_format_bps_and_sol(n_bps)}</strong>',
                     e(hurdle_str),
                 ))
             else:
@@ -1183,9 +1550,9 @@ def parameterized_execution_view(offline):
                 'Latency Delay',
                 'Fee / Tip Regime',
                 'Simulation Status',
-                'Gross Marginal Return (bps)',
-                'Friction Drag (bps)',
-                'Net Return (bps)',
+                'Gross Marginal Return (bps · % · 0.05 SOL)',
+                'Friction Drag (bps · % · SOL)',
+                'Net Return (bps · % · 0.05 SOL Translator)',
                 'Cleared ~688 bps Hurdle?',
             ],
             amm_rows,
@@ -1193,6 +1560,9 @@ def parameterized_execution_view(offline):
 
     body += '</section>'
     return body
+
+
+friction_matrix_view = parameterized_execution_view
 
 
 def evidence_view(payload):

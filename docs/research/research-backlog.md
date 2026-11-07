@@ -138,8 +138,8 @@ This backlog formalizes unselected research options and future engineering works
   3. **Page-Cap Truncation Safety**: All horizons exceeding a pool's verified history ceiling (`51s`, `84s`, `67s`, `193s`) fail closed as `unavailable` (`reason = 'horizon_exceeds_page_cap'`).
   4. **Formal Program Closure**: Formally recorded program status as CLOSED / HALTED BY EMPIRICAL FALSIFICATION at 203 launches and 17,348 credits. Cancelled remaining 797 attempts.
 * **Unit Tests & Verification**:
-  - Unit Tests: `tests/test_microstructure_diagnostic.py` (`test_post_graduation_amm_net_returns`) and `tests/test_dashboard_microstructure_integration.py` (7 dedicated tests verifying `/contract-audit` and `/indicator` integration).
-  - Full test suite passes: 173 tests with 0 errors.
+  - Unit Tests: `tests/test_microstructure_diagnostic.py` (`test_post_graduation_amm_net_returns`) and `tests/test_dashboard_microstructure_integration.py` (8 dedicated tests verifying `/contract-audit`, `/indicator`, `/`, 1-click presets, 203-coin browser, SOL translator, and `start-dashboard.command`).
+  - Full test suite passes: 174 tests with 0 errors.
 
 ---
 *Document frozen as formal research backlog.*

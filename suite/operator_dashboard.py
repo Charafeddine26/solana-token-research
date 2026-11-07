@@ -184,11 +184,56 @@ def mode_notice(controls):
             'Collection controls are disabled.</p>')
 
 
+def owner_hero_view():
+    return (
+        '<section id="owner-quick-actions" aria-labelledby="quick-actions-heading">'
+        '<div class="eyebrow">Owner Overview · 0 Helius Credits to Browse</div>'
+        '<h2 id="quick-actions-heading">What We Discovered &amp; Quick Actions</h2>'
+        '<p>Across <strong>203 recorded launches</strong> (190 outcome-verified), realistic Solana execution friction '
+        '(<strong>~6.88% / 688 bps</strong> minimum hurdle on a 0.05 SOL trade) plus early sniper dumping caused '
+        '<strong>94%+ of 30s/60s bonding curve entries to lose money</strong>, while <strong>100% of graduated coins (4/4)</strong> '
+        'finished the curve in Block 0 (0s). Choose any tool below to inspect the evidence offline:</p>'
+        '<div class="hero-actions-grid">'
+        '<article class="action-card">'
+        '<div><div class="eyebrow">Tool 1 · 0 Credits</div>'
+        '<h3><a href="/contract-audit">Inspect a Coin / Red-Flag Detector</a></h3>'
+        '<p>Check the 5 microstructure trap indicators and realistic 0.05 SOL profit/loss simulation '
+        'on 203 saved coins (0 credits) or a new mint.</p></div>'
+        '<a class="btn-link" href="/contract-audit">Open Coin Inspector →</a>'
+        '</article>'
+        '<article class="action-card card-amber">'
+        '<div><div class="eyebrow">Tool 2 · Gate 3 &amp; 4 Closure</div>'
+        '<h3><a href="/indicator">Why \'Good Buy\' Signals Fail at 30s/60s</a></h3>'
+        '<p>See the visual breakdown of why 92%–100% of \'hot\' 30s/60s coins lose money after fees '
+        'and sniper dumps (0.00% net win rate on persistent-flow signals).</p></div>'
+        '<a class="btn-link secondary" href="/indicator">Read Signal Falsification →</a>'
+        '</article>'
+        '<article class="action-card card-blue">'
+        '<div><div class="eyebrow">Tool 3 · Population Archive</div>'
+        '<h3><a href="/results?view=cumulative">Browse All 3 Research Batches</a></h3>'
+        '<p>Explore the 203 recorded launches across Batch 1, Batch 2, and Batch 3 '
+        '(17,348 local estimated credits used; 0 active collectors running).</p></div>'
+        '<a class="btn-link secondary" href="/results?view=cumulative">Explore 203 Launches →</a>'
+        '</article>'
+        '</div>'
+        '<div class="credit-safety-box" id="credit-safety-callout">'
+        '<h3>What Costs Credits vs. What Is 100% Free</h3>'
+        '<div class="credit-safety-grid">'
+        '<div><strong>100% Free (0 Helius Credits):</strong> Clicking any preset coin, browsing all 203 saved coins '
+        'on <a href="/contract-audit">Coin Audit</a>, viewing <a href="/results?view=cumulative">Batch Results</a>, '
+        'or inspecting <a href="/indicator">Experimental Signals</a> uses local SQLite files only.</div>'
+        '<div><strong>Spends Credits Only With Explicit CLI Worker:</strong> Live indicator experiments are '
+        '<strong>permanently disabled</strong>. Queuing a brand-new unknown mint on Coin Audit only reserves up to '
+        '270 credits if you explicitly check the box AND manually run the separate background worker in Terminal.</div>'
+        '</div></div></section>'
+    )
+
+
 def home(status, *, controls):
     body = ('<div class="eyebrow">Local research workspace</div><h1>Solana Launch Research</h1>'
             '<p class="lede">Study what happens after new Solana tokens launch. Use saved evidence to compare '
             'early activity and later price changes, or look up a single coin.</p>')
-    body += mode_notice(controls) + data_notice(status, controls)
+    body += mode_notice(controls) + data_notice(status, controls) + owner_hero_view()
     rows = status['rows']
     if rows:
         row = rows[0]

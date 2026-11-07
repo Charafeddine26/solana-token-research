@@ -23,6 +23,7 @@ from contextlib import closing
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
@@ -31,7 +32,7 @@ from threading import Thread
 import unittest
 from unittest.mock import patch
 
-from suite import audit_jobs, dashboard, indicator_dashboard, knowledge_dashboard
+from suite import audit_jobs, dashboard, indicator_dashboard, knowledge_dashboard, operator_dashboard, operator_status
 from suite.store import ROOT
 
 TRACK1_MINT = '6qzkgR8B5yfv8SiF11TmbKoHF5xbmZaffrwAnSZic95A'       # batch-100-01 Ord 2
@@ -385,6 +386,57 @@ class DashboardMicrostructureIntegrationTests(unittest.TestCase):
                 self.assertEqual(grad_offline['risk_card']['windows']['age_30']['status'], 'verified_combined_amm')
                 self.assertIsNotNone(grad_offline['track_2_recovery']['post_graduation_amm_returns'])
                 self.assertGreater(len(grad_offline['parameterized_execution']['amm_simulations']), 0)
+
+    def test_owner_ui_presets_saved_browser_sol_translator_and_launcher(self):
+        """Verify 1-Click presets, 203-coin browser, Executive Verdict, SOL translator, Home hero, and Mac launcher."""
+        # 1. Verify start-dashboard.command and HOW-TO-USE.md exist and launcher is executable
+        launcher = ROOT / 'start-dashboard.command'
+        cheatsheet = ROOT / 'HOW-TO-USE.md'
+        self.assertTrue(launcher.is_file())
+        self.assertTrue(os.access(launcher, os.X_OK))
+        launcher_text = launcher.read_text(encoding='utf-8')
+        self.assertIn('export SOLANA_RESEARCH_WORK="$PWD/work"', launcher_text)
+        self.assertIn('.venv/bin/python -m suite serve --port 8767 --seconds 14400 --open-browser', launcher_text)
+        self.assertTrue(cheatsheet.is_file())
+        self.assertIn('start-dashboard.command', cheatsheet.read_text(encoding='utf-8'))
+
+        # 2. Verify /contract-audit landing renders 1-Click Example Coins and 203-coin Saved Coin Browser
+        empty_payload = knowledge_dashboard.data('')
+        landing_html = knowledge_dashboard.view(empty_payload)
+        self.assertIn('1-Click Example Coins (0 Credits — Instant Offline Lookup)', landing_html)
+        self.assertIn('8ceb18123989ac1c7d8f7fb1b5b49b1031e53c61', landing_html)
+        self.assertIn('Browse All Saved Coins Across All Batches (203 Saved Launches · 0 Credits)', landing_html)
+
+        # 3. Verify /contract-audit?mint=8ceb18123989ac1c7d8f7fb1b5b49b1031e53c61 renders Executive Verdict,
+        #    5-Red-Flag Scorecard, and Percentage + SOL translations alongside bps
+        preset_mint = '8ceb18123989ac1c7d8f7fb1b5b49b1031e53c61'
+        preset_payload = knowledge_dashboard.data(preset_mint)
+        self.assertTrue(preset_payload['found'])
+        self.assertIsNone(preset_payload['microstructure_risk_card']['predictive_buy_recommendation'])
+        self.assertFalse(preset_payload['microstructure_risk_card']['live_scoring_enabled'])
+        self.assertFalse(preset_payload['microstructure_risk_card']['positive_ev_claim'])
+
+        preset_html = knowledge_dashboard.view(preset_payload)
+        self.assertIn('RARE NET-POSITIVE OUTLIER — Low Early Dumping', preset_html)
+        self.assertIn('Age 30s Red-Flag Scorecard', preset_html)
+        self.assertIn('Age 60s Red-Flag Scorecard', preset_html)
+        self.assertIn('TRIGGERED', preset_html)
+        self.assertIn('CLEAR', preset_html)
+        self.assertIn('+3799.79 bps', preset_html)
+        self.assertIn('+38.0%', preset_html)
+        self.assertIn('0.050 SOL -> 0.069 SOL', preset_html)
+
+        # Also check friction_matrix_view alias directly
+        fm_html = knowledge_dashboard.friction_matrix_view(preset_payload['offline_audit'])
+        self.assertIn('0.050 SOL -> 0.069 SOL', fm_html)
+
+        # 4. Verify Home page (/) renders What We Discovered & Quick Actions and Credit Safety box
+        home_html = operator_dashboard.home(operator_status.snapshot(), controls=True)
+        self.assertIn('What We Discovered &amp; Quick Actions', home_html)
+        self.assertIn('Inspect a Coin / Red-Flag Detector', home_html)
+        self.assertIn("Why 'Good Buy' Signals Fail at 30s/60s", home_html)
+        self.assertIn('Browse All 3 Research Batches', home_html)
+        self.assertIn('What Costs Credits vs. What Is 100% Free', home_html)
 
 
 if __name__ == '__main__':
