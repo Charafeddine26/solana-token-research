@@ -852,6 +852,39 @@ def observed_features(decision):
     return current if isinstance(current, dict) else mapping(decision.get('version')).get('features')
 
 
+def _live_audit_helper_panel(mint, token, controls):
+    from .dashboard import e
+    panel = (
+        '<div class="panel" id="live-coin-audit-helper">'
+        '<h3>How to Run This Live Coin Audit</h3>'
+        '<p class="notice"><strong>Timing tip:</strong> For a full 30s/60s scorecard and outcome check, '
+        'the coin should be at least 1–4 minutes old.</p>'
+        '<p><strong>Pre-Filled Terminal Command (Copy &amp; Paste):</strong></p>'
+        f'<pre><code>export SOLANA_RESEARCH_WORK="$PWD/work" &amp;&amp; .venv/bin/python -m suite.audit_jobs run {e(mint)} --authorize-provider</code></pre>'
+        '<p><small>Or double-click <code>inspect-live-coin.command</code> in Finder and paste this mint address.</small></p>'
+    )
+    if controls and token is not None:
+        if audit_jobs.key_available() and audit_jobs.workspace_lock_free():
+            panel += (
+                '<h4>1-Click Browser-Triggered Authorized Run</h4>'
+                '<form action="/contract-audit/run" method="post" id="run-live-audit-form">'
+                f'<input type="hidden" name="mint" value="{e(mint)}">'
+                f'<input type="hidden" name="token" value="{e(token)}">'
+                '<label class="check"><input type="checkbox" name="confirm" value="yes" required> '
+                'I approve queuing this address under the allocation shown above (coin is ideally 1–4+ minutes old).</label>'
+                '<label class="check"><input type="checkbox" name="authorize_provider" value="yes" required> '
+                'I authorize spending up to 270 Helius credits (38 RPC operations) to fetch this single contract now</label>'
+                '<button type="submit">Run live audit now (up to 270 Helius credits)</button>'
+                '</form>'
+            )
+        elif not audit_jobs.workspace_lock_free():
+            panel += '<p class="notice">Another collector currently holds the workspace lock. Wait for it to finish or run the Terminal command above afterwards.</p>'
+        else:
+            panel += '<p class="muted">Configure <code>work/helius.env</code> to enable 1-click browser-triggered live runs, or use the Terminal command above.</p>'
+    panel += '</div>'
+    return panel
+
+
 def acquisition_view(payload, token, controls):
     from .dashboard import e, utc
     from .operator_dashboard import MESSAGES
@@ -870,6 +903,11 @@ def acquisition_view(payload, token, controls):
         event, impact, action = MESSAGES.get(reason, (
             'The audit recorded a limited or deferred step.',
             'Some history may still be unavailable.', 'Check the worker log before authorizing further work.'))
+        auto_refresh = (
+            '<script>setTimeout(() => location.reload(), 3000)</script>'
+            if stage != 'done' and not job.get('halt') and not job.get('stop_requested')
+            else ''
+        )
         return ('<h2>Provider evidence request</h2>'
                 f'<p role="status"><strong>{e(state)}.</strong> This is the saved job state. '
                 'The browser does not verify whether its separate worker is active.</p>'
@@ -877,9 +915,10 @@ def acquisition_view(payload, token, controls):
                    if job['state'] == 'queued' else '')
                 + (f'<p class="notice"><strong>{e(event)}</strong> {e(impact)} {e(action)}</p>' if reason else '')
                 + costs + ('<p>Stop requested.</p>' if job.get('stop_requested') else '')
+                + (_live_audit_helper_panel(mint, token, controls) if stage != 'done' else '')
                 + f'<details><summary>Technical job status</summary><p>Stage {e(stage)}. Reason {e(reason)}. '
                   f'Next saved check {utc(job.get("due") or None)}.</p></details>'
-                + (f'<p><a href="/contract-audit?mint={e(mint)}">Refresh status</a></p>'
+                + (f'<p><a href="/contract-audit?mint={e(mint)}">Refresh status</a> (auto-refreshes every 3s while running)</p>{auto_refresh}'
                    if stage != 'done' else ''))
     if audit_jobs.sufficient(payload.get('records', [])) or payload.get('offline_audit'):
         return '<p>This audit uses saved evidence. Some outcomes may still be unavailable.</p>'
@@ -890,7 +929,8 @@ def acquisition_view(payload, token, controls):
             f'Up to {audit_jobs.CREDITS} estimated credits, {audit_jobs.OPERATIONS} provider operations and '
             f'{audit_jobs.STORAGE_BYTES / 1_000_000:g} MB of audit database storage. No job is registered for this address. '
             'The worker runs for up to six minutes per invocation and stops on its time or budget limits, a stop request, '
-            'or when no work remains. Queuing saves the request. Running the separately authorized worker uses the allocation.</p></div>')
+            'or when no work remains. Queuing saves the request. Running the separately authorized worker uses the allocation.</p></div>'
+            + _live_audit_helper_panel(mint, token, controls))
     if not controls or token is None:
         return body + '<p>Queuing is unavailable here. <a href="/start-here#audit">Read the audit steps</a>.</p>'
     return body + ('<form action="/contract-audit/queue" method="post">'

@@ -348,7 +348,7 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError,ConnectionResetError):
             pass
     def do_POST(self):
-        if self.path not in ('/indicator/start', '/indicator/stop', '/contract-audit/queue', '/research-batches/stop'):
+        if self.path not in ('/indicator/start', '/indicator/stop', '/contract-audit/queue', '/contract-audit/run', '/research-batches/stop'):
             self.respond('Route not found', 'text/plain', 404)
             return
         if not self.controls:
@@ -364,7 +364,7 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get('Content-Length', '0'))
             if not 0 < length <= 1024 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 raise ValueError()
-            form = parse_qs(self.rfile.read(length).decode('ascii'), max_num_fields=3)
+            form = parse_qs(self.rfile.read(length).decode('ascii'), max_num_fields=6)
         except (ValueError, TimeoutError):
             self.respond('Invalid run request', 'text/plain', 400)
             return
@@ -378,6 +378,24 @@ class Handler(BaseHTTPRequestHandler):
                 status = queue(mint, form.get('token',[''])[0], form.get('confirm') == ['yes'])
             except (OSError, ValueError):
                 self.respond('The evidence job could not be queued. Check the local research state.', 'text/plain', 503)
+                return
+            if status == 303:
+                self.redirect('/contract-audit?' + urlencode({'mint':mint}))
+            else:
+                self.respond('Request declined. Refresh the contract audit page.', 'text/plain', status)
+            return
+        if self.path == '/contract-audit/run':
+            from .audit_jobs import run_background
+            mint = form.get('mint',[''])[0].strip()
+            try:
+                status = run_background(
+                    mint,
+                    form.get('token',[''])[0],
+                    form.get('confirm') == ['yes'],
+                    form.get('authorize_provider') == ['yes'],
+                )
+            except (OSError, ValueError):
+                self.respond('The live audit worker could not be started. Check the local research state.', 'text/plain', 503)
                 return
             if status == 303:
                 self.redirect('/contract-audit?' + urlencode({'mint':mint}))

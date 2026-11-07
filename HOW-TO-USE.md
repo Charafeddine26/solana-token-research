@@ -48,7 +48,33 @@ When you inspect a coin on `/contract-audit`, the **Executive Verdict & 5-Red-Fl
 
 ---
 
-## 4. What Is 100% Free (`0` Credits) vs. What Spends Helius Credits
+## 4. How to Inspect a Live / Brand-New Coin
+
+> **Timing Tip:** For a complete **30s & 60s Red-Flag Scorecard** and **+60s / +180s outcome check**, wait until the coin is **at least 1–4 minutes old** before running a live audit.
+
+You have **3 easy ways** to audit a brand-new Solana token that is not yet in the 203 saved launches (uses up to **270 Helius credits** / 36–38 RPC calls):
+
+### Way 1: 1-Click Inside the Web Browser (Easiest)
+1. Open **`http://127.0.0.1:8767/contract-audit`** and paste the new coin's mint address into the search box.
+2. Scroll to the **Request missing evidence / Run Live Audit Now** box.
+3. Check the confirmation boxes (`"I authorize spending up to 270 Helius credits (38 RPC operations) to fetch this single contract now"`) and click **"Run live audit now"**.
+4. The page will automatically refresh every 3 seconds until the audit completes and renders the **Executive Verdict & 5-Red-Flag Scorecard**!
+
+### Way 2: Double-Click `inspect-live-coin.command` in Finder
+1. Double-click **`inspect-live-coin.command`** in the project folder.
+2. Paste the Solana token mint address when prompted:
+   `Paste the Solana token mint address to audit (uses up to 270 Helius credits): `
+3. It will automatically queue the coin, fetch its history, and open `http://127.0.0.1:8767/contract-audit?mint=<MINT>` in your browser.
+
+### Way 3: Copy-Paste the Pre-Filled Terminal Command
+When you look up an unknown mint on `/contract-audit`, the page displays the exact pre-filled command ready to copy-paste:
+```zsh
+export SOLANA_RESEARCH_WORK="$PWD/work" && .venv/bin/python -m suite.audit_jobs run <MINT> --authorize-provider
+```
+
+---
+
+## 5. What Is 100% Free (`0` Credits) vs. What Spends Helius Credits
 
 | Action | Helius Credits Used | Status |
 | :--- | :--- | :--- |

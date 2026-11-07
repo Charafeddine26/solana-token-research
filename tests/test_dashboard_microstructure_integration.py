@@ -438,6 +438,107 @@ class DashboardMicrostructureIntegrationTests(unittest.TestCase):
         self.assertIn('Browse All 3 Research Batches', home_html)
         self.assertIn('What Costs Credits vs. What Is 100% Free', home_html)
 
+    def test_live_coin_audit_helper_command_and_run_route_offline(self):
+        """Verify pre-filled CLI command, POST /contract-audit/run CSRF & confirmation checks (mocked Popen), and inspect-live-coin.command."""
+        from urllib.parse import urlencode
+        from suite import knowledge
+
+        # 1. Verify inspect-live-coin.command exists, is executable, and HOW-TO-USE.md documents live coin auditing
+        live_helper = ROOT / 'inspect-live-coin.command'
+        self.assertTrue(live_helper.is_file())
+        self.assertTrue(os.access(live_helper, os.X_OK))
+        helper_text = live_helper.read_text(encoding='utf-8')
+        self.assertIn('Paste the Solana token mint address to audit (uses up to 270 Helius credits):', helper_text)
+        self.assertIn('.venv/bin/python -m suite.audit_jobs run "$MINT" --authorize-provider', helper_text)
+        cheatsheet_text = (ROOT / 'HOW-TO-USE.md').read_text(encoding='utf-8')
+        self.assertIn('How to Inspect a Live / Brand-New Coin', cheatsheet_text)
+        self.assertIn('inspect-live-coin.command', cheatsheet_text)
+
+        # 2. Verify acquisition_view and POST /contract-audit/run with mocked subprocess.Popen (0 RPC calls)
+        unknown_mint = '5cUyhn4k5a2AC2bN9dUR4gpvSfzqJ6WeLRDquQjApump'
+        expected_cmd = (
+            f'export SOLANA_RESEARCH_WORK="$PWD/work" &amp;&amp; '
+            f'.venv/bin/python -m suite.audit_jobs run {unknown_mint} --authorize-provider'
+        )
+
+        with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(('127.0.0.1', 0), dashboard.Handler) as server:
+            directory = Path(folder)
+            index_path = directory / 'index.sqlite'
+            jobs_root = directory / 'jobs'
+            port = server.server_port
+            origin = f'http://127.0.0.1:{port}'
+            with closing(knowledge.connect(index_path)):
+                pass
+
+            def request(method, route, body=None, headers=None):
+                with closing(HTTPConnection('127.0.0.1', port, timeout=10)) as conn:
+                    conn.request(method, route, body, headers or {})
+                    resp = conn.getresponse()
+                    return resp.status, resp.getheader('Location'), resp.read().decode('utf-8')
+
+            def post_run(mint=unknown_mint, origin_hdr=origin, tok=None, confirm='yes', authorize='yes'):
+                form = {'mint': mint, 'token': audit_jobs.token() if tok is None else tok}
+                if confirm is not None:
+                    form['confirm'] = confirm
+                if authorize is not None:
+                    form['authorize_provider'] = authorize
+                return request(
+                    'POST',
+                    '/contract-audit/run',
+                    urlencode(form),
+                    {'Host': f'127.0.0.1:{port}', 'Origin': origin_hdr, 'Content-Type': 'application/x-www-form-urlencoded'},
+                )
+
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                with patch.object(audit_jobs, 'ROOT', jobs_root), \
+                     patch.object(knowledge, 'DB', index_path), \
+                     patch.object(audit_jobs, 'key_available', return_value=True), \
+                     patch.object(audit_jobs, 'workspace_lock_free', return_value=True), \
+                     patch('suite.audit_jobs.subprocess.Popen') as mock_popen:
+
+                    # GET /contract-audit?mint=<unknown_mint> before queuing shows timing tip, pre-filled command, and run form
+                    st, _, page_html = request('GET', f'/contract-audit?mint={unknown_mint}', headers={'Host': f'127.0.0.1:{port}'})
+                    self.assertEqual(st, 200)
+                    self.assertIn('For a full 30s/60s scorecard and outcome check, the coin should be at least 1–4 minutes old.', page_html)
+                    self.assertIn(expected_cmd, page_html)
+                    self.assertIn('action="/contract-audit/run"', page_html)
+                    self.assertIn('I authorize spending up to 270 Helius credits (38 RPC operations) to fetch this single contract now', page_html)
+
+                    # Security & validation checks on POST /contract-audit/run (0 subprocesses spawned)
+                    self.assertEqual(post_run(origin_hdr='http://example.org')[0], 403)
+                    self.assertEqual(post_run(tok='bad-token')[0], 403)
+                    self.assertEqual(post_run(confirm=None)[0], 400)
+                    self.assertEqual(post_run(authorize=None)[0], 400)
+                    self.assertEqual(post_run(mint='../invalid')[0], 400)
+                    self.assertEqual(mock_popen.call_count, 0)
+
+                    # Workspace lock conflict returns 409; missing key returns 503
+                    with patch.object(audit_jobs, 'workspace_lock_free', return_value=False):
+                        self.assertEqual(post_run()[0], 409)
+                    with patch.object(audit_jobs, 'key_available', return_value=False):
+                        self.assertEqual(post_run()[0], 503)
+                    self.assertEqual(mock_popen.call_count, 0)
+
+                    # Valid authorized POST queues the job, launches Popen in background, and redirects 303
+                    st_ok, loc_ok, _ = post_run()
+                    self.assertEqual((st_ok, loc_ok), (303, f'/contract-audit?mint={unknown_mint}'))
+                    self.assertTrue(audit_jobs.path(unknown_mint, jobs_root).is_file())
+                    self.assertEqual(mock_popen.call_count, 1)
+                    spawned_cmd = mock_popen.call_args[0][0]
+                    self.assertEqual(spawned_cmd[-4:], ['suite.audit_jobs', 'run', unknown_mint, '--authorize-provider'])
+
+                    # GET /contract-audit?mint=<unknown_mint> while queued shows 3s auto-refresh and pre-filled command
+                    st_q, _, queued_html = request('GET', f'/contract-audit?mint={unknown_mint}', headers={'Host': f'127.0.0.1:{port}'})
+                    self.assertEqual(st_q, 200)
+                    self.assertIn('Queued for a worker', queued_html)
+                    self.assertIn(expected_cmd, queued_html)
+                    self.assertIn('setTimeout(() => location.reload(), 3000)', queued_html)
+            finally:
+                server.shutdown()
+                thread.join()
+
 
 if __name__ == '__main__':
     unittest.main()

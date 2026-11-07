@@ -4,17 +4,21 @@ import asyncio
 from contextlib import closing
 import hmac
 import json
+import os
 from pathlib import Path
 import secrets
 import signal
+import subprocess
+import sys
 from threading import Lock
 import time
 
 from . import knowledge
 from .decode import valid
+from .operator_status import lock_state
 from .research_pipeline import AUDIT_CREDITS as CREDITS, AUDIT_OPERATIONS as OPERATIONS
 from .research_pipeline import AUDIT_STORAGE_BYTES as STORAGE_BYTES, Pipeline
-from .store import STATE
+from .store import KEY_FILE, ROOT as REPO_ROOT, STATE, WORK
 
 ROOT = STATE/'research'/'contract-audits'
 
@@ -96,6 +100,45 @@ def sufficient(rows):
 
 def stop_path(job):
     return job.with_name('stop')
+
+
+def key_available():
+    return KEY_FILE.is_file() or (REPO_ROOT / 'work' / 'helius.env').is_file()
+
+
+def workspace_lock_free():
+    return lock_state(STATE / 'collector.lock') == 'free'
+
+
+def run_background(mint, supplied_token, confirmed, authorized, *, root=None, index_path=None):
+    """Queue (if needed) and launch an authorized single-contract audit worker in the background."""
+    if not hmac.compare_digest(supplied_token.encode(), _TOKEN.encode()):
+        return 403
+    if not confirmed or not authorized or not valid(mint, 32):
+        return 400
+    if not workspace_lock_free():
+        return 409
+    if not key_available():
+        return 503
+    q_status = queue(mint, supplied_token, True, root=root, index_path=index_path)
+    if q_status != 303:
+        return q_status
+    job = path(mint, root)
+    if not job.is_file():
+        return 303
+    cur = status(mint, root=root)
+    if cur and cur.get('stage') == 'done':
+        return 303
+    env = dict(os.environ, SOLANA_RESEARCH_WORK=str(WORK))
+    subprocess.Popen(
+        [sys.executable, '-m', 'suite.audit_jobs', 'run', mint, '--authorize-provider'],
+        cwd=str(REPO_ROOT),
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    return 303
 
 
 async def drain(pipeline, stop_file):
