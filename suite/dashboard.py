@@ -348,7 +348,7 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError,ConnectionResetError):
             pass
     def do_POST(self):
-        if self.path not in ('/indicator/start', '/indicator/stop', '/contract-audit/queue', '/contract-audit/run', '/research-batches/stop'):
+        if self.path not in ('/indicator/start', '/indicator/stop', '/contract-audit/queue', '/contract-audit/run', '/contract-audit/run-live', '/research-batches/stop'):
             self.respond('Route not found', 'text/plain', 404)
             return
         if not self.controls:
@@ -359,12 +359,12 @@ class Handler(BaseHTTPRequestHandler):
                 or self.headers.get('Origin') != f'http://{host}'):
             self.respond('Open the dashboard locally to use run controls.', 'text/plain', 403)
             return
-        self.connection.settimeout(3)
+        self.connection.settimeout(20 if self.path == '/contract-audit/run-live' else 3)
         try:
             length = int(self.headers.get('Content-Length', '0'))
             if not 0 < length <= 1024 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 raise ValueError()
-            form = parse_qs(self.rfile.read(length).decode('ascii'), max_num_fields=6)
+            form = parse_qs(self.rfile.read(length).decode('ascii'), max_num_fields=8)
         except (ValueError, TimeoutError):
             self.respond('Invalid run request', 'text/plain', 400)
             return
@@ -373,7 +373,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == '/contract-audit/queue':
             from .audit_jobs import queue
-            mint = form.get('mint',[''])[0].strip()
+            from .live_coin_audit import normalize_mint_input
+            mint = normalize_mint_input(form.get('mint',[''])[0].strip())
             try:
                 status = queue(mint, form.get('token',[''])[0], form.get('confirm') == ['yes'])
             except (OSError, ValueError):
@@ -386,7 +387,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == '/contract-audit/run':
             from .audit_jobs import run_background
-            mint = form.get('mint',[''])[0].strip()
+            from .live_coin_audit import normalize_mint_input
+            mint = normalize_mint_input(form.get('mint',[''])[0].strip())
             try:
                 status = run_background(
                     mint,
@@ -396,6 +398,27 @@ class Handler(BaseHTTPRequestHandler):
                 )
             except (OSError, ValueError):
                 self.respond('The live audit worker could not be started. Check the local research state.', 'text/plain', 503)
+                return
+            if status == 303:
+                self.redirect('/contract-audit?' + urlencode({'mint':mint}))
+            else:
+                self.respond('Request declined. Refresh the contract audit page.', 'text/plain', status)
+            return
+        if self.path == '/contract-audit/run-live':
+            from .audit_jobs import run_instant
+            from .live_coin_audit import normalize_mint_input
+            mint = normalize_mint_input(form.get('mint',[''])[0].strip())
+            confirmed = form.get('confirm', ['yes']) == ['yes']
+            refresh = form.get('refresh') in (['1'], ['yes'], ['true'])
+            try:
+                status = run_instant(
+                    mint,
+                    form.get('token',[''])[0],
+                    confirmed=confirmed,
+                    refresh=refresh,
+                )
+            except (OSError, ValueError):
+                self.respond('The instant live audit could not be completed. Check the local research state.', 'text/plain', 503)
                 return
             if status == 303:
                 self.redirect('/contract-audit?' + urlencode({'mint':mint}))
@@ -510,9 +533,20 @@ class Handler(BaseHTTPRequestHandler):
                 return (ROOT/'docs'/'research'/mapping[path[1]]).read_text(),'text/plain'
             raise LookupError()
         if path in (['contract-audit'],['api','contract-audit']):
-            from .audit_jobs import token
-            from .knowledge_dashboard import data, view
-            payload=data(query.get('mint',''), bundled_pilot=query.get('archive') == 'pilot')
+            from .audit_jobs import run_instant, token
+            from .knowledge_dashboard import MINT_ALIASES, data, view
+            from .live_coin_audit import normalize_mint_input
+            raw_mint = query.get('mint','')
+            norm_mint = normalize_mint_input(raw_mint, aliases=MINT_ALIASES)
+            payload = data(raw_mint, bundled_pilot=query.get('archive') == 'pilot')
+            if (path[0] != 'api' and self.controls and norm_mint and not payload.get('found')
+                    and not payload.get('error') and query.get('auto_fetch') in ('1', 'yes', 'true')):
+                try:
+                    st = run_instant(norm_mint, query.get('token', ''), confirmed=True)
+                    if st == 303:
+                        payload = data(norm_mint, bundled_pilot=query.get('archive') == 'pilot')
+                except (OSError, ValueError):
+                    pass
             return json_response(payload) if path[0]=='api' else (
                 view(payload, queue_token=token() if self.controls else None, controls=self.controls,
                      batch=query.get('batch', '')[:48]),'text/html')

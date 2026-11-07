@@ -14,6 +14,7 @@ from .cross_track_execution import (
     simulate_hypothetical_round_trip,
 )
 from .decode import valid
+from .live_coin_audit import normalize_mint_input
 from .microstructure_diagnostic import (
     GRADUATED_TARGETS,
     MODEL_VERSION as DIAG_MODEL_VERSION,
@@ -313,7 +314,7 @@ def offline_contract_audit(mint, *, research_root=None):
     """Build offline Microstructure Risk Card, Track 2 recovery, and 0.05 SOL friction simulation."""
     if not mint:
         return None
-    requested_mint = mint.strip()
+    requested_mint = normalize_mint_input(mint.strip(), aliases=MINT_ALIASES)
     mint = MINT_ALIASES.get(requested_mint, requested_mint)
     if not valid(mint, 32):
         return None
@@ -356,6 +357,7 @@ def offline_contract_audit(mint, *, research_root=None):
     batch_name = rec_db_row['batch'] if rec_db_row else None
     ordinal = rec_db_row['ordinal'] if rec_db_row else None
     job_result = None
+    job_identity = {}
     rec = None
     matched_db_path = None
 
@@ -372,6 +374,7 @@ def offline_contract_audit(mint, *, research_root=None):
                     batch_name = bname
                     ordinal = job['ordinal']
                     job_result = json.loads(job['result'])
+                    job_identity = json.loads(job['identity']) if job['identity'] else {}
                     rec = recover_launch(bconn, job)
                     matched_db_path = str(db_path)
                     break
@@ -386,6 +389,10 @@ def offline_contract_audit(mint, *, research_root=None):
 
     if rec is None and job_result is None:
         return None
+
+    token_name = (job_identity.get('name') or job_identity.get('symbol') or '').strip() or None
+    chain_time = job_identity.get('chain_time')
+    observed_age_limit = (rec or {}).get('observed_age_limit')
 
     known_grad = next((t for t in GRADUATED_TARGETS if t['mint'] == mint), None)
     grad_target = dict(known_grad) if known_grad is not None else None
@@ -456,14 +463,10 @@ def offline_contract_audit(mint, *, research_root=None):
         except (sqlite3.Error, OSError, ValueError, KeyError):
             pass
 
-    # Build 30s and 60s Microstructure Risk & Red-Flag Card windows
-    windows_card = {}
-    for age in (30, 60):
-        w_key = f'age_{age}'
-        feat_entry = ((rec or {}).get('features') or {}).get(w_key) or {}
-        if is_graduated and grad_micro is not None:
-            comb = grad_micro['combined_features'][w_key]
-            curv = grad_micro['curve_features'][w_key]
+    def _build_window_card(age_val, feat_entry, *, grad_key=None, label=None):
+        if is_graduated and grad_micro is not None and grad_key:
+            comb = grad_micro['combined_features'][grad_key]
+            curv = grad_micro['curve_features'][grad_key]
             total_trades = int(comb['total_trades'])
             buys = int(comb['buys'])
             sells = int(comb['sells'])
@@ -506,7 +509,6 @@ def offline_contract_audit(mint, *, research_root=None):
             w_reason = feat_entry.get('reason') or 'unverified_or_truncated_window'
             curve_only_note = None
 
-        # 5 Explicit Red-Flag Indicators
         if is_graduated:
             rf_grad = dict(
                 flagged=False,
@@ -521,7 +523,7 @@ def offline_contract_audit(mint, *, research_root=None):
                 flagged=True,
                 status='RED FLAG: Failed Slot-0 Graduation',
                 detail=(
-                    f'Lingering on bonding curve past 0s (at {age}s) vs. slot-0 AMM graduation '
+                    f'Lingering on bonding curve past 0s (at {age_val}s) vs. slot-0 AMM graduation '
                     '(100% of graduated tokens completed curve at slot 0; lingering tokens are adverse-selection remnants).'
                 ),
             )
@@ -570,8 +572,8 @@ def offline_contract_audit(mint, *, research_root=None):
                 detail=f'total_trades = {total_trades}, buy_volume_sol = {buy_volume_sol:.4f} SOL',
             )
 
-        windows_card[w_key] = dict(
-            age=age,
+        out = dict(
+            age=age_val,
             status=w_status,
             reason=w_reason,
             curve_only_note=curve_only_note,
@@ -595,6 +597,37 @@ def offline_contract_audit(mint, *, research_root=None):
                 inactivity_or_stalling_momentum=rf_inact,
             ),
         )
+        if label:
+            out['label'] = label
+        return out
+
+    # Build 30s, 60s, and Current Live Snapshot Microstructure Risk & Red-Flag Card windows
+    windows_card = {}
+    for age in (30, 60):
+        w_key = f'age_{age}'
+        feat_entry = ((rec or {}).get('features') or {}).get(w_key) or {}
+        windows_card[w_key] = _build_window_card(age, feat_entry, grad_key=w_key)
+
+    live_snap_entry = (rec or {}).get('live_snapshot')
+    if live_snap_entry is None:
+        f60 = ((rec or {}).get('features') or {}).get('age_60') or {}
+        f30 = ((rec or {}).get('features') or {}).get('age_30') or {}
+        live_snap_entry = f60 if f60.get('status') == 'verified' else f30
+    live_age_val = int(
+        (live_snap_entry or {}).get('age')
+        or observed_age_limit
+        or (rec or {}).get('history_coverage_limit')
+        or 60
+    )
+    live_grad_key = 'age_30' if live_age_val <= 30 else 'age_60'
+    live_label = (
+        f'Current Live Snapshot (Age: {live_age_val}s)'
+        if observed_age_limit is not None and int(observed_age_limit) < 246
+        else f'Current Snapshot (up to {live_age_val}s)'
+    )
+    windows_card['live_snapshot'] = _build_window_card(
+        live_age_val, live_snap_entry or {}, grad_key=live_grad_key, label=live_label
+    )
 
     risk_card = dict(
         mint=mint,
@@ -607,6 +640,7 @@ def offline_contract_audit(mint, *, research_root=None):
         positive_ev_claim=False,
         certified_execution_status='Unavailable',
         realistic_friction_hurdle_bps=REALISTIC_HURDLE_BPS,
+        observed_age_limit=observed_age_limit,
         governance_notice=(
             'No predictive "Buy" recommendation or positive expected value is claimed. '
             'Empirical audit across N = 190 outcome-verified launches proves 30s/60s curve entries '
@@ -651,6 +685,54 @@ def offline_contract_audit(mint, *, research_root=None):
                     reasons=list(sim.get('reasons', ())),
                 ))
 
+    # Build Live Entry -> Latest Observed Trade simulations
+    live_snapshot_simulations = []
+    anchors = (rec or {}).get('timeline_anchors') or []
+    if anchors:
+        latest_anchor_age = int(anchors[-1]['age'])
+        cov_limit = int((rec or {}).get('history_coverage_limit') or 246)
+        target_end_age = (
+            min(cov_limit, max(latest_anchor_age, int(observed_age_limit)))
+            if observed_age_limit is not None
+            else min(cov_limit, latest_anchor_age)
+        )
+        live_specs = [(0, target_end_age, f'0s -> {target_end_age}s (Launch -> Latest Observed Trade)')]
+        if target_end_age >= 30:
+            live_specs.append((30, target_end_age - 30, f'30s -> {target_end_age}s (Live Entry -> Latest Observed Trade)'))
+        if target_end_age >= 60:
+            live_specs.append((60, target_end_age - 60, f'60s -> {target_end_age}s (60s Entry -> Latest Observed Trade)'))
+        for start_a, dur_a, lbl in live_specs:
+            for regime_name in ('optimistic', 'realistic', 'pessimistic'):
+                sim = simulate_hypothetical_round_trip(
+                    rec or {}, start_a, dur_a, 0, 0, DEFAULT_POSITION_LAMPORTS, regime_name
+                )
+                status_val = sim.get('status', 'unavailable')
+                gross_bps = sim.get('gross_marginal_bps')
+                drag_bps = sim.get('friction_drag_bps')
+                net_bps = sim.get('net_return_bps')
+                prof = bool(sim.get('profitable', False))
+                cleared = bool(
+                    status_val == 'supported'
+                    and prof
+                    and gross_bps is not None
+                    and gross_bps >= REALISTIC_HURDLE_BPS
+                )
+                live_snapshot_simulations.append(dict(
+                    horizon_label=lbl,
+                    decision_age=start_a,
+                    horizon=dur_a,
+                    delay_seconds=0,
+                    delay_label='dt = 0s',
+                    regime=regime_name,
+                    status=status_val,
+                    gross_marginal_bps=gross_bps,
+                    friction_drag_bps=drag_bps,
+                    net_return_bps=net_bps,
+                    profitable=prof,
+                    cleared_realistic_hurdle=cleared,
+                    reasons=list(sim.get('reasons', ())),
+                ))
+
     track_2_recovery = dict(
         in_recovered_piecewise_db=bool(rec_db_row is not None),
         is_track_2=not is_track_1,
@@ -661,11 +743,13 @@ def offline_contract_audit(mint, *, research_root=None):
         outcomes_complete=bool(rec and len(rec.get('supported_horizons', [])) == 4),
         supported_horizons=(rec or {}).get('supported_horizons', []),
         history_coverage_limit=(rec or {}).get('history_coverage_limit'),
+        observed_age_limit=observed_age_limit,
         remaining_uncertainty=(rec or {}).get('remaining_uncertainty'),
         suitability=(rec or {}).get('suitability'),
         epochs=(rec or {}).get('epochs', []),
         transitions=(rec or {}).get('transitions', []),
         features=(rec or {}).get('features', {}),
+        live_snapshot=(rec or {}).get('live_snapshot'),
         outcomes=(rec or {}).get('outcomes', {}),
         amm_graduation_analysis=(rec or {}).get('amm_graduation_analysis'),
         graduated_microstructure=grad_micro,
@@ -681,20 +765,31 @@ def offline_contract_audit(mint, *, research_root=None):
         position_lamports=DEFAULT_POSITION_LAMPORTS,
         realistic_hurdle_bps=REALISTIC_HURDLE_BPS,
         simulations=curve_simulations,
+        live_snapshot_simulations=live_snapshot_simulations,
         amm_simulations=amm_grid_simulations,
     )
 
     # Compute Executive Verdict for plain-English owner summary banner
     w30 = windows_card['age_30']
     w60 = windows_card['age_60']
+    w_live = windows_card['live_snapshot']
     rf_count_30 = sum(1 for v in w30['red_flags'].values() if v.get('flagged') is True)
     rf_count_60 = sum(1 for v in w60['red_flags'].values() if v.get('flagged') is True)
+    rf_count_live = sum(1 for v in w_live['red_flags'].values() if v.get('flagged') is True)
     real_dt0_sims = [
         s for s in curve_simulations
         if s['regime'] == 'realistic' and s['delay_seconds'] == 0 and s['status'] == 'supported'
     ]
     best_real_sim = max(real_dt0_sims, key=lambda s: s['net_return_bps']) if real_dt0_sims else None
     sim_30_60 = next((s for s in real_dt0_sims if s['horizon_label'] == '30+60s'), best_real_sim)
+    live_real_sims = [
+        s for s in live_snapshot_simulations
+        if s['regime'] == 'realistic' and s['status'] == 'supported'
+    ]
+    live_entry_sim = (
+        next((s for s in live_real_sims if s['decision_age'] == 30), None)
+        or (live_real_sims[-1] if live_real_sims else None)
+    )
 
     if is_graduated:
         amm_dt0 = [
@@ -722,6 +817,7 @@ def offline_contract_audit(mint, *, research_root=None):
             takeaway=exec_takeaway,
             red_flags_30s=rf_count_30,
             red_flags_60s=rf_count_60,
+            red_flags_live=rf_count_live,
         )
     elif best_real_sim is not None and best_real_sim['net_return_bps'] > 0:
         b_pct = best_real_sim['net_return_bps'] / 100.0
@@ -737,16 +833,40 @@ def offline_contract_audit(mint, *, research_root=None):
             ),
             red_flags_30s=rf_count_30,
             red_flags_60s=rf_count_60,
+            red_flags_live=rf_count_live,
         )
     elif w30['status'] == 'unavailable' and w60['status'] == 'unavailable':
-        executive_verdict = dict(
-            level='gray',
-            badge='INCOMPLETE / UNVERIFIED HISTORY',
-            headline='Fail-Closed: Early Observation Window Truncated by Barrier or Page Cap',
-            takeaway='History hit a page limit or barrier before all windows could be verified; fail-closed.',
-            red_flags_30s=rf_count_30,
-            red_flags_60s=rf_count_60,
-        )
+        if observed_age_limit is not None and w_live['status'] != 'unavailable':
+            sim_note = ''
+            if live_entry_sim is not None:
+                l_pct = live_entry_sim['net_return_bps'] / 100.0
+                l_sol = max(0.0, 0.05 * (1.0 + live_entry_sim['net_return_bps'] / 10000.0))
+                sim_note = (
+                    f' Realistic 0.05 SOL simulation ({live_entry_sim["horizon_label"]}): '
+                    f'{l_pct:+.1f}% after fees (0.050 SOL -> {l_sol:.3f} SOL).'
+                )
+            executive_verdict = dict(
+                level='red',
+                badge=f'LIVE SNAPSHOT ({w_live["age"]}s) — {rf_count_live}/5 Red Flags Triggered',
+                headline=f'Early Live Coin Snapshot at Age {w_live["age"]}s ({rf_count_live}/5 Red Flags Triggered)',
+                takeaway=(
+                    f'Coin is currently {w_live["age"]}s old (< 30s checkpoint); live snapshot across all '
+                    f'observed trades triggered {rf_count_live}/5 red flags.{sim_note}'
+                ),
+                red_flags_30s=rf_count_30,
+                red_flags_60s=rf_count_60,
+                red_flags_live=rf_count_live,
+            )
+        else:
+            executive_verdict = dict(
+                level='gray',
+                badge='INCOMPLETE / UNVERIFIED HISTORY',
+                headline='Fail-Closed: Early Observation Window Truncated by Barrier or Page Cap',
+                takeaway='History hit a page limit or barrier before all windows could be verified; fail-closed.',
+                red_flags_30s=rf_count_30,
+                red_flags_60s=rf_count_60,
+                red_flags_live=rf_count_live,
+            )
     else:
         if sim_30_60 is not None:
             l_pct = sim_30_60['net_return_bps'] / 100.0
@@ -754,6 +874,15 @@ def offline_contract_audit(mint, *, research_root=None):
             trap_takeaway = (
                 f'Early buyers are already dumping into new buyers, or momentum has stalled; '
                 f'a realistic 0.05 SOL entry at {sim_30_60["horizon_label"]} loses {l_pct:+.1f}% after fees '
+                f'(0.050 SOL -> {l_sol:.3f} SOL).'
+            )
+        elif observed_age_limit is not None and live_entry_sim is not None:
+            l_pct = live_entry_sim['net_return_bps'] / 100.0
+            l_sol = max(0.0, 0.05 * (1.0 + live_entry_sim['net_return_bps'] / 10000.0))
+            trap_takeaway = (
+                f'Live coin at age {w_live["age"]}s triggered {rf_count_30}/5 red flags at 30s '
+                f'({rf_count_live}/5 in current live snapshot); a realistic 0.05 SOL entry '
+                f'({live_entry_sim["horizon_label"]}) yields {l_pct:+.1f}% after fees '
                 f'(0.050 SOL -> {l_sol:.3f} SOL).'
             )
         else:
@@ -768,6 +897,7 @@ def offline_contract_audit(mint, *, research_root=None):
             takeaway=trap_takeaway,
             red_flags_30s=rf_count_30,
             red_flags_60s=rf_count_60,
+            red_flags_live=rf_count_live,
         )
 
     risk_card['executive_verdict'] = executive_verdict
@@ -775,6 +905,9 @@ def offline_contract_audit(mint, *, research_root=None):
     return dict(
         mint=requested_mint,
         canonical_mint=mint,
+        token_name=token_name,
+        chain_time=chain_time,
+        observed_age_limit=observed_age_limit,
         batch=batch_name,
         ordinal=ordinal,
         track_classification=track_classification,
@@ -785,7 +918,7 @@ def offline_contract_audit(mint, *, research_root=None):
 
 
 def data(mint, *, bundled_pilot=False):
-    mint = mint.strip()
+    mint = normalize_mint_input((mint or '').strip(), aliases=MINT_ALIASES)
     lookup_mint = MINT_ALIASES.get(mint, mint)
     if mint and not valid(lookup_mint, 32):
         return dict(mint=mint, error='Enter a valid Solana contract address.')
@@ -852,40 +985,62 @@ def observed_features(decision):
     return current if isinstance(current, dict) else mapping(decision.get('version')).get('features')
 
 
-def _live_audit_helper_panel(mint, token, controls):
+def _live_audit_helper_panel(mint, token, controls, *, refresh=False, observed_age=None):
     from .dashboard import e
-    panel = (
-        '<div class="panel" id="live-coin-audit-helper">'
-        '<h3>How to Run This Live Coin Audit</h3>'
+    heading = (
+        f'Live Coin Snapshot (Currently {observed_age}s Old) — Refresh Live Data'
+        if refresh and observed_age is not None
+        else 'Run Instant Live Coin Audit (2–4 Seconds · No Terminal Required)'
+    )
+    panel = f'<div class="panel" id="live-coin-audit-helper"><h3>{e(heading)}</h3>'
+    if controls and token is not None:
+        if audit_jobs.key_available() and audit_jobs.workspace_lock_free():
+            refresh_input = '<input type="hidden" name="refresh" value="1">' if refresh else ''
+            btn_label = (
+                '⚡ Refresh Instant Live Audit Now (2–4 Seconds · Uses ~15–60 Helius Credits)'
+                if refresh
+                else '⚡ Run Instant Live Audit Now (2–4 Seconds · Uses ~15–60 Helius Credits)'
+            )
+            panel += (
+                '<form action="/contract-audit/run-live" method="post" id="run-instant-live-audit-form">'
+                f'<input type="hidden" name="mint" value="{e(mint)}">'
+                f'<input type="hidden" name="token" value="{e(token)}">'
+                '<input type="hidden" name="confirm" value="yes">'
+                f'{refresh_input}'
+                f'<button type="submit" id="run-instant-live-audit-btn">{e(btn_label)}</button>'
+                '</form>'
+            )
+        elif not audit_jobs.workspace_lock_free():
+            panel += '<p class="notice">Another collector currently holds the workspace lock. Wait for it to finish or run the Terminal command below afterwards.</p>'
+        else:
+            panel += '<p class="muted">Configure <code>work/helius.env</code> to enable 1-click browser-triggered live runs, or use the Terminal command below.</p>'
+
+    panel += (
         '<p class="notice"><strong>Timing tip:</strong> For a full 30s/60s scorecard and outcome check, '
-        'the coin should be at least 1–4 minutes old.</p>'
+        'the coin should be at least 1–4 minutes old. Younger coins immediately render the Live Snapshot scorecard.</p>'
+        '<details><summary>Alternative: Background Worker or Pre-Filled Terminal Command</summary>'
         '<p><strong>Pre-Filled Terminal Command (Copy &amp; Paste):</strong></p>'
         f'<pre><code>export SOLANA_RESEARCH_WORK="$PWD/work" &amp;&amp; .venv/bin/python -m suite.audit_jobs run {e(mint)} --authorize-provider</code></pre>'
         '<p><small>Or double-click <code>inspect-live-coin.command</code> in Finder and paste this mint address.</small></p>'
     )
-    if controls and token is not None:
-        if audit_jobs.key_available() and audit_jobs.workspace_lock_free():
-            panel += (
-                '<h4>1-Click Browser-Triggered Authorized Run</h4>'
-                '<form action="/contract-audit/run" method="post" id="run-live-audit-form">'
-                f'<input type="hidden" name="mint" value="{e(mint)}">'
-                f'<input type="hidden" name="token" value="{e(token)}">'
-                '<label class="check"><input type="checkbox" name="confirm" value="yes" required> '
-                'I approve queuing this address under the allocation shown above (coin is ideally 1–4+ minutes old).</label>'
-                '<label class="check"><input type="checkbox" name="authorize_provider" value="yes" required> '
-                'I authorize spending up to 270 Helius credits (38 RPC operations) to fetch this single contract now</label>'
-                '<button type="submit">Run live audit now (up to 270 Helius credits)</button>'
-                '</form>'
-            )
-        elif not audit_jobs.workspace_lock_free():
-            panel += '<p class="notice">Another collector currently holds the workspace lock. Wait for it to finish or run the Terminal command above afterwards.</p>'
-        else:
-            panel += '<p class="muted">Configure <code>work/helius.env</code> to enable 1-click browser-triggered live runs, or use the Terminal command above.</p>'
-    panel += '</div>'
+    if controls and token is not None and audit_jobs.key_available() and audit_jobs.workspace_lock_free():
+        panel += (
+            '<h4>Background Worker Run (Waits for Full 246s Finalized Window)</h4>'
+            '<form action="/contract-audit/run" method="post" id="run-live-audit-form">'
+            f'<input type="hidden" name="mint" value="{e(mint)}">'
+            f'<input type="hidden" name="token" value="{e(token)}">'
+            '<label class="check"><input type="checkbox" name="confirm" value="yes" required> '
+            'I approve queuing this address under the allocation shown above (coin is ideally 1–4+ minutes old).</label>'
+            '<label class="check"><input type="checkbox" name="authorize_provider" value="yes" required> '
+            'I authorize spending up to 270 Helius credits (38 RPC operations) to fetch this single contract now</label>'
+            '<button type="submit" class="secondary">Run live audit now (up to 270 Helius credits)</button>'
+            '</form>'
+        )
+    panel += '</details></div>'
     return panel
 
 
-def acquisition_view(payload, token, controls):
+def acquisition_view(payload, token, controls, *, show_helper=True):
     from .dashboard import e, utc
     from .operator_dashboard import MESSAGES
     job = payload.get('acquisition')
@@ -915,7 +1070,7 @@ def acquisition_view(payload, token, controls):
                    if job['state'] == 'queued' else '')
                 + (f'<p class="notice"><strong>{e(event)}</strong> {e(impact)} {e(action)}</p>' if reason else '')
                 + costs + ('<p>Stop requested.</p>' if job.get('stop_requested') else '')
-                + (_live_audit_helper_panel(mint, token, controls) if stage != 'done' else '')
+                + (_live_audit_helper_panel(mint, token, controls) if (stage != 'done' and show_helper) else '')
                 + f'<details><summary>Technical job status</summary><p>Stage {e(stage)}. Reason {e(reason)}. '
                   f'Next saved check {utc(job.get("due") or None)}.</p></details>'
                 + (f'<p><a href="/contract-audit?mint={e(mint)}">Refresh status</a> (auto-refreshes every 3s while running)</p>{auto_refresh}'
@@ -930,7 +1085,7 @@ def acquisition_view(payload, token, controls):
             f'{audit_jobs.STORAGE_BYTES / 1_000_000:g} MB of audit database storage. No job is registered for this address. '
             'The worker runs for up to six minutes per invocation and stops on its time or budget limits, a stop request, '
             'or when no work remains. Queuing saves the request. Running the separately authorized worker uses the allocation.</p></div>'
-            + _live_audit_helper_panel(mint, token, controls))
+            + (_live_audit_helper_panel(mint, token, controls) if show_helper else ''))
     if not controls or token is None:
         return body + '<p>Queuing is unavailable here. <a href="/start-here#audit">Read the audit steps</a>.</p>'
     return body + ('<form action="/contract-audit/queue" method="post">'
@@ -1024,15 +1179,21 @@ def preset_examples_and_browser_view(selected_mint=''):
             f'<div class="preset-links">{"".join(links)}</div></div>'
         )
 
-    body = (
-        '<section class="panel" id="preset-examples-panel">'
+    inner_preset = (
         '<div class="eyebrow">0 Helius Credits · Instant Local Lookup</div>'
         '<h2>1-Click Example Coins (0 Credits — Instant Offline Lookup)</h2>'
         '<p>No need to copy-paste a 44-character address—click any verified launch below to inspect its '
         '<strong>Executive Verdict &amp; 5-Red-Flag Scorecard</strong> and <strong>0.05 SOL profit/loss simulation</strong>:</p>'
         f'<div class="preset-grid">{"".join(cat_html)}</div>'
-        '</section>'
     )
+    if selected_mint:
+        body = (
+            '<details class="panel" id="preset-examples-panel">'
+            '<summary><strong>1-Click Example Coins (0 Credits — Instant Offline Lookup)</strong></summary>'
+            f'{inner_preset}</details>'
+        )
+    else:
+        body = f'<section class="panel" id="preset-examples-panel">{inner_preset}</section>'
 
     catalog = saved_coins_catalog()
     if catalog:
@@ -1118,8 +1279,16 @@ def executive_verdict_and_scorecard_view(offline):
     )
 
     window_cards = []
-    for age_val in (30, 60):
-        w = card['windows'][f'age_{age_val}']
+    window_defs = [
+        ('age_30', 'Age 30s Red-Flag Scorecard'),
+        ('age_60', 'Age 60s Red-Flag Scorecard'),
+    ]
+    w_live = card['windows'].get('live_snapshot')
+    if w_live is not None:
+        window_defs.append(('live_snapshot', f'Current Live Snapshot (Age: {w_live["age"]}s) Red-Flag Scorecard'))
+
+    for w_key, w_title in window_defs:
+        w = card['windows'][w_key]
         rfs = w['red_flags']
         trig_count = sum(1 for v in rfs.values() if v.get('flagged') is True)
         items_html = []
@@ -1142,7 +1311,7 @@ def executive_verdict_and_scorecard_view(offline):
         count_cls = 'flag-triggered' if trig_count >= 2 else ('flag-clear' if w['status'] != 'unavailable' else 'flag-unavail')
         window_cards.append(
             '<div class="redflag-window-card">'
-            f'<h3><span>Age {age_val}s Red-Flag Scorecard</span>'
+            f'<h3><span>{e(w_title)}</span>'
             f'<span class="pill {count_cls}">{trig_count}/5 Red Flags Triggered</span></h3>'
             f'<ul class="redflag-list">{"".join(items_html)}</ul>'
             '</div>'
@@ -1155,16 +1324,30 @@ def executive_verdict_and_scorecard_view(offline):
 def view(payload, *, queue_token=None, controls=True, batch=''):
     from .dashboard import e, page, table
     mint = payload['mint']
-    body = ('<div class="eyebrow">Saved evidence lookup · 0 Helius Credits</div><h1>Coin audit</h1><p class="lede">Inspect a specific '
-            'contract and compare its available evidence with historical cases. A lookup uses local saved data.</p>'
-            '<form action="/contract-audit" method="get"><label for="mint">Solana contract address'
-            f'<input id="mint" name="mint" value="{e(mint)}" maxlength="64" '
-            'spellcheck="false" autocomplete="off" autocapitalize="off" required></label>'
-            '<button type="submit">Look up saved evidence</button></form>')
-    body += preset_examples_and_browser_view(mint)
+    auto_fetch_controls = ''
+    if controls and queue_token is not None:
+        auto_fetch_controls = (
+            f'<input type="hidden" name="token" value="{e(queue_token)}">'
+            '<label class="check"><input type="checkbox" name="auto_fetch" value="1"> '
+            'Auto-fetch from Helius RPC if coin is not in local database (2–4s · ~15–60 Helius credits)</label>'
+        )
+    body = (
+        '<div class="eyebrow">Saved evidence lookup · 0 Helius Credits (or 1-Click Live Audit)</div>'
+        '<h1>Coin audit</h1><p class="lede">Inspect a specific '
+        'contract and compare its available evidence with historical cases. A lookup uses local saved data '
+        '(you can paste either a Solana mint address or a full <code>pump.fun</code> / <code>solscan.io</code> URL).</p>'
+        '<form action="/contract-audit" method="get" id="contract-audit-search-form"><label for="mint">Solana contract address or URL'
+        f'<input id="mint" name="mint" value="{e(mint)}" maxlength="200" '
+        'placeholder="Paste a 44-character mint address or https://pump.fun/coin/... URL" '
+        'spellcheck="false" autocomplete="off" autocapitalize="off" required></label>'
+        f'{auto_fetch_controls}'
+        '<button type="submit">Look up saved evidence</button></form>'
+    )
     if payload.get('error'):
         body += f'<p role="status">{e(payload["error"])}</p>'
+        body += preset_examples_and_browser_view(mint)
     elif not mint:
+        body += preset_examples_and_browser_view('')
         if payload.get('index_missing'):
             body += '<p>The local evidence index has not been built. See the owner guide for how to restore the saved index.</p>'
         body += '<p>One-off contract audits are tracked separately from research enrollment.</p>'
@@ -1175,6 +1358,9 @@ def view(payload, *, queue_token=None, controls=True, batch=''):
         names = {row['payload'].get('name') for row in payload.get('records', []) if row['kind'] == 'identity'}
         names.discard(None)
         names.discard('')
+        offline = payload.get('offline_audit')
+        if not names and offline and offline.get('token_name'):
+            names.add(offline['token_name'])
         title = next(iter(names)) if len(names) == 1 else 'Saved evidence for this address'
         body += f'<h2>{e(title)}</h2><p><code>{e(mint)}</code></p>'
         if batch:
@@ -1187,14 +1373,25 @@ def view(payload, *, queue_token=None, controls=True, batch=''):
             body += (f'<p class="panel"><strong>Opened from {e(batch)}.</strong> {context} '
                      f'<a href="/research-batches?{source}#batch-launches">Back to batch launches</a>.</p>')
         if not payload['found']:
+            body += _live_audit_helper_panel(mint, queue_token, controls)
             body += '<p>This address has no indexed local evidence. Launch type, behavior and comparable outcomes are unavailable.</p>'
+            body += acquisition_view(payload, queue_token, controls, show_helper=False)
         else:
+            if offline and offline.get('observed_age_limit') is not None and int(offline['observed_age_limit']) < 246:
+                body += _live_audit_helper_panel(
+                    mint,
+                    queue_token,
+                    controls,
+                    refresh=True,
+                    observed_age=int(offline['observed_age_limit']),
+                )
             if payload.get('bundled_pilot'):
                 body += '<p>This audit uses the frozen pilot exports bundled with the repository.</p>'
             body += evidence_view(payload)
-        body += acquisition_view(payload, queue_token, controls)
+            body += acquisition_view(payload, queue_token, controls, show_helper=False)
         archive_query = '&amp;archive=pilot' if payload.get('bundled_pilot') else ''
         body += f'<p><a href="/api/contract-audit?mint={e(mint)}{archive_query}">Source records, evidence references and comparison membership (JSON)</a></p>'
+        body += preset_examples_and_browser_view(mint)
     body += '<p><a href="/results">Research results</a> · <a href="/reference/pump10">PUMP10 investigation</a></p>'
     return page('Coin audit',body,current='/contract-audit')
 
@@ -1206,10 +1403,10 @@ def risk_card_view(offline):
     card = offline['risk_card']
     w30 = card['windows']['age_30']
     w60 = card['windows']['age_60']
+    w_live = card['windows'].get('live_snapshot')
     rf30 = w30['red_flags']
     rf60 = w60['red_flags']
-    m30 = w30['metrics']
-    m60 = w60['metrics']
+    rf_live = w_live['red_flags'] if w_live else None
 
     body = (
         '<section class="panel" id="microstructure-risk-card">'
@@ -1249,41 +1446,47 @@ def risk_card_view(offline):
             return f'<strong>{st}</strong><br><small>{det}</small>'
         return f'{st}<br><small>{det}</small>'
 
+    rf_headers = ['Red-Flag Indicator & Rule', 'Age 30s Diagnostic', 'Age 60s Diagnostic']
+    if rf_live is not None:
+        rf_headers.append(f'Live Snapshot ({w_live["age"]}s) Diagnostic')
+
+    def build_rf_row(label_html, rf_key):
+        row = [label_html, fmt_rf(rf30[rf_key]), fmt_rf(rf60[rf_key])]
+        if rf_live is not None:
+            row.append(fmt_rf(rf_live[rf_key]))
+        return tuple(row)
+
     red_flag_rows = [
-        (
+        build_rf_row(
             '<strong>Failed Slot-0 Graduation</strong><br><small>Lingering on curve past 0s vs. slot 0 AMM graduation</small>',
-            fmt_rf(rf30['failed_slot0_graduation']),
-            fmt_rf(rf60['failed_slot0_graduation']),
+            'failed_slot0_graduation',
         ),
-        (
+        build_rf_row(
             '<strong>Creator Selling / Outflow</strong><br><small><code>creator_net_sol &lt; 0</code></small>',
-            fmt_rf(rf30['creator_selling_outflow']),
-            fmt_rf(rf60['creator_selling_outflow']),
+            'creator_selling_outflow',
         ),
-        (
+        build_rf_row(
             '<strong>Prior-Buyer Selling (Sniper Distribution)</strong><br><small><code>prior_buyer_sell_sol</code> and % of buy volume</small>',
-            fmt_rf(rf30['prior_buyer_selling']),
-            fmt_rf(rf60['prior_buyer_selling']),
+            'prior_buyer_selling',
         ),
-        (
+        build_rf_row(
             '<strong>Buyer Concentration</strong><br><small><code>top_buyer_fraction &gt; 0.25</code></small>',
-            fmt_rf(rf30['buyer_concentration']),
-            fmt_rf(rf60['buyer_concentration']),
+            'buyer_concentration',
         ),
-        (
+        build_rf_row(
             '<strong>Inactivity / Stalling Momentum</strong><br><small><code>total_trades</code> and <code>buy_volume_sol</code></small>',
-            fmt_rf(rf30['inactivity_or_stalling_momentum']),
-            fmt_rf(rf60['inactivity_or_stalling_momentum']),
+            'inactivity_or_stalling_momentum',
         ),
     ]
     body += '<h3>Explicit Red-Flag Indicators (30s and 60s)</h3>'
-    body += table(['Red-Flag Indicator & Rule', 'Age 30s Diagnostic', 'Age 60s Diagnostic'], red_flag_rows)
+    body += table(rf_headers, red_flag_rows)
 
-    def fmt_metric_row(w):
+    def fmt_metric_row(w, label_prefix=''):
         m = w['metrics']
+        cp_label = f'{label_prefix}{w["age"]}s'
         if w['status'] == 'unavailable':
             return (
-                f'{w["age"]}s',
+                cp_label,
                 f'Unavailable ({e(w["reason"])})',
                 'Unavailable',
                 'Unavailable',
@@ -1293,7 +1496,7 @@ def risk_card_view(offline):
                 'Unavailable',
             )
         return (
-            f'{w["age"]}s',
+            cp_label,
             e(w['status']),
             f'{m["total_trades"]} ({m["buys"]} B / {m["sells"]} S)',
             f'{m["non_creator_buyers"]}',
@@ -1303,6 +1506,9 @@ def risk_card_view(offline):
             f'{m["top_buyer_fraction"]:.4f} ({m["top_buyer_fraction"] * 100:.1f}%)',
         )
 
+    metric_rows = [fmt_metric_row(w30), fmt_metric_row(w60)]
+    if w_live is not None:
+        metric_rows.append(fmt_metric_row(w_live, label_prefix='Live Snapshot: '))
     body += '<h3>30s and 60s Microstructure Summary</h3>'
     body += table(
         [
@@ -1315,7 +1521,7 @@ def risk_card_view(offline):
             'Prior-Buyer Sell (SOL & % Buy)',
             'Top Buyer Fraction',
         ],
-        [fmt_metric_row(w30), fmt_metric_row(w60)],
+        metric_rows,
     )
     body += '</section>'
     return body
@@ -1485,9 +1691,10 @@ def parameterized_execution_view(offline):
     pe = offline['parameterized_execution']
     sims = pe.get('simulations') or []
     amm_sims = pe.get('amm_simulations') or []
+    live_sims = pe.get('live_snapshot_simulations') or []
 
     body = (
-        '<section id="parameterized-execution">'
+        '<section class="panel" id="parameterized-execution">'
         '<h2>Parameterized 0.05 SOL Net-of-Friction Simulation Table (BL-04 / BL-06)</h2>'
         '<p class="notice"><strong>Parameterized Hypothetical Simulation vs. Certified Execution:</strong> '
         'Certified live execution in the table above remains <code>Unavailable</code> without live execution receipts. '
@@ -1497,6 +1704,57 @@ def parameterized_execution_view(offline):
         'Under the <code>Realistic</code> regime (246 bps Pump v3 curve fees + ~29 bps price impact + ~413 bps priority/Jito tips), '
         'a trade requires <strong>~688 bps (+6.88%) gross marginal gain</strong> just to break even.</p>'
     )
+
+    if live_sims:
+        live_rows = []
+        for s in live_sims:
+            if s['status'] == 'supported':
+                g_bps = s['gross_marginal_bps']
+                d_bps = s['friction_drag_bps']
+                n_bps = s['net_return_bps']
+                hurdle_str = (
+                    'Yes (Cleared ~688 bps & Net > 0)'
+                    if s['cleared_realistic_hurdle']
+                    else 'Net > 0 (Sub-688 bps Optimistic)'
+                    if s['profitable']
+                    else 'No (Below ~688 bps hurdle / Net Loss)'
+                )
+                live_rows.append((
+                    e(s['horizon_label']),
+                    e(s['delay_label']),
+                    e(s['regime'].capitalize()),
+                    'Supported (Live Snapshot)',
+                    _format_bps_and_sol(g_bps),
+                    f'{d_bps:.2f} bps (-{d_bps / 100.0:.1f}% · -{0.05 * (d_bps / 10000.0):.3f} SOL drag)',
+                    f'<strong>{_format_bps_and_sol(n_bps)}</strong>',
+                    e(hurdle_str),
+                ))
+            else:
+                reasons_str = ', '.join(s.get('reasons') or ['unavailable'])
+                live_rows.append((
+                    e(s['horizon_label']),
+                    e(s['delay_label']),
+                    e(s['regime'].capitalize()),
+                    f'Unavailable ({e(reasons_str)})',
+                    'Unavailable',
+                    'Unavailable',
+                    'Unavailable',
+                    'Unavailable',
+                ))
+        body += '<h3>Live Entry -&gt; Latest Observed Trade (0.05 SOL Net-of-Friction Snapshot)</h3>'
+        body += table(
+            [
+                'Live Horizon',
+                'Latency Delay',
+                'Fee / Tip Regime',
+                'Simulation Status',
+                'Gross Marginal Return (bps · % · 0.05 SOL)',
+                'Friction Drag (bps · % · SOL)',
+                'Net Return (bps · % · 0.05 SOL Translator)',
+                'Cleared ~688 bps Hurdle?',
+            ],
+            live_rows,
+        )
 
     sim_rows = []
     for s in sims:
@@ -1613,8 +1871,12 @@ def evidence_view(payload):
         offline = offline_contract_audit(payload['mint'])
         if offline is not None:
             payload['offline_audit'] = offline
+    body = ''
+    if offline is not None:
+        body += risk_card_view(offline)
+        body += parameterized_execution_view(offline)
     identities = [row for row in payload['records'] if row['kind'] == 'identity']
-    body = table(['Cohort','Name','Launch age now','Finalized creation time','Curve address','Market','Scope evidence'], [
+    body += table(['Cohort','Name','Launch age now','Finalized creation time','Curve address','Market','Scope evidence'], [
         (e(row['cohort']),e(p.get('name')),iso_age(born) if isinstance(born, (int, float)) else '—',
          utc(born),e(p.get('curve', verified.get('curve'))),e(p.get('variant',verified.get('variant'))),
          e(p.get('coverage', p.get('opening_reference', 'See evidence below'))))
@@ -1632,8 +1894,6 @@ def evidence_view(payload):
     body += ('<p>Behavioral research covers supported Pump SOL bonding curves. One person can use multiple '
              'buying or selling addresses. Complete holder distributions, wallet relationships '
              'and social context are unavailable in this audit.</p>')
-    if offline is not None:
-        body += risk_card_view(offline)
     coverage = [r for r in payload['records'] if r['kind'] in ('coverage','launch_status')]
     if coverage:
         body += table(['Cohort','Checkpoint age','Coverage','Reason'], [
@@ -1680,8 +1940,6 @@ def evidence_view(payload):
             for row in outcomes for p in [row['payload']] for execution in [mapping(p.get('execution'))]])
     else:
         body += '<p>Price outcomes and execution estimates are unavailable. No outcome records are indexed for this address.</p>'
-    if offline is not None:
-        body += parameterized_execution_view(offline)
     return body + comparisons_view(payload)
 
 

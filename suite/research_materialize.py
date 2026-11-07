@@ -44,7 +44,10 @@ def materialize(pipeline, job):
     scope_rows = pipeline.scope_status(mint)
     scopes_complete = (len(scope_rows)==len(SCOPES) and
                        all(row['state']=='terminal' for row in scope_rows) and anchors==set(SCOPES))
-    history_end = END_AGE if scopes_complete else 0
+    watermark_obj = json.loads(job['watermark']) if job['watermark'] else {}
+    live_limit = watermark_obj.get('observed_age_limit') if isinstance(watermark_obj, dict) else None
+    effective_end_age = min(END_AGE, int(live_limit)) if live_limit is not None else END_AGE
+    history_end = effective_end_age if scopes_complete else 0
     seen_orders = {}
     barriers, work, trades, events = [], [], [], []
     migration = None

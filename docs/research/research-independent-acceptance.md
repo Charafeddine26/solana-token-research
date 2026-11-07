@@ -349,8 +349,8 @@ An independent audit of backlog item BL-06 verified the offline evaluation of po
    - Verified cumulative program consumption: exactly **203 attempted launches** across 3 batches, **17,348 Helius credits**, and **2,480 operations** (well below initial 100k credit allocation).
    - Remaining 797 attempts formally cancelled due to conclusive empirical proof that post-launch curve and early AMM trading are structurally negative-EV.
 5. **Automated Test Suite Verification:**
-   - Verified dedicated test `test_post_graduation_amm_net_returns` in `tests/test_microstructure_diagnostic.py` and 9 dashboard microstructure & owner UI integration tests in `tests/test_dashboard_microstructure_integration.py` (covering `/contract-audit`, `/api/contract-audit`, `POST /contract-audit/run`, `/indicator`, `/api/indicator`, `/`, 1-click preset examples, 203-coin saved browser, Executive Verdict & 5-Red-Flag Scorecard, percentage & SOL translations, `start-dashboard.command`, and `inspect-live-coin.command`).
-   - Verified full test suite passing: **175 tests with 0 errors**.
+   - Verified dedicated test `test_post_graduation_amm_net_returns` in `tests/test_microstructure_diagnostic.py`, 9 dashboard microstructure & owner UI integration tests in `tests/test_dashboard_microstructure_integration.py`, and 3 instant live coin audit & smart URL normalization tests in `tests/test_live_coin_audit.py` (covering `/contract-audit`, `/api/contract-audit`, `POST /contract-audit/run-live`, `POST /contract-audit/run`, `/indicator`, `/api/indicator`, `/`, 1-click preset examples, 203-coin saved browser, Executive Verdict & 5-Red-Flag Scorecard, Current Live Snapshot scorecard, percentage & SOL translations, `start-dashboard.command`, and `inspect-live-coin.command`).
+   - Verified full test suite passing: **178 tests with 0 errors**.
 6. **Zero Spending & Safety Determination:**
    - Exactly 0 provider RPC calls, 0 Helius credits consumed, and 0 live network sockets opened.
    - Live buying scores and automated purchase rules remain **STRICTLY PROHIBITED**.

@@ -110,6 +110,33 @@ def workspace_lock_free():
     return lock_state(STATE / 'collector.lock') == 'free'
 
 
+def run_instant(mint, supplied_token, confirmed=True, *, root=None, index_path=None, refresh=False,
+                transport=None, key=None, clock=None, timeout=15.0):
+    """Run an instant on-demand live coin snapshot audit synchronously in 2-4 seconds."""
+    from .live_coin_audit import normalize_mint_input, run_instant_audit
+    if not hmac.compare_digest(supplied_token.encode(), _TOKEN.encode()):
+        return 403
+    mint = normalize_mint_input(mint)
+    if not confirmed or not valid(mint, 32):
+        return 400
+    if not workspace_lock_free():
+        return 409
+    if transport is None and key is None and not key_available():
+        return 503
+    kwargs = dict(
+        root=root,
+        index_path=index_path,
+        refresh=refresh,
+        transport=transport,
+        key=key,
+        timeout=timeout,
+    )
+    if clock is not None:
+        kwargs['clock'] = clock
+    run_instant_audit(mint, **kwargs)
+    return 303
+
+
 def run_background(mint, supplied_token, confirmed, authorized, *, root=None, index_path=None):
     """Queue (if needed) and launch an authorized single-contract audit worker in the background."""
     if not hmac.compare_digest(supplied_token.encode(), _TOKEN.encode()):
@@ -173,17 +200,27 @@ async def drain(pipeline, stop_file):
 
 
 def main():
+    from .live_coin_audit import normalize_mint_input, run_instant_audit
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('status', 'run', 'stop'))
+    parser.add_argument('command', choices=('status', 'run', 'run-live', 'stop'))
     parser.add_argument('mint')
     parser.add_argument('--authorize-provider', action='store_true')
+    parser.add_argument('--refresh', action='store_true')
     args = parser.parse_args()
+    mint = normalize_mint_input(args.mint)
     try:
-        job = path(args.mint)
+        job = path(mint)
     except ValueError as exc:
         parser.error(str(exc))
     if args.command == 'status':
-        print(json.dumps(status(args.mint, accounting=True), indent=2))
+        print(json.dumps(status(mint, accounting=True), indent=2))
+        return
+    if args.command == 'run-live':
+        if not args.authorize_provider:
+            parser.error('provider use requires authorization for this exact audit')
+        result = run_instant_audit(mint, refresh=args.refresh)
+        print(json.dumps(dict(reason=result['reason'], observed_age=result.get('observed_age'),
+                              job=result['job'], pipeline=result['pipeline']), indent=2))
         return
     if not job.is_file():
         parser.error('queue this contract from the dashboard first')
@@ -199,7 +236,7 @@ def main():
         stop_file.unlink(missing_ok=True)
         with closing(Pipeline(job, key=read_key(), index_path=knowledge.DB)) as pipeline:
             reason = asyncio.run(drain(pipeline, stop_file))
-            print(json.dumps(dict(reason=reason, job=pipeline.status(args.mint),
+            print(json.dumps(dict(reason=reason, job=pipeline.status(mint),
                                   pipeline=pipeline.status()), indent=2))
 
 

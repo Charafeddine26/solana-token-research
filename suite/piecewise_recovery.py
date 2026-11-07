@@ -547,6 +547,86 @@ def evaluate_piecewise_features(trades, born, age, creator, epochs, history_cove
     )
 
 
+def evaluate_live_snapshot_features(trades, born, snapshot_age, creator, epochs, history_coverage_limit=246):
+    """Evaluate behavioral features across all trades observed up to snapshot_age (even if < 30s or non-30s multiple)."""
+    epoch_0 = next((ep for ep in epochs if ep['epoch_index'] == 0 and ep['protocol'] == 'pump_curve'), None)
+    if epoch_0 is None or not epoch_0.get('is_anchored', False):
+        return dict(
+            status='unavailable',
+            age=snapshot_age,
+            reason='curve_epoch_unanchored_or_terminated_at_0s',
+            features=None,
+        )
+
+    effective_age = max(0, min(int(snapshot_age), int(history_coverage_limit), int(epoch_0['end_age'])))
+    if epoch_0.get('terminal_barrier') and epoch_0['terminal_barrier']['age'] < effective_age:
+        effective_age = int(epoch_0['terminal_barrier']['age'])
+
+    window_trades = [row for row in trades if 0 <= (row['block_time'] - born) <= effective_age]
+    previously_bought = set()
+    buys_by_addr = Counter()
+    sells_by_addr = Counter()
+    pbs_addrs = set()
+    pbs_lamports = 0
+    pbs_count = 0
+    repeat_buy_addrs = set()
+    repeat_buy_lamports = 0
+    repeat_buy_count = 0
+    buy_count = 0
+    sell_count = 0
+    creator_net_lamports = 0
+
+    for row in window_trades:
+        addr = row['address']
+        amt = int(row['curve_lamports'])
+        if row['kind'] == 'buy':
+            buy_count += 1
+            buys_by_addr[addr] += amt
+            if addr in previously_bought:
+                repeat_buy_count += 1
+                repeat_buy_addrs.add(addr)
+                repeat_buy_lamports += amt
+            previously_bought.add(addr)
+            if addr == creator:
+                creator_net_lamports += amt
+        else:
+            sell_count += 1
+            sells_by_addr[addr] += amt
+            if addr in previously_bought:
+                pbs_count += 1
+                pbs_addrs.add(addr)
+                pbs_lamports += amt
+            if addr == creator:
+                creator_net_lamports -= amt
+
+    gross_buy = sum(buys_by_addr.values())
+    gross_sell = sum(sells_by_addr.values())
+    total_summary = dict(
+        buys=buy_count,
+        sells=sell_count,
+        distinct_buyers=len(buys_by_addr),
+        non_creator_buyers=(sum(a != creator for a in buys_by_addr) if creator else len(buys_by_addr)),
+        distinct_sellers=len(sells_by_addr),
+        buy_lamports=gross_buy,
+        sell_lamports=gross_sell,
+        net_lamports=gross_buy - gross_sell,
+        creator_net_lamports=creator_net_lamports,
+        top_buyer_fraction=(max(buys_by_addr.values()) / gross_buy) if gross_buy > 0 else 0.0,
+        repeat=dict(
+            repeat_buy=dict(instructions=repeat_buy_count, addresses=len(repeat_buy_addrs), lamports=repeat_buy_lamports),
+            prior_buyer_sell=dict(instructions=pbs_count, addresses=len(pbs_addrs), lamports=pbs_lamports),
+        ),
+    )
+    return dict(
+        status='verified',
+        age=effective_age,
+        observed_age=int(snapshot_age),
+        protocol='pump_curve',
+        source_epoch=0,
+        features=dict(total=total_summary, bins=[total_summary]),
+    )
+
+
 def evaluate_piecewise_outcomes(epochs, transitions, timeline_anchors, start_age, end_age, history_coverage_limit=246):
     """Evaluate price outcomes between start_age and end_age across piecewise epochs."""
     # Check if end_age or start_age exceeds history coverage limit
@@ -743,7 +823,13 @@ def recover_launch(pipeline_db, job_row):
         if barrier and barrier[1] == 'swap_missing_from_curve_history'
     ]
 
+    watermark_raw = job_row['watermark'] if 'watermark' in job_row.keys() else None
+    watermark_obj = json.loads(watermark_raw) if isinstance(watermark_raw, str) and watermark_raw else (watermark_raw if isinstance(watermark_raw, dict) else {})
+    live_age_limit = watermark_obj.get('observed_age_limit') if isinstance(watermark_obj, dict) else None
+
     limit_candidates = cap_ages + swap_missing_ages
+    if live_age_limit is not None and int(live_age_limit) < 246:
+        limit_candidates.append(int(live_age_limit))
     history_coverage_limit = min(limit_candidates) if limit_candidates else 246
     history_end = min(246, history_coverage_limit)
 
@@ -755,6 +841,16 @@ def recover_launch(pipeline_db, job_row):
         recovered_features[f'age_{age}'] = evaluate_piecewise_features(
             trades, born, age, identity['creator'], epochs, history_coverage_limit
         )
+
+    max_trade_age = max((t['block_time'] - born for t in trades), default=0)
+    snapshot_target_age = (
+        min(246, max(int(live_age_limit), max_trade_age))
+        if live_age_limit is not None
+        else min(246, max(1, history_coverage_limit))
+    )
+    live_snapshot = evaluate_live_snapshot_features(
+        trades, born, snapshot_target_age, identity['creator'], epochs, history_coverage_limit
+    )
 
     # Evaluate outcomes
     recovered_outcomes = {}
@@ -966,6 +1062,8 @@ def recover_launch(pipeline_db, job_row):
         epochs=epochs,
         transitions=transitions,
         features=recovered_features,
+        live_snapshot=live_snapshot,
+        observed_age_limit=live_age_limit,
         outcomes=recovered_outcomes,
         supported_horizons=supported_horizons,
         remaining_uncertainty='; '.join(remaining_uncertainty) if remaining_uncertainty else 'none',

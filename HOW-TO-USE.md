@@ -50,27 +50,30 @@ When you inspect a coin on `/contract-audit`, the **Executive Verdict & 5-Red-Fl
 
 ## 4. How to Inspect a Live / Brand-New Coin
 
-> **Timing Tip:** For a complete **30s & 60s Red-Flag Scorecard** and **+60s / +180s outcome check**, wait until the coin is **at least 1–4 minutes old** before running a live audit.
+> **Works at Any Coin Age (10s, 35s, 60s, or 1 Hour Old):** You do **not** have to wait 5 minutes! Even if a coin launched 20–40 seconds ago, the **Instant Live Snapshot Auditor** completes in **2–4 seconds** and immediately renders a **Current Live Snapshot (`Age: Xs`) 5-Red-Flag Scorecard** plus a **Live Entry -> Latest Observed Trade (`0.05 SOL`)** profit/loss check. (For the full `30s` + `60s` + `+180s` outcome windows, you can also click **Refresh Instant Live Audit Now** once the coin is 1–4 minutes old.)
 
-You have **3 easy ways** to audit a brand-new Solana token that is not yet in the 203 saved launches (uses up to **270 Helius credits** / 36–38 RPC calls):
+You have **3 easy ways** to audit a brand-new Solana token that is not yet in the 203 saved launches:
 
-### Way 1: 1-Click Inside the Web Browser (Easiest)
-1. Open **`http://127.0.0.1:8767/contract-audit`** and paste the new coin's mint address into the search box.
-2. Scroll to the **Request missing evidence / Run Live Audit Now** box.
-3. Check the confirmation boxes (`"I authorize spending up to 270 Helius credits (38 RPC operations) to fetch this single contract now"`) and click **"Run live audit now"**.
-4. The page will automatically refresh every 3 seconds until the audit completes and renders the **Executive Verdict & 5-Red-Flag Scorecard**!
+### Way 1: True 1-Click Inside the Web Browser (2–4 Seconds · Easiest!)
+1. Open **`http://127.0.0.1:8767/contract-audit`** and paste either:
+   - A 44-character Solana mint address, **or**
+   - A full URL like `https://pump.fun/coin/<MINT>` or `https://solscan.io/token/<MINT>` (the dashboard extracts `<MINT>` automatically!).
+2. *(Optional)* Check **`[x] Auto-fetch from Helius RPC if coin is not in local database`** right below the search bar to fetch and render in a single step, **or** click **"Look up saved evidence"** first and then click the prominent button at the very top of the page:
+   **`⚡ Run Instant Live Audit Now (2–4 Seconds · Uses ~15–60 Helius Credits)`**
+3. Within **2–4 seconds**, your browser automatically redirects to the full **Executive Verdict, 30s / 60s / Current Live Snapshot 5-Red-Flag Scorecard, and `0.05 SOL` Net-of-Friction Simulation Table**—no Terminal needed!
 
 ### Way 2: Double-Click `inspect-live-coin.command` in Finder
 1. Double-click **`inspect-live-coin.command`** in the project folder.
-2. Paste the Solana token mint address when prompted:
+2. Paste the Solana token mint address (or `pump.fun` URL) when prompted:
    `Paste the Solana token mint address to audit (uses up to 270 Helius credits): `
-3. It will automatically queue the coin, fetch its history, and open `http://127.0.0.1:8767/contract-audit?mint=<MINT>` in your browser.
+3. It will automatically run the instant audit and open `http://127.0.0.1:8767/contract-audit?mint=<MINT>` in your browser.
 
 ### Way 3: Copy-Paste the Pre-Filled Terminal Command
-When you look up an unknown mint on `/contract-audit`, the page displays the exact pre-filled command ready to copy-paste:
+When you look up an unknown mint on `/contract-audit`, the page also includes a collapsible fallback with the exact pre-filled CLI command ready to copy-paste:
 ```zsh
 export SOLANA_RESEARCH_WORK="$PWD/work" && .venv/bin/python -m suite.audit_jobs run <MINT> --authorize-provider
 ```
+*(Or use `run-live <MINT> --authorize-provider` for the 2–4 second instant snapshot mode from Terminal.)*
 
 ---
 
